@@ -1,0 +1,137 @@
+import { app, BrowserWindow, Menu, dialog } from 'electron';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs/promises';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+let mainWindow;
+
+const exportScript = `() => {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    data[key] = localStorage.getItem(key);
+  }
+  return data;
+}`;
+
+async function backupData() {
+  if (!mainWindow) return;
+  try {
+    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Sauvegarder les données — Soummam Gestion',
+      defaultPath: `Soummam-Gestion-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'Sauvegarde Soummam', extensions: ['json'] }]
+    });
+    if (result.canceled || !result.filePath) return;
+    const backup = {
+      format: 'soummam-gestion-backup',
+      version: 1,
+      createdAt: new Date().toISOString(),
+      application: app.getName(),
+      data
+    };
+    await fs.writeFile(result.filePath, JSON.stringify(backup, null, 2), 'utf8');
+    await dialog.showMessageBox(mainWindow, { type: 'info', message: 'Sauvegarde terminée.', detail: result.filePath });
+  } catch (error) {
+    await dialog.showMessageBox(mainWindow, { type: 'error', message: 'Échec de la sauvegarde.', detail: String(error) });
+  }
+}
+
+async function restoreData() {
+  if (!mainWindow) return;
+  const choice = await dialog.showOpenDialog(mainWindow, {
+    title: 'Restaurer une sauvegarde',
+    properties: ['openFile'],
+    filters: [{ name: 'Sauvegarde Soummam', extensions: ['json'] }]
+  });
+  if (choice.canceled || !choice.filePaths[0]) return;
+  try {
+    const raw = await fs.readFile(choice.filePaths[0], 'utf8');
+    const backup = JSON.parse(raw);
+    if (backup?.format !== 'soummam-gestion-backup' || backup?.version !== 1 || !backup.data || typeof backup.data !== 'object' || Array.isArray(backup.data)) {
+      throw new Error('Fichier de sauvegarde non reconnu ou format incompatible.');
+    }
+    const confirmation = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      buttons: ['Annuler', 'Restaurer'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'Remplacer les données locales par cette sauvegarde ?',
+      detail: 'Les données actuellement présentes sur ce poste seront remplacées. Faites une sauvegarde avant de continuer.'
+    });
+    if (confirmation.response !== 1) return;
+    const safeData = {};
+    for (const [key, value] of Object.entries(backup.data)) {
+      if (typeof key !== 'string' || typeof value !== 'string') continue;
+      safeData[key] = value;
+    }
+    const serialized = JSON.stringify(safeData);
+    await mainWindow.webContents.executeJavaScript(`
+      (() => {
+        const restored = ${JSON.stringify(serialized)};
+        const data = JSON.parse(restored);
+        for (const key of Object.keys(localStorage)) localStorage.removeItem(key);
+        for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
+        return true;
+      })()
+    `);
+    await dialog.showMessageBox(mainWindow, { type: 'info', message: 'Restauration terminée.', detail: 'Le programme va recharger les données restaurées.' });
+    mainWindow.webContents.reload();
+  } catch (error) {
+    await dialog.showMessageBox(mainWindow, { type: 'error', message: 'Impossible de restaurer cette sauvegarde.', detail: String(error) });
+  }
+}
+
+function installMenu() {
+  const template = [
+    {
+      label: 'Fichier',
+      submenu: [
+        { label: 'Sauvegarder les données…', accelerator: 'Ctrl+Shift+S', click: backupData },
+        { label: 'Restaurer une sauvegarde…', accelerator: 'Ctrl+Shift+R', click: restoreData },
+        { type: 'separator' },
+        { role: 'quit', label: 'Quitter' }
+      ]
+    },
+    { label: 'Édition', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'Affichage', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }] }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1024,
+    minHeight: 700,
+    show: false,
+    autoHideMenuBar: false,
+    backgroundColor: '#f4f7f5',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.mjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  if (!app.isPackaged && process.env.VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
+  } else if (!app.isPackaged) {
+    mainWindow.loadURL('http://127.0.0.1:5173');
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+  mainWindow.on('closed', () => { mainWindow = null; });
+}
+
+app.whenReady().then(() => {
+  app.setAppUserModelId('dz.houari.soummamgestion');
+  installMenu();
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
