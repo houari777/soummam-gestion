@@ -8,6 +8,7 @@ on:
       - "src/**"
       - "electron/**"
       - "package.json"
+      - "vite.config.js"
       - "index.html"
       - ".github/workflows/windows-installer.yml"
 
