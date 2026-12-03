@@ -15,7 +15,7 @@ const [lines,setLines]=useState([blankLine()]);
 const [search,setSearch]=useState('');
 const [notice,setNotice]=useState('Les factures restent en brouillon jusqu’au contrôle et à la réception explicite.');
 const persist=(key,data,setter)=>{setter(data);try{localStorage.setItem(key,JSON.stringify(data));setNotice('Enregistrement effectué sur ce poste.')}catch{setNotice('Erreur de sauvegarde locale.')}};
-const currentSupplier=id=>suppliers.find(s=>s.id===id);
+const currentSupplier=id=>suppliers.find(s=>String(s.id)===String(id));
 const invoiceTotal=lines.reduce((sum,l)=>sum+(Number(l.quantity)||0)*(Number(l.price)||0),0);
 const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>j===i?{...r,[k]:v}:r));
 const saveSupplier=e=>{e.preventDefault();if(!supplierForm.name.trim())return;const next=[...suppliers,{...supplierForm,id:Date.now()}];persist('soummam-suppliers-v1',next,setSuppliers);setSupplierForm({name:'',phone:'',taxId:''});setShowSupplier(false)};
