@@ -2,38 +2,56 @@
 
 Application de gestion commerciale pour une activité de vente et distribution des produits Soummam.
 
-## Architecture fonctionnelle
+## Deux postes autonomes
 
-Le projet couvre deux postes autonomes et volontairement non synchronisés :
+- **Poste Achats & Stock** : nomenclature, fournisseurs, factures, réceptions, lots, mouvements et inventaires.
+- **Poste Ventes & Distribution** : clients, commandes, préparation, véhicules, tournées, BL, factures, encaissements, retours, WhatsApp et surveillance.
 
-- **Poste Achats** : fournisseurs, nomenclature articles, contrôle des prix, factures fournisseurs, réceptions et stock local.
-- **Poste Ventes** : clients, ventes comptoir, préparation, chargements, vendeurs, véhicules, livraisons, facturation et encaissements.
+Les deux postes conservent des données locales indépendantes. Il n'existe actuellement ni synchronisation réseau, ni stock central partagé entre les ordinateurs.
 
-Chaque poste possède sa propre base de données locale. Aucune synchronisation ni stock central partagé n'est supposé.
+## Application Windows (Electron)
 
-## Principes importants
+L'application peut être lancée comme une fenêtre de bureau Electron. Les données existantes sont conservées dans le stockage local du profil Electron sur chaque ordinateur.
 
-- Contrôle humain obligatoire avant validation des données extraites par OCR.
-- Traçabilité des mouvements, retours, corrections et affectations quotidiennes vendeur/véhicule.
-- Gestion des lots et dates de péremption (FEFO/FIFO selon le cas).
-- Les fonctions WhatsApp et l'accès distant aux caméras nécessitent une connexion/configuration adaptée ; le cœur commercial reste conçu pour fonctionner localement.
-- Les événements vidéo sont des éléments de vérification, pas une preuve automatique d'une faute.
-
-## Démarrage du prototype
-
-La première étape met en place l'interface et la navigation. Les bases de données locales et les modules métier seront ajoutés progressivement après validation des écrans et règles de gestion.
+### Développement
 
 ```bash
 npm install
-npm run dev
+npm run electron:dev
 ```
 
-## Structure cible
+### Générer l'installateur Windows
 
-- `apps/achats` — application autonome du poste achats
-- `apps/ventes` — application autonome du poste ventes
-- `docs` — spécifications fonctionnelles et décisions d'architecture
+Sur Windows (Node.js 20 recommandé) :
 
-## Statut
+```bash
+npm install
+npm run dist:win
+```
 
-Initialisation du dépôt — prototype d'interface en cours.
+L'installateur NSIS est généré dans le dossier `release`. Il crée un raccourci sur le Bureau et dans le menu Démarrer.
+
+### Sauvegarde et restauration
+
+Dans le menu **Fichier** de l'application :
+
+- **Sauvegarder les données…** exporte les données locales dans un fichier JSON.
+- **Restaurer une sauvegarde…** restaure un fichier JSON compatible après confirmation. La restauration remplace les données du profil courant.
+
+Raccourcis : `Ctrl+Shift+S` pour sauvegarder et `Ctrl+Shift+R` pour restaurer.
+
+Conservez les sauvegardes dans un emplacement externe sécurisé. Faites une sauvegarde avant toute restauration ou mise à jour importante.
+
+## Architecture et limites actuelles
+
+- Interface React + Vite intégrée dans Electron.
+- Stockage actuel via `localStorage` du profil Chromium/Electron ; ce n'est pas encore une base SQLite.
+- Le poste Achats et le poste Ventes doivent être installés et sauvegardés séparément.
+- WhatsApp nécessite une action de l'utilisateur et une connexion adaptée.
+- Les caméras analogiques nécessitent un DVR compatible ; le logiciel ne prétend pas fournir un flux vidéo universel sans connaître le modèle.
+- L'installateur n'est pas signé numériquement ; Windows peut afficher un avertissement SmartScreen.
+
+## Génération automatique
+
+Le workflow **Build Windows installer** se lance après les changements pertinents sur `main`, ou manuellement depuis l'onglet Actions de GitHub. L'installateur est publié comme artifact du workflow pour téléchargement.
+
