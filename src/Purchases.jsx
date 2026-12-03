@@ -1,4 +1,5 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {Plus,Trash2,Save,ClipboardCheck,PackageCheck,AlertTriangle,Search,Truck,FileText,CalendarDays,CheckCircle2} from 'lucide-react';
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
@@ -31,7 +32,7 @@ persist('soummam-stock-lots-v1',[...lots,...stock],setStock);
 const updated=invoices.map(x=>x.id===inv.id?{...x,status:'Réceptionnée',receivedAt:new Date().toISOString()}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices)};
 const visible=invoices.filter(i=>(i.number+' '+(currentSupplier(i.supplierId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
 const isReceiving=mode==='Réceptions'||mode==='Stock & lots';
-return <div className="purchase-wrap">
+return <LanguageBoundary language={language}><div className="purchase-wrap">
 <div className="purchase-notice"><AlertTriangle size={16}/>{notice}</div>
 <div className="purchase-tabs"><span className={!isReceiving?'active':''}><FileText size={15}/>{tx('Factures','الفواتير')}</span><span className={isReceiving?'active':''}><PackageCheck size={15}/>{tx('Réceptions & lots','الاستلام والدفعات')}</span></div>
 {!isReceiving&&<section className="purchase-panel">
@@ -47,5 +48,5 @@ return <div className="purchase-wrap">
 {isReceiving?<>{stock.length===0?<p className="purchase-empty">{tx('Aucun lot réceptionné. Une facture contrôlée apparaîtra ici après réception.','لا توجد دفعات مستلمة. ستظهر الفاتورة بعد تأكيد الاستلام.')}</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx("Article","المنتج")}</th><th>{tx("Code","الرمز")}</th><th>{tx("Lot","الدفعة")}</th><th>{tx("Expiration","انتهاء الصلاحية")}</th><th>{tx("Qté reçue","الكمية المستلمة")}</th><th>{tx("Reste","المتبقي")}</th><th>{tx("Prix achat","سعر الشراء")}</th><th>{tx('Facture','الفاتورة')}</th></tr></thead><tbody>{stock.map(l=><tr key={l.id}><td>{l.name}</td><td>{l.code}</td><td>{l.lot}</td><td>{l.expiry||'—'}</td><td>{l.quantity} {l.unit}</td><td><b>{l.remaining}</b></td><td>{money(l.unitPrice)}</td><td>{l.invoiceNumber}</td></tr>)}</tbody></table></div>}</>:<>{visible.length===0?<p className="purchase-empty">{tx('Aucune facture enregistrée pour le moment.','لا توجد فواتير مسجلة حالياً.')}</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Facture','الفاتورة')}</th><th>{tx('Date','التاريخ')}</th><th>{tx('Fournisseur','المورد')}</th><th>{tx('Lignes','السطور')}</th><th>{tx('Total','المجموع')}</th><th>{tx('État','الحالة')}</th><th>{tx('Action','الإجراء')}</th></tr></thead><tbody>{visible.map(inv=><tr key={inv.id}><td><b>{inv.number}</b></td><td>{inv.date}</td><td>{currentSupplier(inv.supplierId)?.name||tx('Fournisseur supprimé','مورد محذوف')}</td><td>{inv.lines.length}</td><td>{money(inv.total)}</td><td><span className={'purchase-status '+(inv.status==='Réceptionnée'?'done':inv.status==='Contrôlée'?'checked':'pending')}>{inv.status}</span></td><td><div className="purchase-actions">{inv.status==='Brouillon'||inv.status==='À corriger'?<button onClick={()=>control(inv)}><ClipboardCheck size={14}/> {tx("Contrôler","مراقبة")}</button>:null}{inv.status==='Contrôlée'?<button onClick={()=>receive(inv)}><PackageCheck size={14}/> {tx("Réceptionner","تأكيد الاستلام")}</button>:null}{inv.status==='Réceptionnée'?<CheckCircle2 size={16} color="#5d9469"/>:null}</div></td></tr>)}</tbody></table></div>}</>}
 </section>
 <div className="purchase-footnote">{tx('La réception ajoute un lot au stock local uniquement après contrôle explicite. Les quantités et dates sont à vérifier sur les documents physiques avant validation.','تُضاف الدفعة إلى المخزون المحلي بعد المراقبة الصريحة فقط. يجب التحقق من الكميات والتواريخ بمقارنتها مع الوثائق قبل المصادقة.')}</div>
-</div>
+</div></LanguageBoundary>
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import { Search, Plus, Pencil, Trash2, AlertTriangle, CheckCircle2, Download, X, Save, ClipboardCheck } from 'lucide-react';
 const demoProducts=[
 {id:1,code:'DEMO-001',barcode:'000000000001',name:'Produit exemple A',format:'Pot',pack:'12 unités / carton',unit:'Carton',referencePrice:850,lastPrice:830,supplier:'Fournisseur exemple'},
@@ -18,7 +19,7 @@ const save=e=>{e.preventDefault();if(!form.code.trim()||!form.name.trim()){setNo
 const updateLine=(i,k,v)=>{setInvoice(rows=>rows.map((r,j)=>j===i?{...r,[k]:v}:r));setChecked(false)};
 const results=invoice.map(row=>{const product=products.find(p=>p.code.toLowerCase()===row.code.trim().toLowerCase()||(p.barcode&&p.barcode===row.code.trim()));const diff=product&&row.price!==''?Number(row.price)-Number(product.referencePrice):0;return {...row,product,diff}});
 const exportCsv=()=>{const keys=['code','barcode','name','format','pack','unit','referencePrice','lastPrice','supplier'];const csv=[keys.join(';'),...products.map(p=>keys.map(k=>'"'+String(p[k]??'').replaceAll('"','""')+'"').join(';'))].join('\n');const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='soummam-nomenclature.csv';a.click();URL.revokeObjectURL(url)};
-return <div className="nom-wrap">
+return <LanguageBoundary language={language}><div className="nom-wrap">
 <div className="nom-toolbar"><div className="nom-tabs"><button className={tab==='catalogue'?'chosen':''} onClick={()=>setTab('catalogue')}>{tx("Catalogue articles","كتالوج المنتجات")}</button><button className={tab==='controle'?'chosen':''} onClick={()=>{setTab('controle');setChecked(false)}}>{tx("Contrôle facture fournisseur","مراقبة فاتورة المورد")}</button></div><span className="nom-local">● Base locale indépendante</span></div>
 <div className="nom-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
 {tab==='catalogue'?<>
@@ -32,4 +33,4 @@ return <div className="nom-wrap">
 <div className="nom-check-action"><button className="nom-btn primary" onClick={()=>setChecked(true)}><ClipboardCheck size={16}/> Lancer la comparaison</button></div>
 {checked&&<div className="nom-results"><h3>{tx("Résultat du contrôle","نتيجة المراقبة")}</h3>{results.map((r,i)=><div className="nom-result-row" key={i}>{!r.product?<><AlertTriangle color="#c18b37"/><div><b>{r.code||'Ligne sans code'} — Produit non reconnu</b><small>Ajouter ou corriger la référence avant validation.</small></div><strong className="warn">{tx("À vérifier","يحتاج إلى مراجعة")}</strong></>:<><CheckCircle2 color="#65956b"/><div><b>{r.product.name} ({r.product.code})</b><small>Référence : {money(r.product.referencePrice)} · Dernier achat : {money(r.product.lastPrice)} · Quantité : {r.quantity}</small></div><strong className={r.diff>0?'warn':r.diff<0?'good':''}>{r.diff>0?'+':''}{money(r.diff)}{r.diff===0?'Conforme':' écart'}</strong></>}</div>)}<p className="nom-disclaimer">{tx('Contrôle indicatif : vérifier unités, remises, taxes, quantités et conditions fournisseur avant validation comptable ou entrée en stock.','مراقبة استرشادية: تحقق من الوحدات والتخفيضات والضرائب والكميات وشروط المورد قبل الاعتماد المحاسبي أو إدخال المخزون.')}</p></div>}
 </>}
-</div>}
+</div></LanguageBoundary>}
