@@ -13,10 +13,7 @@ export default function Surveillance(){
  const [events,setEvents]=useState(()=>read(EVENT_KEY,[]));
  const [eventForm,setEventForm]=useState({cameraId:'1',type:eventTypes[0],date:new Date().toISOString().slice(0,16),description:'',action:'À vérifier'});
  const [notice,setNotice]=useState('Configuration initiale : 8 caméras analogiques. Le modèle du DVR reste à identifier.');
- const [showCredentials,setShowCredentials]=useState(false);
- const [username,setUsername]=useState('');
- const [password,setPassword]=useState('');
- const [eventFilter,setEventFilter]=useState('Tous');
+ const [eventFilter,setEventFilter]=useState('كل الحالات');
  const save=()=>{
   try{localStorage.setItem(KEY,JSON.stringify({...config,cameras}));setNotice('Configuration locale enregistrée sur ce poste. Les mots de passe ne sont pas enregistrés.')}
   catch{setNotice('Impossible d’enregistrer la configuration locale.')}
@@ -63,7 +60,7 @@ export default function Surveillance(){
    </div>
    <label className="surv-notes-label">ملاحظات تقنية<textarea rows="2" value={config.notes} onChange={e=>setConfig({...config,notes:e.target.value})}/></label>
    <div className="surv-actions"><button className="purchase-primary" onClick={save}><Save size={14}/> حفظ الإعدادات</button><button className="purchase-secondary" onClick={openDvr}><ExternalLink size={14}/> فتح واجهة DVR</button></div>
-   {showCredentials?<div className="surv-credentials"><p>بيانات الدخول مؤقتة في هذه الشاشة فقط ولا تُحفظ. لا تضع كلمة مرور DVR في ملاحظات الإعدادات.</p><input value={username} onChange={e=>setUsername(e.target.value)} placeholder="اسم المستخدم"/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="كلمة المرور"/></div>:<button className="surv-text-button" onClick={()=>setShowCredentials(true)}>إظهار حقول دخول مؤقتة (لا تحفظ)</button>}
+   <p className="surv-help"><CircleHelp size={14}/> لا تُدخل بيانات الدخول هنا. يلزم أولاً تحديد نوع الجهاز وطريقة الربط المناسبة، ثم تنفيذ التكامل بعد اختبار الشبكة والبروتوكول.</p>
    <p className="surv-help"><CircleHelp size={14}/> زر فتح واجهة DVR يفتح عنوان الشبكة فقط؛ لا يؤكد الاتصال ولا يختبر بيانات الدخول أو RTSP.</p>
   </section>
   <section className="purchase-panel">
