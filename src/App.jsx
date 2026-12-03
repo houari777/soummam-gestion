@@ -12,7 +12,6 @@ import Surveillance from './Surveillance.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
 import DeliveryRoutes from './DeliveryRoutes.jsx';
 import SalesReports from './SalesReports.jsx';
-import LanguageBoundary from './LanguageBoundary.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
@@ -109,16 +108,15 @@ export default function App() {
   const changeLanguage=value=>{setLanguage(value);localStorage.setItem('soummam-language',value);};
   const changeWorkspace=value=>{setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);};
   const setModule=key=>{setActive(key);setSidebarOpen(false);};
-  const L=element=><LanguageBoundary language={language}>{element}</LanguageBoundary>;
   const moduleMap={
-    nomenclature:L(<Nomenclature language={language}/>), movements:L(<StockMovements language={language}/>), stocktake:L(<Stocktake language={language}/>),
-    supplierReturns:L(<SupplierReturns language={language}/>), supplierInvoices:L(<Purchases language={language} mode="Factures fournisseurs"/>),
-    receiving:L(<Purchases language={language} mode="Réceptions"/>),stockLots:L(<Purchases language={language} mode="Stock & lots"/>),
-    orders:L(<SalesDispatch language={language} mode="Commandes & préparation"/>),loading:L(<SalesDispatch language={language} mode="Chargements"/>),
-    drivers:L(<SalesDispatch language={language} mode="Vendeurs & véhicules"/>),routes:L(<DeliveryRoutes language={language}/>),
-    customerReturns:L(<SalesReturns language={language}/>),whatsapp:L(<WhatsAppCenter language={language}/>),surveillance:L(<Surveillance language={language}/>),
-    deliveryDocs:L(<SalesBilling language={language} mode="Livraisons & BL"/>),invoices:L(<SalesBilling language={language} mode="Factures"/>),
-    collections:L(<SalesBilling language={language} mode="Encaissements & dettes"/>),reports:L(<SalesReports language={language}/>)
+    nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
+    supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
+    receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
+    orders:<SalesDispatch language={language} mode="Commandes & préparation"/>,loading:<SalesDispatch language={language} mode="Chargements"/>,
+    drivers:<SalesDispatch language={language} mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes language={language}/>,
+    customerReturns:<SalesReturns language={language}/>,whatsapp:<WhatsAppCenter language={language}/>,surveillance:<Surveillance language={language}/>,
+    deliveryDocs:<SalesBilling language={language} mode="Livraisons & BL"/>,invoices:<SalesBilling language={language} mode="Factures"/>,
+    collections:<SalesBilling language={language} mode="Encaissements & dettes"/>,reports:<SalesReports language={language}/>
   };
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
@@ -152,7 +150,7 @@ export default function App() {
       </header>
       <div className="page-content">
         <section className="page-heading"><div><div className="eyebrow">{workspace==='achats'?t.supplyArea:t.salesArea}</div><h1>{t[active]}</h1><p>{active==='overview'?(workspace==='achats'?t.purchases:t.sales):`${t.module} ${t[active]} ${t.workspaceSuffix}.`}</p></div><div className="date-pill"><CalendarDays size={16}/>{new Date().toLocaleDateString(rtl?'ar-DZ':'fr-FR',{day:'2-digit',month:'long',year:'numeric'})}</div></section>
-        {active!=='overview'&&moduleMap[active]?moduleMap[active]:active==='overview'&&workspace==='ventes'?L(<SalesDashboard language={language}/>):active==='overview'?<>
+        {active!=='overview'&&moduleMap[active]?moduleMap[active]:active==='overview'&&workspace==='ventes'?<SalesDashboard language={language}/>:active==='overview'?<>
           <section className="welcome-card">
             <div className="welcome-copy"><div className="welcome-tag"><Gauge size={14}/>{t.distribution}</div><h2>{t.welcome}<br/><em>{t.purchases}</em></h2><p>{t.centralize}</p><button className="primary-btn" onClick={()=>setModule(modules[1][0])}>{t.access}<Plus size={16}/></button></div>
             <div className="welcome-art" aria-hidden="true"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-box"><Milk size={65} strokeWidth={1.2}/></div><div className="art-pill pill-a"><CheckCircle2 size={15}/>{t.organized}</div><div className="art-pill pill-b"><Package size={15}/>{t.distribution}</div></div>

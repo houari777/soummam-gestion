@@ -1,4 +1,5 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {BarChart3,Download,Printer,FileSpreadsheet,Wallet,Receipt,RotateCcw,Truck,Package} from 'lucide-react';
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const money=value=>Number(value||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
@@ -70,7 +71,7 @@ export default function SalesReports({language='ar'}){ const ar=language==='ar';
  };
  const print=()=>window.print();
  const label=period==='today'?tx('Aujourd’hui','اليوم'):period==='month'?tx('Ce mois','هذا الشهر'):period==='year'?tx('Cette année','هذه السنة'):tx('Tout l’historique','كل السجل');
- return <div className="reports-wrap">
+ return <LanguageBoundary language={language}><div className="reports-wrap">
   <div className="reports-toolbar"><div><b>{tx("Rapports commerciaux","التقارير التجارية")}</b><small>{tx("Analyse des données enregistrées sur ce poste de vente uniquement.","تحليل البيانات المسجلة على جهاز المبيعات هذا فقط.")}</small></div><label>{tx("Période","الفترة")}<select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">{tx("Aujourd’hui","اليوم")}</option><option value="month">{tx("Ce mois","هذا الشهر")}</option><option value="year">{tx("Cette année","هذه السنة")}</option><option value="all">{tx("Tout l’historique","كل السجل")}</option></select></label></div>
   <div className="reports-kpis">
    <article><Receipt/><small>Chiffre facturé · {label}</small><b>{money(totals.invoiced)}</b><em>{filteredInvoices.length} facture(s)</em></article>
@@ -84,5 +85,5 @@ export default function SalesReports({language='ar'}){ const ar=language==='ar';
   <section className="purchase-panel"><h3><Truck size={17}/> Activité des tournées</h3><div className="reports-route-grid"><div><small>جولات</small><b>{routeStats.count}</b></div><div><small>زيارات</small><b>{routeStats.visits}</b></div><div><small>تم التسليم</small><b>{routeStats.delivered}</b></div><div><small>تسليم جزئي</small><b>{routeStats.partial}</b></div><div><small>تعذر التسليم</small><b>{routeStats.failed}</b></div><div><small>تحصيلات الجولات المسجلة</small><b>{money(routeStats.collected)}</b></div></div></section>
   <section className="purchase-panel"><h3><BarChart3 size={17}/> ملخص العمليات</h3><div className="reports-summary"><span>الطلبيات المسجلة: <b>{filteredOrders.length}</b></span><span>عمليات الإرجاع: <b>{filteredReturns.length}</b></span><span>إشعارات الدائن: <b>{filteredCredits.length}</b></span></div></section>
   <p className="purchase-footnote">تنبيه: هذا التقرير تشغيلي وليس كشفاً محاسبياً معتمداً. «الكمية المفوترة» لا تعني بالضرورة الكمية المسلّمة. تحصيلات الجولات لا تُجمع مع سجل التحصيلات المحاسبي لتجنب احتساب المبلغ مرتين. تكلفة الشراء وهامش الربح غير متاحين لأن قاعدة المشتريات مستقلة ولا توجد مزامنة بين الجهازين.</p>
- </div>;
+ </div></LanguageBoundary>;
 }
