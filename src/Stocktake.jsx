@@ -1,9 +1,10 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {ClipboardCheck,PlusCircle,MinusCircle,Save,Download,AlertTriangle,History} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const today=()=>new Date().toISOString().slice(0,10);
 const qty=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:3});
-export default function Stocktake(){
+export default function Stocktake({language='ar'}){
  const [lots,setLots]=useState(()=>read('soummam-stock-lots-v1',[]));
  const [movements,setMovements]=useState(()=>read('soummam-stock-movements-v1',[]));
  const [counts,setCounts]=useState(()=>read('soummam-stock-counts-v1',[]));
@@ -53,7 +54,7 @@ export default function Stocktake(){
   const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='inventaires-soummam.csv';a.click();URL.revokeObjectURL(url);
  };
- return <div className="stocktake-wrap">
+ return <LanguageBoundary language={language}><div className="stocktake-wrap">
   <div className="moves-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <section className="purchase-panel"><h3><ClipboardCheck size={17}/> Inventaire physique & régularisation</h3>
    <p className="moves-help">اختر المنتج، أدخل الكمية التي أحصيتها فعلياً، ثم راجع الفرق قبل التسوية. لا تُعدّل الفواتير الأصلية أو بيانات الموردين.</p>
@@ -71,5 +72,5 @@ export default function Stocktake(){
    {!counts.length?<p className="purchase-empty">لا توجد محاضر جرد مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المحضر</th><th>التاريخ</th><th>المنتج</th><th>نظري</th><th>فعلي</th><th>الفرق</th><th>السبب</th></tr></thead><tbody>{counts.map(c=><tr key={c.id}><td><b>{c.document}</b></td><td>{c.date}</td><td>{c.name}<small>{c.code}</small></td><td>{qty(c.bookQuantity)}</td><td>{qty(c.physicalQuantity)}</td><td><b>{c.difference>0?'+':''}{qty(c.difference)}</b></td><td>{c.reason}</td></tr>)}</tbody></table></div>}
   </section>
   <p className="purchase-footnote">كل تسوية تنشئ حركة مخزنية مرتبطة برقم محضر. الفرق السالب يخصم من الدفعات وفق FEFO، والفرق الموجب ينشئ دفعة تعديل منفصلة دون سعر شراء (0) حتى لا يوهم النظام بوجود تكلفة مؤكدة. يلزم اعتماد المحضر وتوقيعه ورقياً وفق إجراءات المؤسسة.</p>
- </div>;
+ </div></LanguageBoundary>;
 }

@@ -1,10 +1,11 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {Plus,Trash2,Save,ClipboardList,Truck,PackageCheck,FileDown,CheckCircle2,AlertTriangle} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
 const blankLine=()=>({code:'',name:'',quantity:'1',price:'0'});
-export default function SalesDispatch({mode='Commandes & préparation'}){
+export default function SalesDispatch({mode='Commandes & préparation',language='ar'}){
  const [orders,setOrders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [customers,setCustomers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [vehicles,setVehicles]=useState(()=>read('soummam-sales-vehicles-v1',[]));
@@ -50,7 +51,7 @@ export default function SalesDispatch({mode='Commandes & préparation'}){
  };
  const visible=orders.filter(o=>(o.number+' '+(customer(o.customerId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
  const isFleet=mode==='Vendeurs & véhicules',isLoads=mode==='Chargements';
- return <div className="dispatch-wrap">
+ return <LanguageBoundary language={language}><div className="dispatch-wrap">
   <div className="dispatch-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   {isFleet?<section className="purchase-panel">
    <h3><Truck size={17}/> إدارة السائقين والسيارات</h3>
@@ -84,5 +85,5 @@ export default function SalesDispatch({mode='Commandes & préparation'}){
    </div></td></tr>)}</tbody></table></div>}
   </section>
   <div className="purchase-footnote">تنبيه معماري: جهاز المبيعات مستقل عن جهاز المشتريات. زر «طلب صرف» ينشئ ملفاً قابلاً للنقل إلى جهاز المخزن؛ لا يحدث خصم تلقائي أو مزامنة بين الجهازين. يجب التحقق من المخزون فعلياً قبل التحميل.</div>
- </div>;
+ </div></LanguageBoundary>;
 }

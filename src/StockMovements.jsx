@@ -1,11 +1,12 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {ArrowDownToLine,AlertTriangle,CheckCircle2,ClipboardList,Package,RefreshCw} from 'lucide-react';
 
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
 const today=()=>new Date().toISOString().slice(0,10);
 
-export default function StockMovements(){
+export default function StockMovements({language='ar'}){
   const [lots,setLots]=useState(()=>read('soummam-stock-lots-v1',[]));
   const [movements,setMovements]=useState(()=>read('soummam-stock-movements-v1',[]));
   const [policy,setPolicy]=useState('FEFO');
@@ -47,7 +48,7 @@ export default function StockMovements(){
     setForm({...form,quantity:'1',document:'',notes:''});
     setNotice('تم تسجيل الخروج بنجاح وتوزيع الكمية على '+deductions.length+' دفعة وفق '+policy+'.');
   };
-  return <div className="moves-wrap">
+  return <LanguageBoundary language={language}><div className="moves-wrap">
     <div className="moves-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
     <div className="moves-stats">
       <div><small>الكمية المتبقية في الدفعات</small><strong>{available.toLocaleString('fr-FR')}</strong></div>
@@ -78,5 +79,5 @@ export default function StockMovements(){
       {!movements.length?<p className="purchase-empty">لا توجد حركات خروج مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>المقال</th><th>الكمية</th><th>السبب</th><th>الوثيقة</th><th>طريقة الصرف</th><th>توزيع الدفعات</th></tr></thead><tbody>{movements.map(m=><tr key={m.id}><td>{m.date}</td><td><b>{m.name}</b><small>{m.code}</small></td><td>{m.quantity}</td><td>{m.reason}</td><td>{m.document}</td><td>{m.policy}</td><td>{(m.allocations||[]).map(a=><small key={a.lotId}>{a.lot}: {a.quantity} · {a.expiry||'بدون تاريخ'}</small>)}</td></tr>)}</tbody></table></div>}
     </section>
     <p className="purchase-footnote"><CheckCircle2 size={13}/> سجل الحركات تراكمي ولا تُحذف منه العمليات السابقة. هذا المخزون محفوظ محلياً على جهاز المشتريات فقط، ولا تتم مزامنته مع جهاز المبيعات.</p>
-  </div>;
+  </div></LanguageBoundary>;
 }
