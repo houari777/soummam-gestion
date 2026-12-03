@@ -71,3 +71,8 @@
 .soummam-app.is-rtl .date-pill{direction:rtl}
 @media(max-width:1050px){.soummam-app.is-rtl .sidebar{right:0;left:auto}.soummam-app.is-rtl .main-area{margin-right:235px;margin-left:0}}
 @media(max-width:700px){.soummam-app.is-rtl .sidebar{transform:translateX(105%)}.soummam-app.is-rtl .sidebar.sidebar-open{transform:translateX(0)}.soummam-app.is-rtl .main-area{margin-right:0}.soummam-app.is-rtl .welcome-art{opacity:.24;left:-10%}}
+
+/* Keep the localized module viewport aligned with the selected language. */
+.module-language-boundary{width:100%;min-width:0;}
+.module-language-boundary[dir="rtl"]{direction:rtl;}
+.module-language-boundary[dir="ltr"]{direction:ltr;}
