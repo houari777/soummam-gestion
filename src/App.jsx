@@ -109,8 +109,8 @@ export default function App() {
   const setModule=key=>{setActive(key);setSidebarOpen(false);};
   const moduleMap={
     nomenclature:<Nomenclature/>, movements:<StockMovements/>, stocktake:<Stocktake/>,
-    supplierReturns:<SupplierReturns/>, supplierInvoices:<Purchases mode="Factures fournisseurs"/>,
-    receiving:<Purchases mode="Réceptions"/>,stockLots:<Purchases mode="Stock & lots"/>,
+    supplierReturns:<SupplierReturns/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
+    receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
     orders:<SalesDispatch mode="Commandes & préparation"/>,loading:<SalesDispatch mode="Chargements"/>,
     drivers:<SalesDispatch mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes/>,
     customerReturns:<SalesReturns/>,whatsapp:<WhatsAppCenter/>,surveillance:<Surveillance/>,
