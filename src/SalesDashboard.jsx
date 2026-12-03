@@ -5,7 +5,9 @@ const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' 
 const dayKey=d=>String(d||'').slice(0,10);
 const today=()=>new Date().toISOString().slice(0,10);
 const monthKey=()=>today().slice(0,7);
-export default function SalesDashboard(){
+export default function SalesDashboard({language='ar'}){
+ const ar=language==='ar';
+ const tx=(fr,arText)=>ar?arText:fr;
  const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [invoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
  const [payments]=useState(()=>read('soummam-sales-payments-v1',[]));
@@ -33,41 +35,41 @@ export default function SalesDashboard(){
   return Object.values(map).sort((a,b)=>b.total-a.total).slice(0,5);
  },[filteredInvoices,customers,payments,creditNotes]);
  const lastDays=useMemo(()=>{
-  return Array.from({length:7},(_,idx)=>{const d=new Date();d.setDate(d.getDate()-(6-idx));const key=d.toISOString().slice(0,10);const value=filteredInvoices.filter(i=>dayKey(i.date||i.createdAt)===key).reduce((s,i)=>s+Number(i.total||0),0);return {key,label:d.toLocaleDateString('fr-FR',{weekday:'short'}),value}});
+  return Array.from({length:7},(_,idx)=>{const d=new Date();d.setDate(d.getDate()-(6-idx));const key=d.toISOString().slice(0,10);const value=filteredInvoices.filter(i=>dayKey(i.date||i.createdAt)===key).reduce((s,i)=>s+Number(i.total||0),0);return {key,label:d.toLocaleDateString(ar?'ar-DZ':'fr-FR',{weekday:'short'}),value}});
  },[filteredInvoices,period]);
  const maxDay=Math.max(1,...lastDays.map(d=>d.value));
  const recentOrders=[...orders].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,6);
  const recentInvoices=[...invoices].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,5);
  const clientName=id=>customers.find(c=>String(c.id)===String(id))?.name||'—';
- const prepared=orders.filter(o=>o.status==='Préparée').length,loaded=orders.filter(o=>o.status==='Chargée').length,pending=orders.filter(o=>o.status==='À préparer').length;
+ const prepared=orders.filter(o=>o.status==='Préparée').length,loaded=orders.filter(o=>o.status==='Chargée').length,pending=orders.filter(o=>o.status==='{tx('À préparer','قيد التحضير')}').length;
  const periodLabel=period==='today'?'Aujourd’hui':period==='month'?'Ce mois':'Depuis le début';
  return <div className="salesdash-wrap">
-  <div className="salesdash-head"><div><b>Indicateurs de l’espace commercial</b><small>Chiffres calculés à partir des données locales de ce poste uniquement.</small></div><label><CalendarDays size={15}/><select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label></div>
+  <div className="salesdash-head"><div><b>{tx('Indicateurs de l’espace commercial','مؤشرات النشاط التجاري')}</b><small>{tx('Chiffres calculés à partir des données locales de ce poste uniquement.','الأرقام محسوبة من البيانات المحلية على هذا الجهاز فقط.')}</small></div><label><CalendarDays size={15}/><select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">Aujourd’hui</option><option value="month">Ce mois</option><option value="all">Tout l’historique</option></select></label></div>
   <div className="salesdash-kpis">
-   <article><span className="sd-icon"><TrendingUp size={18}/></span><small>Facturé · {periodLabel}</small><b>{money(totals.invoiced)}</b><em>{filteredInvoices.length} facture(s)</em></article>
-   <article><span className="sd-icon"><Wallet size={18}/></span><small>Encaissé · {periodLabel}</small><b>{money(totals.collected)}</b><em>{filteredPayments.length} règlement(s)</em></article>
-   <article><span className="sd-icon"><AlertTriangle size={18}/></span><small>Créances restantes</small><b>{money(totals.debts)}</b><em>Solde de toutes les factures</em></article>
-   <article><span className="sd-icon"><Receipt size={18}/></span><small>Avoirs émis · {periodLabel}</small><b>{money(totals.credit)}</b><em>{filteredCredits.length} avoir(s)</em></article>
+   <article><span className="sd-icon"><TrendingUp size={18}/></span><small>{tx('Facturé','إجمالي الفواتير')} · {periodLabel}</small><b>{money(totals.invoiced)}</b><em>{filteredInvoices.length} facture(s)</em></article>
+   <article><span className="sd-icon"><Wallet size={18}/></span><small>{tx('Encaissé','المبالغ المحصلة')} · {periodLabel}</small><b>{money(totals.collected)}</b><em>{filteredPayments.length} règlement(s)</em></article>
+   <article><span className="sd-icon"><AlertTriangle size={18}/></span><small>{tx('Créances restantes','الديون المتبقية')}</small><b>{money(totals.debts)}</b><em>{tx('Solde de toutes les factures','الرصيد المتبقي لجميع الفواتير')}</em></article>
+   <article><span className="sd-icon"><Receipt size={18}/></span><small>{tx('Avoirs émis','الإشعارات الدائنة')} · {periodLabel}</small><b>{money(totals.credit)}</b><em>{filteredCredits.length} avoir(s)</em></article>
   </div>
   <div className="salesdash-grid">
-   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>Évolution des factures</h3><small>Montant facturé sur les 7 derniers jours</small></div><TrendingUp size={18}/></div>
+   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('Évolution des factures','تطور الفواتير')}</h3><small>{tx('Montant facturé sur les 7 derniers jours','قيمة الفواتير خلال آخر 7 أيام')}</small></div><TrendingUp size={18}/></div>
     <div className="sd-chart">{lastDays.map(d=><div className="sd-bar-col" key={d.key}><b>{d.value?money(d.value):'—'}</b><div className="sd-bar-track"><span style={{height:(d.value/maxDay*100)+'%'}}/></div><small>{d.label}</small></div>)}</div>
    </section>
-   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>État des commandes</h3><small>Suivi opérationnel actuel</small></div><Truck size={18}/></div>
-    <div className="sd-status-row"><span>À préparer</span><b>{pending}</b></div><div className="sd-status-row"><span>Préparées</span><b>{prepared}</b></div><div className="sd-status-row"><span>Chargées</span><b>{loaded}</b></div><div className="sd-status-row"><span>Clients référencés</span><b>{customers.length}</b></div>
+   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('État des commandes','حالة الطلبات')}</h3><small>{tx('Suivi opérationnel actuel','المتابعة التشغيلية الحالية')}</small></div><Truck size={18}/></div>
+    <div className="sd-status-row"><span>{tx('À préparer','قيد التحضير')}</span><b>{pending}</b></div><div className="sd-status-row"><span>{tx('Préparées','تم تحضيرها')}</span><b>{prepared}</b></div><div className="sd-status-row"><span>{tx('Chargées','تم تحميلها')}</span><b>{loaded}</b></div><div className="sd-status-row"><span>{tx('Clients référencés','العملاء المسجلون')}</span><b>{customers.length}</b></div>
    </section>
   </div>
   <div className="salesdash-grid">
-   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>Meilleurs clients par facturation</h3><small>Classement selon les factures de la période</small></div><Users size={18}/></div>
-    {!byCustomer.length?<p className="purchase-empty">Aucune facture sur cette période.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>Client</th><th>Facturé</th><th>Encaissé</th><th>Solde</th></tr></thead><tbody>{byCustomer.map(c=><tr key={c.id}><td><b>{c.name}</b></td><td>{money(c.total)}</td><td>{money(c.paid)}</td><td><b>{money(c.balance)}</b></td></tr>)}</tbody></table></div>}
+   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('Meilleurs clients par facturation','أفضل العملاء حسب الفوترة')}</h3><small>{tx('Classement selon les factures de la période','ترتيب العملاء حسب فواتير الفترة')}</small></div><Users size={18}/></div>
+    {!byCustomer.length?<p className="purchase-empty">{tx('Aucune facture sur cette période.','لا توجد فواتير خلال هذه الفترة.')}</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>Client</th><th>Facturé</th><th>Encaissé</th><th>Solde</th></tr></thead><tbody>{byCustomer.map(c=><tr key={c.id}><td><b>{c.name}</b></td><td>{money(c.total)}</td><td>{money(c.paid)}</td><td><b>{money(c.balance)}</b></td></tr>)}</tbody></table></div>}
    </section>
-   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>Dernières factures</h3><small>Historique récent du poste</small></div><Receipt size={18}/></div>
-    {!recentInvoices.length?<p className="purchase-empty">Aucune facture enregistrée.</p>:<div className="sd-recent-list">{recentInvoices.map(i=><div key={i.id}><span><b>{i.number}</b><small>{clientName(i.customerId)} · {i.date}</small></span><strong>{money(i.total)}</strong></div>)}</div>}
+   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('Dernières factures','أحدث الفواتير')}</h3><small>{tx('Historique récent du poste','آخر الفواتير المسجلة على هذا الجهاز')}</small></div><Receipt size={18}/></div>
+    {!recentInvoices.length?<p className="purchase-empty">{tx('Aucune facture enregistrée.','لا توجد فواتير مسجلة.')}</p>:<div className="sd-recent-list">{recentInvoices.map(i=><div key={i.id}><span><b>{i.number}</b><small>{clientName(i.customerId)} · {i.date}</small></span><strong>{money(i.total)}</strong></div>)}</div>}
    </section>
   </div>
-  <section className="purchase-panel"><div className="sd-panel-head"><div><h3>Dernières commandes</h3><small>État des commandes et clients</small></div><PackageCheck size={18}/></div>
-   {!recentOrders.length?<p className="purchase-empty">Aucune commande enregistrée.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Montant</th><th>Statut</th></tr></thead><tbody>{recentOrders.map(o=><tr key={o.id}><td><b>{o.number}</b></td><td>{o.date}</td><td>{clientName(o.customerId)}</td><td>{money(o.total)}</td><td><span className="purchase-status checked">{o.status}</span></td></tr>)}</tbody></table></div>}
+  <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('Dernières commandes','أحدث الطلبات')}</h3><small>{tx('État des commandes','حالة الطلبات')} et clients</small></div><PackageCheck size={18}/></div>
+   {!recentOrders.length?<p className="purchase-empty">{tx('Aucune commande enregistrée.','لا توجد طلبات مسجلة.')}</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Montant</th><th>Statut</th></tr></thead><tbody>{recentOrders.map(o=><tr key={o.id}><td><b>{o.number}</b></td><td>{o.date}</td><td>{clientName(o.customerId)}</td><td>{money(o.total)}</td><td><span className="purchase-status checked">{o.status}</span></td></tr>)}</tbody></table></div>}
   </section>
-  <p className="purchase-footnote"><Clock size={13}/> Les données sont lues depuis le stockage local du navigateur. Les chiffres de cette page ne sont pas synchronisés avec le poste Achats & Stock. Les créances affichées correspondent au solde actuel de toutes les factures, indépendamment du filtre temporel.</p>
+  <p className="purchase-footnote"><Clock size={13}/> {tx('Les données sont lues depuis le stockage local du navigateur. Les chiffres de cette page ne sont pas synchronisés avec le poste Achats & Stock. Les créances affichées correspondent au solde actuel de toutes les factures, indépendamment du filtre temporel.','تُقرأ البيانات من التخزين المحلي للمتصفح. هذه الأرقام غير متزامنة مع جهاز المشتريات والمخزون. الديون المعروضة تمثل الرصيد الحالي لجميع الفواتير بغض النظر عن الفترة المحددة.') }</p>
  </div>;
 }
