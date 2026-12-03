@@ -95,7 +95,7 @@ const workspaces = {
 const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity};
 const stats = [{key:'articles',value:'—',note:'enterData',icon:Boxes},{key:'dailyOps',value:'—',note:'noData',icon:ShoppingBag},{key:'availableStock',value:'—',note:'localBase',icon:Warehouse},{key:'alerts',value:'0',note:'noAlerts',icon:CheckCircle2}];
 
-// Shared localization boundary keeps every workspace screen in Arabic or French.
+// Every workspace module renders through its own Arabic/French language boundary.
 export default function App() {
   const [language,setLanguage] = useState(()=>localStorage.getItem('soummam-language') || 'ar');
   const [workspace,setWorkspace] = useState('achats');
