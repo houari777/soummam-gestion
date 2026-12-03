@@ -1,5 +1,5 @@
 import {useMemo,useState} from 'react';
-import {Camera, ShieldCheck, Wifi, WifiOff, Settings2, ExternalLink, Plus, Save, AlertTriangle, ClipboardList, CircleHelp, RadioTower} from 'lucide-react';
+import {Camera, ShieldCheck, WifiOff, Settings2, ExternalLink, Plus, Save, AlertTriangle, ClipboardList, CircleHelp} from 'lucide-react';
 
 const KEY='soummam-surveillance-config-v1';
 const EVENT_KEY='soummam-surveillance-events-v1';
@@ -38,7 +38,7 @@ export default function Surveillance(){
   try{localStorage.setItem(EVENT_KEY,JSON.stringify(next));setEvents(next);setEventForm(v=>({...v,description:''}));setNotice('تم تسجيل الملاحظة محلياً. يجب مراجعة التسجيل يدوياً من DVR.')}
   catch{setNotice('تعذر حفظ سجل الملاحظات.')}
  };
- const filteredEvents=events.filter(e=>eventFilter==='Tous'||e.action===eventFilter);
+ const filteredEvents=events.filter(e=>eventFilter==='كل الحالات'||e.action===eventFilter);
  return <div className="surv-wrap">
   <div className="surv-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="surv-warning"><ShieldCheck size={20}/><div><b>مرحلة تجهيز الربط — لا يوجد بث مباشر بعد</b><small>الكاميرات التناظرية يجب أن تكون موصولة بجهاز DVR يدعم إخراج الشبكة. لا يمكن للمتصفح تشغيل RTSP مباشرة دون وسيط تحويل أو برنامج/خدمة متوافقة.</small></div></div>
