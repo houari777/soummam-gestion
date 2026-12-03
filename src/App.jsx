@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Nomenclature from './Nomenclature.jsx';
+import Purchases from './Purchases.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ChevronDown,
@@ -113,7 +114,7 @@ export default function App() {
             <div className="date-pill"><CalendarDays size={16}/> {new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
           </section>
 
-          {active === 'Nomenclature & prix' && workspace === 'achats' ? <Nomenclature /> : active === 'Vue générale' ? (
+          {active === 'Nomenclature & prix' && workspace === 'achats' ? <Nomenclature /> : ['Factures fournisseurs','Réceptions','Stock & lots'].includes(active) && workspace === 'achats' ? <Purchases mode={active} /> : active === 'Vue générale' ? (
             <>
               <section className="welcome-card">
                 <div className="welcome-copy">
