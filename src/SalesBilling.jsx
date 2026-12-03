@@ -1,0 +1,56 @@
+import {useMemo,useState} from 'react';
+import {FileText,Printer,Plus,Save,Wallet,Receipt,Truck,CheckCircle2,AlertTriangle} from 'lucide-react';
+const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
+const today=()=>new Date().toISOString().slice(0,10);
+const money=n=>Number(n||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
+export default function SalesBilling({mode='Factures'}){
+ const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
+ const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
+ const [invoices,setInvoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
+ const [payments,setPayments]=useState(()=>read('soummam-sales-payments-v1',[]));
+ const [selected,setSelected]=useState('');
+ const [pay,setPay]=useState({amount:'',date:today(),method:'Espèces',reference:'',notes:''});
+ const [notice,setNotice]=useState('الفواتير والتحصيلات تحفظ محلياً على حاسوب المبيعات.');
+ const [search,setSearch]=useState('');
+ const customer=id=>customers.find(c=>String(c.id)===String(id));
+ const persist=(key,value,setter)=>{setter(value);try{localStorage.setItem(key,JSON.stringify(value));setNotice('تم حفظ العملية على هذا الحاسوب.')}catch{setNotice('تعذر حفظ البيانات محلياً.')}};
+ const invoiceForOrder=id=>invoices.find(i=>i.orderId===id);
+ const paidFor=invoiceId=>payments.filter(p=>p.invoiceId===invoiceId).reduce((s,p)=>s+Number(p.amount||0),0);
+ const balance=i=>Math.max(0,Number(i.total||0)-paidFor(i.id));
+ const issueInvoice=order=>{
+  if(invoiceForOrder(order.id)){setNotice('تم إصدار فاتورة لهذه الطلبية من قبل.');return}
+  const invoice={id:Date.now(),number:'FAC-'+String(order.number),orderId:order.id,orderNumber:order.number,date:today(),customerId:order.customerId,lines:order.lines,total:Number(order.total)||0,status:'Émise',createdAt:new Date().toISOString()};
+  persist('soummam-sales-invoices-v1',[invoice,...invoices],setInvoices);setSelected(String(invoice.id));
+ };
+ const recordPayment=invoice=>{
+  const amount=Number(pay.amount),remaining=balance(invoice);
+  if(!Number.isFinite(amount)||amount<=0||amount>remaining){setNotice('أدخل مبلغاً صحيحاً لا يتجاوز الرصيد المتبقي: '+money(remaining));return}
+  const entry={id:Date.now(),invoiceId:invoice.id,invoiceNumber:invoice.number,customerId:invoice.customerId,amount,date:pay.date,method:pay.method,reference:pay.reference,notes:pay.notes,createdAt:new Date().toISOString()};
+  persist('soummam-sales-payments-v1',[entry,...payments],setPayments);
+  setPay({amount:'',date:today(),method:'Espèces',reference:'',notes:''});
+ };
+ const selectedInvoice=invoices.find(i=>String(i.id)===selected);
+ const rows=mode==='Encaissements & dettes'?invoices:invoices;
+ const visible=rows.filter(i=>(i.number+' '+i.orderNumber+' '+(customer(i.customerId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
+ const eligibleOrders=orders.filter(o=>['Préparée','Chargée'].includes(o.status));
+ const outstanding=invoices.reduce((s,i)=>s+balance(i),0);
+ const printDocument=(kind,record)=>{
+  const c=customer(record.customerId);
+  const title=kind==='BL'?'BON DE LIVRAISON':'FACTURE';
+  const lines=record.lines||[];
+  const html='<html><head><meta charset="utf-8"><title>'+title+' '+(record.number||record.deliveryNote||'')+'</title><style>body{font-family:Arial,sans-serif;color:#202b24;padding:32px}header{display:flex;justify-content:space-between;border-bottom:2px solid #315a40;padding-bottom:18px}h1{font-size:24px;color:#315a40}small{color:#66756b}.meta{margin:25px 0;line-height:1.9}table{width:100%;border-collapse:collapse;margin-top:25px}th,td{border:1px solid #dce4dc;padding:10px;text-align:left;font-size:12px}th{background:#edf3eb}.total{text-align:right;font-size:18px;font-weight:bold;margin-top:22px}.sign{display:flex;justify-content:space-between;margin-top:75px;font-size:12px}@media print{body{padding:0}}</style></head><body><header><div><h2>SOUMMAM GESTION</h2><small>Document commercial</small></div><div><h1>'+title+'</h1><b>'+(record.number||record.deliveryNote||'')+'</b></div></header><div class="meta"><b>Client :</b> '+(c?.name||'—')+'<br><b>Téléphone :</b> '+(c?.phone||'—')+'<br><b>Adresse :</b> '+(c?.address||'—')+'<br><b>Date :</b> '+(record.date||today())+'</div><table><thead><tr><th>Code</th><th>Désignation</th><th>Quantité</th>'+(kind==='BL'?'':'<th>Prix unitaire</th><th>Total</th>')+'</tr></thead><tbody>'+lines.map(l=>'<tr><td>'+l.code+'</td><td>'+l.name+'</td><td>'+l.quantity+'</td>'+(kind==='BL'?'':'<td>'+money(l.price)+'</td><td>'+money(Number(l.quantity)*Number(l.price))+'</td>')+'</tr>').join('')+'</tbody></table>'+(kind==='BL'?'':'<div class="total">Total TTC : '+money(record.total)+'</div>')+'<div class="sign"><span>Signature client</span><span>Cachet et signature</span></div><script>window.onload=()=>window.print()</script></body></html>';
+  const w=window.open('','_blank');if(!w){setNotice('اسمح بالنوافذ المنبثقة لطباعة الوثيقة.');return}w.document.write(html);w.document.close();
+ };
+ const printBL=order=>printDocument('BL',{...order,number:order.deliveryNote||'BL-'+order.number});
+ const printInvoice=invoice=>printDocument('FACTURE',invoice);
+ return <div className="billing-wrap">
+  <div className="billing-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
+  <div className="billing-kpis"><div><small>عدد الفواتير</small><b>{invoices.length}</b></div><div><small>إجمالي الفواتير</small><b>{money(invoices.reduce((s,i)=>s+Number(i.total||0),0))}</b></div><div><small>المبالغ المحصلة</small><b>{money(payments.reduce((s,p)=>s+Number(p.amount||0),0))}</b></div><div><small>الديون المتبقية</small><b className={outstanding?'billing-warn':''}>{money(outstanding)}</b></div></div>
+  {mode==='Livraisons & BL'?<section className="purchase-panel"><h3><Truck size={17}/> سندات التسليم</h3><p className="billing-help">يمكن طباعة سند التسليم للطلبيات المحمّلة أو المحضّرة. تأكد من الكميات الفعلية قبل التوقيع.</p>{!eligibleOrders.length?<p className="purchase-empty">لا توجد طلبيات محضّرة أو محمّلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>الطلبية / BL</th><th>التاريخ</th><th>الزبون</th><th>المواد</th><th>الحالة</th><th>طباعة</th></tr></thead><tbody>{eligibleOrders.map(o=><tr key={o.id}><td><b>{o.deliveryNote||'BL-'+o.number}</b><small>{o.number}</small></td><td>{o.date}</td><td>{customer(o.customerId)?.name||'—'}</td><td>{o.lines.length}</td><td>{o.status}</td><td><button className="billing-action" onClick={()=>printBL(o)}><Printer size={14}/> طباعة BL</button></td></tr>)}</tbody></table></div>}</section>:null}
+  {mode==='Factures'?<section className="purchase-panel"><div className="purchase-list-head"><h3><Receipt size={17}/> إصدار الفواتير</h3><input className="billing-search" placeholder="بحث برقم الفاتورة أو الزبون" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="billing-eligible"><b>طلبيات جاهزة للفوترة</b>{eligibleOrders.filter(o=>!invoiceForOrder(o.id)).length===0?<p className="purchase-empty">لا توجد طلبيات جديدة للفوترة.</p>:eligibleOrders.filter(o=>!invoiceForOrder(o.id)).map(o=><div className="billing-order" key={o.id}><div><b>{o.number}</b><small>{customer(o.customerId)?.name||'—'} · {o.lines.length} مواد</small></div><strong>{money(o.total)}</strong><button className="purchase-primary" onClick={()=>issueInvoice(o)}><Plus size={14}/> إصدار فاتورة</button></div>)}</div></section>:null}
+  {mode!=='Livraisons & BL'?<section className="purchase-panel"><div className="purchase-list-head"><h3><FileText size={17}/> {mode==='Encaissements & dettes'?'الفواتير والديون':'سجل الفواتير'}</h3><input className="billing-search" placeholder="بحث..." value={search} onChange={e=>setSearch(e.target.value)}/></div>{!visible.length?<p className="purchase-empty">لا توجد فواتير مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>الزبون</th><th>الإجمالي</th><th>المحصّل</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>{visible.map(i=><tr key={i.id}><td><b>{i.number}</b><small>{i.orderNumber}</small></td><td>{i.date}</td><td>{customer(i.customerId)?.name||'—'}</td><td>{money(i.total)}</td><td>{money(paidFor(i.id))}</td><td><b>{money(balance(i))}</b></td><td><span className={'purchase-status '+(balance(i)===0?'done':paidFor(i.id)>0?'checked':'pending')}>{balance(i)===0?'Payée':paidFor(i.id)>0?'Partielle':'Impayée'}</span></td><td><div className="billing-actions"><button className="billing-action" onClick={()=>printInvoice(i)}><Printer size={13}/> طباعة</button>{balance(i)>0&&<button className="billing-action" onClick={()=>setSelected(String(i.id))}><Wallet size={13}/> تحصيل</button>}</div></td></tr>)}</tbody></table></div>}</section>:null}
+  {selectedInvoice&&mode!=='Livraisons & BL'?<section className="purchase-panel"><h3><Wallet size={17}/> تسجيل تحصيل — {selectedInvoice.number}</h3><p className="billing-help">الرصيد الحالي: <b>{money(balance(selectedInvoice))}</b></p><div className="billing-pay-form"><label>المبلغ<input type="number" min="0.01" max={balance(selectedInvoice)} step="0.01" value={pay.amount} onChange={e=>setPay({...pay,amount:e.target.value})}/></label><label>التاريخ<input type="date" value={pay.date} onChange={e=>setPay({...pay,date:e.target.value})}/></label><label>طريقة الدفع<select value={pay.method} onChange={e=>setPay({...pay,method:e.target.value})}><option>Espèces</option><option>Virement</option><option>Chèque</option><option>Versement CCP</option><option>Autre</option></select></label><label>مرجع الدفع<input value={pay.reference} onChange={e=>setPay({...pay,reference:e.target.value})} placeholder="رقم الشيك أو التحويل"/></label><button className="purchase-primary" onClick={()=>recordPayment(selectedInvoice)}><Save size={14}/> حفظ التحصيل</button></div></section>:null}
+  {mode==='Encaissements & dettes'?<section className="purchase-panel"><h3><Wallet size={17}/> سجل التحصيلات</h3>{!payments.length?<p className="purchase-empty">لا توجد تحصيلات.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الفاتورة</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.date}</td><td>{customer(p.customerId)?.name||'—'}</td><td>{p.invoiceNumber}</td><td><b>{money(p.amount)}</b></td><td>{p.method}</td><td>{p.reference||'—'}</td></tr>)}</tbody></table></div>}</section>:null}
+  <div className="purchase-footnote">الفواتير والتحصيلات لا تغيّر المخزون تلقائياً. يجب إصدار الفاتورة بعد مراجعة الطلبية، وحفظ سندات الدفع الأصلية، والتحقق من البيانات القانونية والضريبية قبل اعتماد المستندات رسمياً.</div>
+ </div>;
+}
