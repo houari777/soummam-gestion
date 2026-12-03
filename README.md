@@ -37,10 +37,11 @@ Dans le menu **Fichier** de l'application :
 
 - **Sauvegarder les données…** exporte les données locales dans un fichier JSON.
 - **Restaurer une sauvegarde…** restaure un fichier JSON compatible après confirmation. La restauration remplace les données du profil courant.
+- Une sauvegarde automatique quotidienne est créée au démarrage, après le chargement des données, dans le dossier utilisateur de l'application : `backups`. Les 30 dernières sauvegardes automatiques sont conservées.
 
 Raccourcis : `Ctrl+Shift+S` pour sauvegarder et `Ctrl+Shift+R` pour restaurer.
 
-Conservez les sauvegardes dans un emplacement externe sécurisé. Faites une sauvegarde avant toute restauration ou mise à jour importante.
+Le dossier automatique se trouve dans `%APPDATA%/soummam-gestion/backups` sous Windows (le nom exact du dossier peut dépendre de l'installation). Copiez régulièrement les sauvegardes vers un disque externe : une sauvegarde stockée sur le même ordinateur ne protège pas contre une panne du disque. Faites une sauvegarde manuelle avant toute restauration ou mise à jour importante.
 
 ## Architecture et limites actuelles
 
