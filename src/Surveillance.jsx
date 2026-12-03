@@ -1,4 +1,5 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {Camera, ShieldCheck, WifiOff, Settings2, ExternalLink, Plus, Save, AlertTriangle, ClipboardList, CircleHelp} from 'lucide-react';
 
 const KEY='soummam-surveillance-config-v1';
@@ -7,7 +8,7 @@ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fa
 const initialCameras=()=>Array.from({length:8},(_,i)=>({id:i+1,name:'Caméra '+String(i+1).padStart(2,'0'),zone:['Entrée principale','Zone de vente','Caisse','Réserve','Réception marchandises','Dépôt','Parking','Sortie / quai'][i],enabled:true}));
 const initialConfig={dvrBrand:'Inconnue',dvrModel:'Non identifié',dvrIp:'',webPort:'',protocol:'unknown',channels:'8',notes:'8 caméras analogiques déclarées. DVR à identifier.'};
 const eventTypes=['Mouvement inhabituel','Ouverture / fermeture','Accès zone stock','Incident caisse','Réception / expédition','Vérification vidéo','Autre'];
-export default function Surveillance(){
+export default function Surveillance({language='ar'}){
  const [config,setConfig]=useState(()=>({...initialConfig,...read(KEY,{})}));
  const [cameras,setCameras]=useState(()=>{const saved=read(KEY,{}).cameras;return Array.isArray(saved)&&saved.length?saved:initialCameras()});
  const [events,setEvents]=useState(()=>read(EVENT_KEY,[]));
@@ -39,7 +40,7 @@ export default function Surveillance(){
   catch{setNotice('تعذر حفظ سجل الملاحظات.')}
  };
  const filteredEvents=events.filter(e=>eventFilter==='كل الحالات'||e.action===eventFilter);
- return <div className="surv-wrap">
+ return <LanguageBoundary language={language}><div className="surv-wrap">
   <div className="surv-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="surv-warning"><ShieldCheck size={20}/><div><b>مرحلة تجهيز الربط — لا يوجد بث مباشر بعد</b><small>الكاميرات التناظرية يجب أن تكون موصولة بجهاز DVR يدعم إخراج الشبكة. لا يمكن للمتصفح تشغيل RTSP مباشرة دون وسيط تحويل أو برنامج/خدمة متوافقة.</small></div></div>
   <div className="surv-kpis">
@@ -87,5 +88,5 @@ export default function Surveillance(){
    {!filteredEvents.length?<p className="purchase-empty">لا توجد ملاحظات مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>القناة</th><th>النوع</th><th>الوصف</th><th>الإجراء</th></tr></thead><tbody>{filteredEvents.map(e=><tr key={e.id}><td>{e.date?.replace('T',' ')}</td><td>{e.cameraName}</td><td>{e.type}</td><td>{e.description}</td><td><select value={e.action} onChange={ev=>{const next=events.map(x=>x.id===e.id?{...x,action:ev.target.value}:x);setEvents(next);localStorage.setItem(EVENT_KEY,JSON.stringify(next));}}><option>À vérifier</option><option>Vérifié</option><option>Sans suite</option></select></td></tr>)}</tbody></table></div>}
   </section>
   <div className="purchase-footnote">البرنامج حالياً يسجل إعدادات وملاحظات يدوية فقط. لا يسجل الفيديو ولا يكتشف الحركة ولا يرسل تنبيهات تلقائية. لا تفتح منافذ DVR مباشرة على الإنترنت؛ استخدم شبكة محلية أو VPN آمن، وغيّر كلمة المرور الافتراضية.</div>
- </div>;
+ </div></LanguageBoundary>;
 }

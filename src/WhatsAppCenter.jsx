@@ -1,4 +1,5 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {MessageCircle,Send,Copy,Clock,AlertTriangle,FileText,UserRound,Truck,Wallet,ExternalLink} from 'lucide-react';
 
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
@@ -25,7 +26,7 @@ const templates={
   }
 };
 const templateNames={confirmation:'تأكيد الطلبية',delivery:'إشعار التوصيل',debt:'تذكير بالدين',statement:'كشف حساب'};
-export default function WhatsAppCenter(){
+export default function WhatsAppCenter({language:uiLanguage='ar'}){
  const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [invoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
@@ -76,7 +77,7 @@ export default function WhatsAppCenter(){
  };
  const copyMessage=()=>{if(!message.trim())return;navigator.clipboard?.writeText(message).then(()=>setNotice('تم نسخ نص الرسالة.')).catch(()=>setNotice('تعذر النسخ تلقائياً؛ يمكنك تحديد النص ونسخه يدوياً.'))};
  const titleFor=entry=>templateNames[entry.kind]||entry.kind;
- return <div className="wa-wrap">
+ return <LanguageBoundary language={uiLanguage}><div className="wa-wrap">
   <div className="wa-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="wa-disclaimer"><MessageCircle size={18}/><div><b>مركز تجهيز رسائل WhatsApp</b><small>يستعمل هذا الإصدار رابط wa.me فقط. لا يرسل الرسائل آلياً ولا يرفق PDF تلقائياً.</small></div></div>
   <section className="purchase-panel">
@@ -99,5 +100,5 @@ export default function WhatsAppCenter(){
    {!history.length?<p className="purchase-empty">لا يوجد سجل بعد.</p>:<div className="purchase-table-scroll"><table className="purchase-table wa-history"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الهاتف</th><th>القالب</th><th>الحالة</th></tr></thead><tbody>{history.map(h=><tr key={h.id}><td>{new Date(h.date).toLocaleString('fr-FR')}</td><td>{h.customerName}</td><td>{h.phone}</td><td>{titleFor(h)} · {h.language==='ar'?'عربي':'Français'}</td><td><span className="purchase-status checked">تم التجهيز / فتح الرابط</span></td></tr>)}</tbody></table></div>}
   </section>
   <div className="purchase-footnote">السجل محلي على حاسوب المبيعات، ويثبت تجهيز الرسالة/فتح رابط WhatsApp فقط، ولا يثبت وصولها أو قراءتها أو إرسالها.</div>
- </div>;
+ </div></LanguageBoundary>;
 }

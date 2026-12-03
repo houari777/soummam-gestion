@@ -1,9 +1,10 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {Route,Plus,Save,Truck,Users,MapPin,CheckCircle2,AlertTriangle,Download,Printer,Wallet} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
-export default function DeliveryRoutes(){
+export default function DeliveryRoutes({language='ar'}){
  const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [vehicles]=useState(()=>read('soummam-sales-vehicles-v1',[]));
@@ -56,7 +57,7 @@ export default function DeliveryRoutes(){
  };
  const printRoute=route=>{const rows=route.stops.map(s=>'<tr><td>'+s.sequence+'</td><td>'+s.orderNumber+'</td><td>'+((customer(s.customerId)?.name)||'')+'</td><td>'+((customer(s.customerId)?.address)||'')+'</td><td>'+s.status+'</td></tr>').join('');const w=window.open('','_blank');if(!w){setNotice('اسمح بالنوافذ المنبثقة لطباعة الجولة.');return}w.document.write('<html><head><meta charset="utf-8"><title>'+route.number+'</title><style>body{font-family:Arial;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ccc;padding:8px;text-align:left}h1{color:#315a40}</style></head><body><h1>SOUMMAM GESTION — Feuille de tournée</h1><p>'+route.number+' · '+route.date+' · '+(driver(route.driverId)?.name||'')+' · '+(vehicle(route.vehicleId)?.registration||'')+'</p><table><thead><tr><th>Ordre</th><th>Commande</th><th>Client</th><th>Adresse</th><th>Statut</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>window.print()</script></body></html>');w.document.close()};
  const stats=active?routeStats(active):null;
- return <div className="routes-wrap">
+ return <LanguageBoundary language={language}><div className="routes-wrap">
   <div className="routes-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="billing-kpis"><div><small>الجولات المسجلة</small><b>{routes.length}</b></div><div><small>زيارات الجولة المختارة</small><b>{active?.stops.length||0}</b></div><div><small>زيارات ناجحة</small><b>{stats?.done||0}</b></div><div><small>تحصيلات الجولة</small><b>{money(stats?.collected||0)}</b></div></div>
   <section className="purchase-panel"><h3><Plus size={17}/> إعداد جولة توزيع جديدة</h3>
@@ -79,5 +80,5 @@ export default function DeliveryRoutes(){
    </>}
   </section>
   <p className="purchase-footnote">هذه الوحدة تسجل برنامج الجولة ونتيجة التسليم والتحصيل على حاسوب المبيعات فقط. لا تُنشئ إيصال دفع محاسبياً في سجل الفواتير ولا تخصم المخزون تلقائياً. راجع التحصيلات وسندات الدفع وسجل المخزن قبل الإقفال النهائي.</p>
- </div>;
+ </div></LanguageBoundary>;
 }
