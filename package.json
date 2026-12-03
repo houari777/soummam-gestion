@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "dist:win": "npm run build && electron-builder --win nsis"
+    "dist:win": "npm run build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -54,5 +54,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Soummam Gestion"
     }
-  }
+  },
+  "description": "Application de gestion commerciale et distribution — Soummam Gestion",
+  "author": "Houari Djebbouri"
 }
