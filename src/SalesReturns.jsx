@@ -1,9 +1,10 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {RotateCcw,Plus,Save,FileText,AlertTriangle,CheckCircle2} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
-export default function SalesReturns(){
+export default function SalesReturns({language='ar'}){
  const [invoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
  const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [payments]=useState(()=>read('soummam-sales-payments-v1',[]));
@@ -41,7 +42,7 @@ export default function SalesReturns(){
   setNotes('');
  };
  const printCredit=credit=>{const r=returns.find(x=>x.id===credit.returnId);if(!r)return;const c=customer(credit.customerId);const html='<html><head><meta charset="utf-8"><title>'+credit.number+'</title><style>body{font-family:Arial;padding:35px;color:#25372b}header{display:flex;justify-content:space-between;border-bottom:2px solid #365c42;padding-bottom:15px}h1{color:#365c42}table{width:100%;border-collapse:collapse;margin-top:25px}td,th{border:1px solid #ddd;padding:10px;text-align:left}th{background:#eef3eb}.total{text-align:right;font-size:18px;font-weight:bold;margin-top:20px}.foot{margin-top:60px;display:flex;justify-content:space-between}</style></head><body><header><div><h2>SOUMMAM GESTION</h2><small>Avoir client</small></div><div><h1>AVOIR</h1><b>'+credit.number+'</b></div></header><p><b>Client :</b> '+(c?.name||'—')+'<br><b>Facture :</b> '+credit.invoiceNumber+'<br><b>Date :</b> '+credit.date+'<br><b>Motif :</b> '+credit.reason+'</p><table><thead><tr><th>Code</th><th>Désignation</th><th>Qté retournée</th><th>Prix unitaire</th><th>Montant</th></tr></thead><tbody>'+r.lines.map(l=>'<tr><td>'+l.code+'</td><td>'+l.name+'</td><td>'+l.quantity+'</td><td>'+money(l.unitPrice)+'</td><td>'+money(l.quantity*l.unitPrice)+'</td></tr>').join('')+'</tbody></table><div class="total">Total avoir : '+money(credit.total)+'</div><div class="foot"><span>Signature client</span><span>Cachet et signature</span></div><script>window.onload=()=>window.print()</script></body></html>';const w=window.open('','_blank');if(!w){setNotice('اسمح بالنوافذ المنبثقة لطباعة إشعار الدائن.');return}w.document.write(html);w.document.close();};
- return <div className="returns-wrap">
+ return <LanguageBoundary language={language}><div className="returns-wrap">
   <div className="returns-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="billing-kpis"><div><small>عمليات الإرجاع</small><b>{returns.length}</b></div><div><small>إجمالي الإرجاعات</small><b>{money(returns.reduce((s,r)=>s+Number(r.total||0),0))}</b></div><div><small>إشعارات الدائن</small><b>{creditNotes.length}</b></div><div><small>المنتجات المعادة</small><b>{returns.reduce((s,r)=>s+r.lines.length,0)}</b></div></div>
   <section className="purchase-panel"><h3><RotateCcw size={17}/> تسجيل إرجاع زبون</h3><div className="returns-form-head"><label>الفاتورة الأصلية<select value={invoiceId} onChange={e=>setInvoice(e.target.value)}><option value="">اختر فاتورة</option>{invoices.map(i=><option key={i.id} value={i.id}>{i.number} — {customer(i.customerId)?.name||'زبون'} — {money(i.total)}</option>)}</select></label><label>تاريخ الإرجاع<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><label>سبب الإرجاع<select value={reason} onChange={e=>setReason(e.target.value)}><option>Produit endommagé</option><option>Produit périmé</option><option>Erreur de commande</option><option>Quantité excédentaire</option><option>Autre</option></select></label></div>
@@ -49,5 +50,5 @@ export default function SalesReturns(){
   {!selected&&<p className="purchase-empty">اختر فاتورة لعرض المنتجات والكميات المتاحة للإرجاع.</p>}</section>
   <section className="purchase-panel"><h3><FileText size={17}/> سجل الإرجاعات وإشعارات الدائن</h3>{!returns.length?<p className="purchase-empty">لا توجد إرجاعات مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>رقم الإرجاع</th><th>التاريخ</th><th>الزبون</th><th>الفاتورة</th><th>السبب</th><th>المبلغ</th><th>إشعار الدائن</th></tr></thead><tbody>{returns.map(r=>{const credit=creditNotes.find(c=>c.returnId===r.id);return <tr key={r.id}><td><b>{r.number}</b></td><td>{r.date}</td><td>{customer(r.customerId)?.name||'—'}</td><td>{r.invoiceNumber}</td><td>{r.reason}</td><td>{money(r.total)}</td><td>{credit?<button className="billing-action" onClick={()=>printCredit(credit)}><FileText size={13}/>{credit.number} · طباعة</button>:'—'}</td></tr>})}</tbody></table></div>}</section>
   <p className="purchase-footnote">إشعار الدائن يخفض الرصيد المستحق على الفاتورة. المنتجات المرتجعة تبقى في سجل المرتجعات ولا تضاف تلقائياً إلى المخزون؛ يجب فحصها فعلياً وتحديد صلاحيتها قبل أي إعادة إدخال للمخزون.</p>
- </div>;
+ </div></LanguageBoundary>;
 }

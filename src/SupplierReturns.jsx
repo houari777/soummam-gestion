@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import { RotateCcw, Save, FileText, AlertTriangle, Package } from 'lucide-react';
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const today = () => new Date().toISOString().slice(0, 10);
 const money = n => Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' DA';
 
-export default function SupplierReturns() {
+export default function SupplierReturns({language='ar'}) {
   const [invoices] = useState(() => read('soummam-purchase-invoices-v1', []));
   const [suppliers] = useState(() => read('soummam-suppliers-v1', []));
   const [lots, setLots] = useState(() => read('soummam-stock-lots-v1', []));
@@ -63,7 +64,7 @@ export default function SupplierReturns() {
     setNotice('تم تسجيل ' + number + ' وتخفيض الكميات من الدفعات المحددة. القيمة تقديرية ولا تُسجل كتسوية مالية للمورد.');
   };
 
-  return <div className="returns-wrap">
+  return <LanguageBoundary language={language}><div className="returns-wrap">
     <div className="returns-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
     <div className="billing-kpis">
       <div><small>عمليات إرجاع الموردين</small><b>{returns.length}</b></div>
@@ -91,5 +92,5 @@ export default function SupplierReturns() {
       {!returns.length ? <p className="purchase-empty">لا توجد إرجاعات موردين مسجلة.</p> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>رقم الإرجاع</th><th>التاريخ</th><th>المورد</th><th>الفاتورة</th><th>الوثيقة</th><th>السبب</th><th>القيمة التقديرية</th><th>الحالة</th></tr></thead><tbody>{returns.map(r => <tr key={r.id}><td><b>{r.number}</b></td><td>{r.date}</td><td>{r.supplierName}</td><td>{r.invoiceNumber}</td><td>{r.document}</td><td>{r.reason}</td><td>{money(r.total)}</td><td>{r.status}</td></tr>)}</tbody></table></div>}
     </section>
     <p className="purchase-footnote"><Package size={13}/> كل إرجاع مرتبط بالفاتورة والدفعة الأصلية ويُسجل في حركات المخزون. احتفظ بوثيقة المورد، ثم عالج التسوية المالية في حساب المورد بشكل منفصل.</p>
-  </div>;
+  </div></LanguageBoundary>;
 }

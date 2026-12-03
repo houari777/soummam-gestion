@@ -1,9 +1,10 @@
 import {useMemo,useState} from 'react';
+import LanguageBoundary from './LanguageBoundary.jsx';
 import {FileText,Printer,Plus,Save,Wallet,Receipt,Truck,CheckCircle2,AlertTriangle} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
-export default function SalesBilling({mode='Factures'}){
+export default function SalesBilling({mode='Factures',language='ar'}){
  const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [invoices,setInvoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
@@ -45,7 +46,7 @@ export default function SalesBilling({mode='Factures'}){
  };
  const printBL=order=>printDocument('BL',{...order,number:order.deliveryNote||'BL-'+order.number});
  const printInvoice=invoice=>printDocument('FACTURE',invoice);
- return <div className="billing-wrap">
+ return <LanguageBoundary language={language}><div className="billing-wrap">
   <div className="billing-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="billing-kpis"><div><small>عدد الفواتير</small><b>{invoices.length}</b></div><div><small>إجمالي الفواتير</small><b>{money(invoices.reduce((s,i)=>s+Number(i.total||0),0))}</b></div><div><small>المبالغ المحصلة</small><b>{money(payments.reduce((s,p)=>s+Number(p.amount||0),0))}</b></div><div><small>الديون المتبقية</small><b className={outstanding?'billing-warn':''}>{money(outstanding)}</b></div></div>
   {mode==='Livraisons & BL'?<section className="purchase-panel"><h3><Truck size={17}/> سندات التسليم</h3><p className="billing-help">يمكن طباعة سند التسليم للطلبيات المحمّلة أو المحضّرة. تأكد من الكميات الفعلية قبل التوقيع.</p>{!eligibleOrders.length?<p className="purchase-empty">لا توجد طلبيات محضّرة أو محمّلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>الطلبية / BL</th><th>التاريخ</th><th>الزبون</th><th>المواد</th><th>الحالة</th><th>طباعة</th></tr></thead><tbody>{eligibleOrders.map(o=><tr key={o.id}><td><b>{o.deliveryNote||'BL-'+o.number}</b><small>{o.number}</small></td><td>{o.date}</td><td>{customer(o.customerId)?.name||'—'}</td><td>{o.lines.length}</td><td>{o.status}</td><td><button className="billing-action" onClick={()=>printBL(o)}><Printer size={14}/> طباعة BL</button></td></tr>)}</tbody></table></div>}</section>:null}
@@ -54,5 +55,5 @@ export default function SalesBilling({mode='Factures'}){
   {selectedInvoice&&mode!=='Livraisons & BL'?<section className="purchase-panel"><h3><Wallet size={17}/> تسجيل تحصيل — {selectedInvoice.number}</h3><p className="billing-help">الرصيد الحالي: <b>{money(balance(selectedInvoice))}</b></p><div className="billing-pay-form"><label>المبلغ<input type="number" min="0.01" max={balance(selectedInvoice)} step="0.01" value={pay.amount} onChange={e=>setPay({...pay,amount:e.target.value})}/></label><label>التاريخ<input type="date" value={pay.date} onChange={e=>setPay({...pay,date:e.target.value})}/></label><label>طريقة الدفع<select value={pay.method} onChange={e=>setPay({...pay,method:e.target.value})}><option>Espèces</option><option>Virement</option><option>Chèque</option><option>Versement CCP</option><option>Autre</option></select></label><label>مرجع الدفع<input value={pay.reference} onChange={e=>setPay({...pay,reference:e.target.value})} placeholder="رقم الشيك أو التحويل"/></label><button className="purchase-primary" onClick={()=>recordPayment(selectedInvoice)}><Save size={14}/> حفظ التحصيل</button></div></section>:null}
   {mode==='Encaissements & dettes'?<section className="purchase-panel"><h3><Wallet size={17}/> سجل التحصيلات</h3>{!payments.length?<p className="purchase-empty">لا توجد تحصيلات.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الفاتورة</th><th>المبلغ</th><th>الطريقة</th><th>المرجع</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.date}</td><td>{customer(p.customerId)?.name||'—'}</td><td>{p.invoiceNumber}</td><td><b>{money(p.amount)}</b></td><td>{p.method}</td><td>{p.reference||'—'}</td></tr>)}</tbody></table></div>}</section>:null}
   <div className="purchase-footnote">الفواتير والتحصيلات لا تغيّر المخزون تلقائياً. يجب إصدار الفاتورة بعد مراجعة الطلبية، وحفظ سندات الدفع الأصلية، والتحقق من البيانات القانونية والضريبية قبل اعتماد المستندات رسمياً.</div>
- </div>;
+ </div></LanguageBoundary>;
 }
