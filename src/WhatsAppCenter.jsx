@@ -3,7 +3,7 @@ import {MessageCircle,Send,Copy,Clock,AlertTriangle,FileText,UserRound,Truck,Wal
 
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const money=value=>Number(value||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
-const digits=value=>String(value||'').replace(/\\D/g,'');
+const digits=value=>String(value||'').replace(/\D/g,'');
 function normalizePhone(value){
   let n=digits(value);
   if(n.startsWith('00')) n=n.slice(2);
@@ -12,16 +12,16 @@ function normalizePhone(value){
 }
 const templates={
   fr:{
-    confirmation:'Bonjour {client},\\nNous confirmons la réception de votre commande {order} du {date}.\\nMontant : {total}.\\nNous vous remercions pour votre confiance.\\nSOUMMAM GESTION',
-    delivery:'Bonjour {client},\\nVotre commande {order} est préparée/chargée.\\nLivraison prévue : {date}.\\nMerci de rester joignable.\\nSOUMMAM GESTION',
-    debt:'Bonjour {client},\\nPetit rappel concernant votre facture {invoice}.\\nMontant initial : {total}.\\nMontant déjà réglé : {paid}.\\nSolde restant : {balance}.\\nMerci de votre règlement.\\nSOUMMAM GESTION',
-    statement:'Bonjour {client},\\nVoici votre situation commerciale :\\nFactures : {count}\\nTotal facturé : {total}.\\nTotal réglé : {paid}.\\nSolde restant : {balance}.\\nNous restons à votre disposition.\\nSOUMMAM GESTION'
+    confirmation:'Bonjour {client},\nNous confirmons la réception de votre commande {order} du {date}.\nMontant : {total}.\nNous vous remercions pour votre confiance.\nSOUMMAM GESTION',
+    delivery:'Bonjour {client},\nVotre commande {order} est préparée/chargée.\nLivraison prévue : {date}.\nMerci de rester joignable.\nSOUMMAM GESTION',
+    debt:'Bonjour {client},\nPetit rappel concernant votre facture {invoice}.\nMontant initial : {total}.\nMontant déjà réglé : {paid}.\nSolde restant : {balance}.\nMerci de votre règlement.\nSOUMMAM GESTION',
+    statement:'Bonjour {client},\nVoici votre situation commerciale :\nFactures : {count}\nTotal facturé : {total}.\nTotal réglé : {paid}.\nSolde restant : {balance}.\nNous restons à votre disposition.\nSOUMMAM GESTION'
   },
   ar:{
-    confirmation:'السلام عليكم {client}،\\nنؤكد استلام طلبيتكم رقم {order} بتاريخ {date}.\\nالمبلغ الإجمالي: {total}.\\nشكراً لثقتكم بنا.\\nSOUMMAM GESTION',
-    delivery:'السلام عليكم {client}،\\nنعلمكم أن طلبيتكم رقم {order} تم تحضيرها/تحميلها.\\nتاريخ التوصيل: {date}.\\nيرجى البقاء على اتصال.\\nSOUMMAM GESTION',
-    debt:'السلام عليكم {client}،\\nتذكير بخصوص الفاتورة {invoice}.\\nالمبلغ الأصلي: {total}.\\nالمبلغ المدفوع: {paid}.\\nالرصيد المتبقي: {balance}.\\nشكراً لتسوية المستحقات.\\nSOUMMAM GESTION',
-    statement:'السلام عليكم {client}،\\nإليكم ملخص حسابكم التجاري:\\nعدد الفواتير: {count}\\nإجمالي الفواتير: {total}.\\nإجمالي المدفوع: {paid}.\\nالرصيد المتبقي: {balance}.\\nنحن في خدمتكم.\\nSOUMMAM GESTION'
+    confirmation:'السلام عليكم {client}،\nنؤكد استلام طلبيتكم رقم {order} بتاريخ {date}.\nالمبلغ الإجمالي: {total}.\nشكراً لثقتكم بنا.\nSOUMMAM GESTION',
+    delivery:'السلام عليكم {client}،\nنعلمكم أن طلبيتكم رقم {order} تم تحضيرها/تحميلها.\nتاريخ التوصيل: {date}.\nيرجى البقاء على اتصال.\nSOUMMAM GESTION',
+    debt:'السلام عليكم {client}،\nتذكير بخصوص الفاتورة {invoice}.\nالمبلغ الأصلي: {total}.\nالمبلغ المدفوع: {paid}.\nالرصيد المتبقي: {balance}.\nشكراً لتسوية المستحقات.\nSOUMMAM GESTION',
+    statement:'السلام عليكم {client}،\nإليكم ملخص حسابكم التجاري:\nعدد الفواتير: {count}\nإجمالي الفواتير: {total}.\nإجمالي المدفوع: {paid}.\nالرصيد المتبقي: {balance}.\nنحن في خدمتكم.\nSOUMMAM GESTION'
   }
 };
 const templateNames={confirmation:'تأكيد الطلبية',delivery:'إشعار التوصيل',debt:'تذكير بالدين',statement:'كشف حساب'};
@@ -56,7 +56,7 @@ export default function WhatsAppCenter(){
   invoice:invoice?.number||'—',paid:money(kind==='debt'&&invoice?paidFor(invoice.id):account.paid),
   balance:money(kind==='debt'&&invoice?invoiceBalance(invoice):account.balance),count:String(account.count)
  };
- const renderTemplate=()=>templates[language][kind].replace(/\\{(\\w+)\\}/g,(_,key)=>values[key]??'—');
+ const renderTemplate=()=>templates[language][kind].replace(/\{(\w+)\}/g,(_,key)=>values[key]??'—');
  const refreshMessage=()=>setMessage(renderTemplate());
  const chooseCustomer=id=>{setCustomerId(id);setOrderId('');setInvoiceId('');setMessage('')};
  const persistHistory=entry=>{
