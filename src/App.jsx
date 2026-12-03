@@ -6,6 +6,7 @@ import SalesDispatch from './SalesDispatch.jsx';
 import SalesBilling from './SalesBilling.jsx';
 import SalesReturns from './SalesReturns.jsx';
 import WhatsAppCenter from './WhatsAppCenter.jsx';
+import Surveillance from './Surveillance.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ChevronDown,
@@ -119,7 +120,7 @@ export default function App() {
             <div className="date-pill"><CalendarDays size={16}/> {new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
           </section>
 
-          {active === 'Nomenclature & prix' && workspace === 'achats' ? <Nomenclature /> : active === 'Sorties & mouvements' && workspace === 'achats' ? <StockMovements /> : ['Factures fournisseurs','Réceptions','Stock & lots'].includes(active) && workspace === 'achats' ? <Purchases mode={active} /> : ['Commandes & préparation','Chargements','Vendeurs & véhicules'].includes(active) && workspace === 'ventes' ? <SalesDispatch mode={active} /> : active === 'Retours clients' && workspace === 'ventes' ? <SalesReturns /> : active === 'WhatsApp Business' && workspace === 'ventes' ? <WhatsAppCenter /> : ['Livraisons & BL','Factures','Encaissements & dettes'].includes(active) && workspace === 'ventes' ? <SalesBilling mode={active} /> : active === 'Vue générale' ? (
+          {active === 'Nomenclature & prix' && workspace === 'achats' ? <Nomenclature /> : active === 'Sorties & mouvements' && workspace === 'achats' ? <StockMovements /> : ['Factures fournisseurs','Réceptions','Stock & lots'].includes(active) && workspace === 'achats' ? <Purchases mode={active} /> : ['Commandes & préparation','Chargements','Vendeurs & véhicules'].includes(active) && workspace === 'ventes' ? <SalesDispatch mode={active} /> : active === 'Retours clients' && workspace === 'ventes' ? <SalesReturns /> : active === 'WhatsApp Business' && workspace === 'ventes' ? <WhatsAppCenter /> : active === 'Surveillance intelligente' && workspace === 'ventes' ? <Surveillance /> : ['Livraisons & BL','Factures','Encaissements & dettes'].includes(active) && workspace === 'ventes' ? <SalesBilling mode={active} /> : active === 'Vue générale' ? (
             <>
               <section className="welcome-card">
                 <div className="welcome-copy">
