@@ -42,10 +42,23 @@ export default function SupplierReturns() {
     const record = { id, number, date, invoiceId: selected.id, invoiceNumber: selected.number, supplierId: selected.supplierId, supplierName: supplier(selected.supplierId)?.name || '—', reason, document: document.trim(), notes, allocations, total, status: 'Enregistré', createdAt: new Date().toISOString() };
     const movement = { id: id + 1, type: 'RETOUR_FOURNISSEUR', code: 'MULTI', name: 'Retour fournisseur ' + number, quantity: allocations.reduce((s, a) => s + a.quantity, 0), reason, document: document.trim(), date, notes, policy: 'LOT DIRECT', allocations: allocations.map(a => ({ ...a, quantity: -a.quantity })), createdAt: new Date().toISOString() };
     const oldMovements = read('soummam-stock-movements-v1', []);
-    if (!persist('soummam-stock-lots-v1', nextLots, setLots)) return;
-    if (!persist('soummam-supplier-returns-v1', [record, ...returns], setReturns)) return;
-    try { localStorage.setItem('soummam-stock-movements-v1', JSON.stringify([movement, ...oldMovements])); }
-    catch { setNotice('تم تحديث المخزون وسجل الإرجاع، لكن تعذر تحديث سجل الحركات. أنشئ نسخة احتياطية فوراً.'); return; }
+    const writes = [
+      ['soummam-stock-lots-v1', nextLots],
+      ['soummam-supplier-returns-v1', [record, ...returns]],
+      ['soummam-stock-movements-v1', [movement, ...oldMovements]]
+    ];
+    const previous = writes.map(([key]) => [key, localStorage.getItem(key)]);
+    try {
+      for (const [key, value] of writes) localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      for (const [key, value] of previous) {
+        try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch {}
+      }
+      setNotice('تعذر حفظ العملية بالكامل. تم التراجع عن التغييرات المحلية؛ تحقق من مساحة التخزين.');
+      return;
+    }
+    setLots(nextLots);
+    setReturns([record, ...returns]);
     setQuantities({}); setDocument(''); setNotes('');
     setNotice('تم تسجيل ' + number + ' وتخفيض الكميات من الدفعات المحددة. القيمة تقديرية ولا تُسجل كتسوية مالية للمورد.');
   };
