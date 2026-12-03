@@ -41,7 +41,7 @@ export default function SalesDashboard({language='ar'}){
  const recentOrders=[...orders].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,6);
  const recentInvoices=[...invoices].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,5);
  const clientName=id=>customers.find(c=>String(c.id)===String(id))?.name||'—';
- const prepared=orders.filter(o=>o.status==='Préparée').length,loaded=orders.filter(o=>o.status==='Chargée').length,pending=orders.filter(o=>o.status==='{tx('À préparer','قيد التحضير')}').length;
+ const prepared=orders.filter(o=>o.status==='Préparée').length,loaded=orders.filter(o=>o.status==='Chargée').length,pending=orders.filter(o=>o.status==='À préparer').length;
  const periodLabel=period==='today'?(ar?'اليوم': 'Aujourd’hui'):period==='month'?(ar?'هذا الشهر':'Ce mois'):(ar?'منذ البداية':'Depuis le début');
  return <div className="salesdash-wrap">
   <div className="salesdash-head"><div><b>{tx('Indicateurs de l’espace commercial','مؤشرات النشاط التجاري')}</b><small>{tx('Chiffres calculés à partir des données locales de ce poste uniquement.','الأرقام محسوبة من البيانات المحلية على هذا الجهاز فقط.')}</small></div><label><CalendarDays size={15}/><select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">{tx('Aujourd’hui','اليوم')}</option><option value="month">{tx('Ce mois','هذا الشهر')}</option><option value="all">{tx('Tout l’historique','كل السجل')}</option></select></label></div>

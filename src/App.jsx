@@ -108,14 +108,14 @@ export default function App() {
   const changeWorkspace=value=>{setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);};
   const setModule=key=>{setActive(key);setSidebarOpen(false);};
   const moduleMap={
-    nomenclature:<Nomenclature/>, movements:<StockMovements/>, stocktake:<Stocktake/>,
-    supplierReturns:<SupplierReturns/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
+    nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
+    supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
     receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
-    orders:<SalesDispatch mode="Commandes & préparation"/>,loading:<SalesDispatch mode="Chargements"/>,
-    drivers:<SalesDispatch mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes/>,
-    customerReturns:<SalesReturns/>,whatsapp:<WhatsAppCenter/>,surveillance:<Surveillance/>,
-    deliveryDocs:<SalesBilling mode="Livraisons & BL"/>,invoices:<SalesBilling mode="Factures"/>,
-    collections:<SalesBilling mode="Encaissements & dettes"/>,reports:<SalesReports/>
+    orders:<SalesDispatch language={language} mode="Commandes & préparation"/>,loading:<SalesDispatch language={language} mode="Chargements"/>,
+    drivers:<SalesDispatch language={language} mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes language={language}/>,
+    customerReturns:<SalesReturns language={language}/>,whatsapp:<WhatsAppCenter language={language}/>,surveillance:<Surveillance language={language}/>,
+    deliveryDocs:<SalesBilling language={language} mode="Livraisons & BL"/>,invoices:<SalesBilling language={language} mode="Factures"/>,
+    collections:<SalesBilling language={language} mode="Encaissements & dettes"/>,reports:<SalesReports language={language}/>
   };
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
