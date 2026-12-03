@@ -39,6 +39,42 @@ async function backupData() {
   }
 }
 
+async function createAutomaticBackup() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try {
+    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    if (!data || Object.keys(data).length === 0) return;
+    const backupDir = path.join(app.getPath('userData'), 'backups');
+    await fs.mkdir(backupDir, { recursive: true });
+    const day = new Date().toISOString().slice(0, 10);
+    const filePath = path.join(backupDir, `Soummam-Gestion-auto-${day}.json`);
+    try {
+      await fs.access(filePath);
+      return;
+    } catch {
+      // No backup exists for this day yet.
+    }
+    const backup = {
+      format: 'soummam-gestion-backup',
+      version: 1,
+      createdAt: new Date().toISOString(),
+      application: app.getName(),
+      automatic: true,
+      data
+    };
+    await fs.writeFile(filePath, JSON.stringify(backup), { encoding: 'utf8', flag: 'wx' });
+    const files = (await fs.readdir(backupDir))
+      .filter(name => /^Soummam-Gestion-auto-\\d{4}-\\d{2}-\\d{2}\\.json$/.test(name))
+      .sort()
+      .reverse();
+    for (const oldFile of files.slice(30)) {
+      await fs.unlink(path.join(backupDir, oldFile)).catch(() => {});
+    }
+  } catch (error) {
+    console.error('Automatic Soummam backup failed:', error);
+  }
+}
+
 async function restoreData() {
   if (!mainWindow) return;
   const choice = await dialog.showOpenDialog(mainWindow, {
@@ -118,6 +154,7 @@ function createWindow() {
     }
   });
   mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.webContents.once('did-finish-load', createAutomaticBackup);
   if (!app.isPackaged && process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
   } else if (!app.isPackaged) {
