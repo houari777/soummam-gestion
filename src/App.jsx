@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Nomenclature from './Nomenclature.jsx';
 import Purchases from './Purchases.jsx';
 import StockMovements from './StockMovements.jsx';
+import Stocktake from './Stocktake.jsx';
 import SalesDispatch from './SalesDispatch.jsx';
 import SalesBilling from './SalesBilling.jsx';
 import SalesReturns from './SalesReturns.jsx';
@@ -23,7 +24,7 @@ const workspaces = {
     title: 'Achats & Stock',
     subtitle: 'Gestion des approvisionnements',
     modules: [
-      ['Vue générale', LayoutDashboard], ['Nomenclature & prix', ClipboardList],
+      ['Vue générale', LayoutDashboard], ['Nomenclature & prix', ClipboardList], ['Inventaire & écarts', ClipboardList],
       ['Fournisseurs', Building2], ['Factures fournisseurs', FileText],
       ['Réceptions', ArrowDownToLine], ['Stock & lots', Warehouse], ['Sorties & mouvements', ArrowLeftRight],
       ['Retours fournisseurs', ArrowLeftRight], ['Rapports achats', BarChart3]
@@ -123,7 +124,7 @@ export default function App() {
             <div className="date-pill"><CalendarDays size={16}/> {new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
           </section>
 
-          {active === 'Nomenclature & prix' && workspace === 'achats' ? <Nomenclature /> : active === 'Sorties & mouvements' && workspace === 'achats' ? <StockMovements /> : ['Factures fournisseurs','Réceptions','Stock & lots'].includes(active) && workspace === 'achats' ? <Purchases mode={active} /> : ['Commandes & préparation','Chargements','Vendeurs & véhicules'].includes(active) && workspace === 'ventes' ? <SalesDispatch mode={active} /> : active === 'Tournées & livraisons' && workspace === 'ventes' ? <DeliveryRoutes />: active === 'Retours clients' && workspace === 'ventes' ? <SalesReturns /> : active === 'WhatsApp Business' && workspace === 'ventes' ? <WhatsAppCenter /> : active === 'Surveillance intelligente' && workspace === 'ventes' ? <Surveillance /> : ['Livraisons & BL','Factures','Encaissements & dettes'].includes(active) && workspace === 'ventes' ? <SalesBilling mode={active} /> : active === 'Rapports' && workspace === 'ventes' ? <SalesReports /> : : active === 'Vue générale' && workspace === 'ventes' ? <SalesDashboard /> : active === 'Vue générale' ? (
+          {active === 'Nomenclature & prix' && workspace === 'achats' ? <Nomenclature /> : active === 'Sorties & mouvements' && workspace === 'achats' ? <StockMovements /> : active === 'Inventaire & écarts' && workspace === 'achats' ? <Stocktake /> : ['Factures fournisseurs','Réceptions','Stock & lots'].includes(active) && workspace === 'achats' ? <Purchases mode={active} /> : ['Commandes & préparation','Chargements','Vendeurs & véhicules'].includes(active) && workspace === 'ventes' ? <SalesDispatch mode={active} /> : active === 'Tournées & livraisons' && workspace === 'ventes' ? <DeliveryRoutes />: active === 'Retours clients' && workspace === 'ventes' ? <SalesReturns /> : active === 'WhatsApp Business' && workspace === 'ventes' ? <WhatsAppCenter /> : active === 'Surveillance intelligente' && workspace === 'ventes' ? <Surveillance /> : ['Livraisons & BL','Factures','Encaissements & dettes'].includes(active) && workspace === 'ventes' ? <SalesBilling mode={active} /> : active === 'Rapports' && workspace === 'ventes' ? <SalesReports /> : active === 'Vue générale' && workspace === 'ventes' ? <SalesDashboard /> : active === 'Vue générale' ? (
             <>
               <section className="welcome-card">
                 <div className="welcome-copy">
