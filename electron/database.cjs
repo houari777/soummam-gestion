@@ -287,7 +287,7 @@ function openDatabase(userDataPath) {
       db.prepare("UPDATE sync_inbox SET processing_status='applied', applied_at=? WHERE event_id=?").run(now, event.eventId);
       insertAudit.run(crypto.randomUUID(), peerId, 'sync.inbox.applied', targetKey, targetKey,
         JSON.stringify({ eventId: event.eventId, sequence: event.sequence }), now);
-      return { duplicate: false, status: 'applied' };
+      return { duplicate: false, status: 'applied', targetKey, value: event.payload.value };
     })();
   }
 
