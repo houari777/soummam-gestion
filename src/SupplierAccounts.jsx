@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {FileText,Printer,Wallet,Save,ArrowDownLeft,ArrowUpRight} from 'lucide-react';
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
@@ -14,7 +14,6 @@ export default function SupplierAccounts({language='ar'}){
  const ar=language==='ar',tx=(fr,arabic)=>ar?arabic:fr;
  const [suppliers]=useState(()=>read('soummam-suppliers-v1',[]));
  const [invoices]=useState(()=>read('soummam-purchase-invoices-v1',[]));
- const [returns]=useState(()=>[]);
  const [payments,setPayments]=useState(()=>read('soummam-supplier-payments-v1',[]));
  const [selected,setSelected]=useState('');
  const [from,setFrom]=useState(new Date(new Date().getFullYear(),0,1).toISOString().slice(0,10));
@@ -22,9 +21,9 @@ export default function SupplierAccounts({language='ar'}){
  const [pay,setPay]=useState({invoiceId:'',amount:'',date:today(),method:'Virement',reference:'',notes:''});
  const [notice,setNotice]=useState('');
  const [supplierReturns,setSupplierReturns]=useState([]);
- useMemo(()=>{window.soummamDesktop?.inventory?.supplierReturns?.(1000).then(setSupplierReturns).catch(()=>{});return null},[]);
+ useEffect(()=>{let active=true;window.soummamDesktop?.inventory?.supplierReturns?.(1000).then(rows=>{if(active&&Array.isArray(rows))setSupplierReturns(rows)}).catch(error=>console.error('[SOUMMAM] Supplier returns unavailable:',error));return()=>{active=false}},[]);
  const supplier=suppliers.find(s=>String(s.id)===String(selected));
- const supplierInvoices=invoices.filter(i=>String(i.supplierId)===String(selected));
+ const supplierInvoices=invoices.filter(i=>String(i.supplierId)===String(selected)&&i.status==='Réceptionnée');
  const invoiceReturn=invoice=>supplierReturns.filter(r=>String(r.supplierId)===String(selected)&&String(r.invoiceNumber)===String(invoice.number)).reduce((sum,r)=>sum+Number(r.total||0),0);
  const paid=invoiceId=>payments.filter(p=>String(p.invoiceId)===String(invoiceId)).reduce((sum,p)=>sum+Number(p.amount||0),0);
  const due=invoice=>Math.max(0,Number(invoice.total||0)-invoiceReturn(invoice)-paid(invoice.id));
