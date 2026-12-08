@@ -285,3 +285,61 @@ test('conflict review lists safe metadata and can retry an event transactionally
   assert.equal(store.sync.retryConflict(conflict.conflictId), false);
 });
 
+
+
+test('normalized inventory receipts and FEFO issues are atomic and auditable', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-inventory-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({ code: 'MILK-1L', name: 'Milk 1L', unit: 'Carton' });
+  store.inventory.receive({
+    documentNumber: 'REC-001', documentDate: '2026-12-01', actorId: 'admin-1',
+    lines: [
+      { code: 'MILK-1L', lotNumber: 'LOT-LATE', expiryDate: '2027-06-30', quantity: 10, unitCostMinor: 12500 },
+      { code: 'MILK-1L', lotNumber: 'LOT-EARLY', expiryDate: '2027-01-15', quantity: 5, unitCostMinor: 12000 }
+    ]
+  });
+  assert.equal(store.inventory.balances()[0].available, 15);
+  const issued = store.inventory.issue({
+    documentNumber: 'ISS-001', documentDate: '2026-12-08', reason: 'Customer order SO-77', actorId: 'admin-1',
+    lines: [{ code: 'MILK-1L', quantity: 7 }]
+  });
+  assert.equal(issued.allocations.length, 2);
+  assert.equal(issued.allocations[0].lotNumber, 'LOT-EARLY');
+  assert.equal(issued.allocations[0].quantity, 5);
+  assert.equal(issued.allocations[1].lotNumber, 'LOT-LATE');
+  assert.equal(issued.allocations[1].quantity, 2);
+  assert.equal(store.inventory.balances()[0].available, 8);
+  assert.equal(store.inventory.movements().length, 4);
+  assert.throws(() => store.db.prepare('UPDATE inventory_movements SET quantity=99 WHERE movement_id=?').run(issued.allocations[0].lotId), /Inventory movements are immutable/);
+});
+
+test('inventory issue rejects insufficient stock without partial deductions or documents', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-inventory-rollback-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({ code: 'WATER', name: 'Water' });
+  store.inventory.receive({ documentNumber: 'REC-ROLLBACK', lines: [
+    { code: 'WATER', lotNumber: 'W-1', quantity: 3, unitCostMinor: 0 },
+    { code: 'WATER', lotNumber: 'W-2', quantity: 2, unitCostMinor: 0 }
+  ]});
+  assert.throws(() => store.inventory.issue({ documentNumber: 'ISS-ROLLBACK', lines: [
+    { code: 'WATER', quantity: 4 },
+    { code: 'WATER', quantity: 2 }
+  ]}), /Insufficient stock/);
+  assert.equal(store.inventory.balances()[0].available, 5);
+  assert.equal(store.inventory.movements().length, 2);
+  assert.equal(store.db.prepare("SELECT COUNT(*) AS count FROM inventory_documents WHERE document_number='ISS-ROLLBACK'").get().count, 0);
+});
+
+test('inventory write operations are restricted to the Administration workstation', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-inventory-role-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('sales');
+  assert.throws(() => store.inventory.upsertItem({ code: 'X', name: 'Item' }), /Administration workstation/);
+  assert.throws(() => store.inventory.receive({ documentNumber: 'R', lines: [] }), /Only Administration/);
+  assert.throws(() => store.inventory.issue({ documentNumber: 'I', lines: [] }), /Only Administration/);
+});
