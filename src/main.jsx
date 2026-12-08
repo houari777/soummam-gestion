@@ -71,6 +71,12 @@ async function initializeDesktopStorage() {
       throw error;
     }
   };
+
+  desktop.sync?.onProjectionUpdated?.(({ targetKey, value }) => {
+    if (typeof targetKey !== 'string' || !targetKey.startsWith('soummam-')) return;
+    if (value === null) local.removeItem(targetKey);
+    else if (typeof value === 'string') local.setItem(targetKey, value);
+  });
 }
 
 const root = document.getElementById('root');
