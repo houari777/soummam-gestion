@@ -4,5 +4,12 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
   isDesktop: true,
   platform: process.platform,
   appVersion: '0.1.0',
-  getDatabaseStatus: () => ipcRenderer.invoke('soummam:database-status')
+  getDatabaseStatus: () => ipcRenderer.invoke('soummam:database-status'),
+  storage: Object.freeze({
+    all: () => ipcRenderer.invoke('soummam:storage:all'),
+    set: (key, value) => ipcRenderer.invoke('soummam:storage:set', key, value),
+    remove: key => ipcRenderer.invoke('soummam:storage:remove', key),
+    clear: () => ipcRenderer.invoke('soummam:storage:clear')
+  }),
+  setWorkstationRole: role => ipcRenderer.invoke('soummam:workstation:set-role', role)
 }));
