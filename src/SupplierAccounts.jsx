@@ -12,7 +12,7 @@ function printStatement(title,party,from,to,opening,rows,closing){
 }
 export default function SupplierAccounts({language='ar'}){
  const ar=language==='ar',tx=(fr,arabic)=>ar?arabic:fr;
- const [suppliers]=useState(()=>read('soummam-suppliers-v1',[]));
+ const [suppliers,setSuppliers]=useState(()=>read('soummam-suppliers-v1',[]));
  const [invoices]=useState(()=>read('soummam-purchase-invoices-v1',[]));
  const [payments,setPayments]=useState(()=>read('soummam-supplier-payments-v1',[]));
  const [selected,setSelected]=useState('');
@@ -21,7 +21,12 @@ export default function SupplierAccounts({language='ar'}){
  const [pay,setPay]=useState({invoiceId:'',amount:'',date:today(),method:'Virement',reference:'',notes:''});
  const [notice,setNotice]=useState('');
  const [supplierReturns,setSupplierReturns]=useState([]);
- useEffect(()=>{let active=true;window.soummamDesktop?.inventory?.supplierReturns?.(1000).then(rows=>{if(active&&Array.isArray(rows))setSupplierReturns(rows)}).catch(error=>console.error('[SOUMMAM] Supplier returns unavailable:',error));return()=>{active=false}},[]);
+ useEffect(()=>{let active=true;const desktop=window.soummamDesktop;
+  Promise.all([desktop?.suppliers?.migrateLegacy?.(),desktop?.supplierPayments?.migrateLegacy?.()])
+   .then(()=>Promise.all([desktop?.suppliers?.list?.(),desktop?.supplierPayments?.list?.(5000),desktop?.inventory?.supplierReturns?.(1000)]))
+   .then(([supplierRows,paymentRows,returnRows])=>{if(!active)return;if(Array.isArray(supplierRows))setSuppliers(supplierRows);if(Array.isArray(paymentRows))setPayments(paymentRows);if(Array.isArray(returnRows))setSupplierReturns(returnRows);})
+   .catch(error=>{if(active)setNotice('تعذر تحميل حسابات الموردين من قاعدة بيانات الإدارة: '+String(error.message||error));});
+  return()=>{active=false}},[]);
  const supplier=suppliers.find(s=>String(s.id)===String(selected));
  const supplierInvoices=invoices.filter(i=>String(i.supplierId)===String(selected)&&i.status==='Réceptionnée');
  const invoiceReturn=invoice=>supplierReturns.filter(r=>String(r.supplierId)===String(selected)&&String(r.invoiceNumber)===String(invoice.number)).reduce((sum,r)=>sum+Number(r.total||0),0);
@@ -46,8 +51,12 @@ export default function SupplierAccounts({language='ar'}){
  const savePayment=()=>{
   const invoice=supplierInvoices.find(i=>String(i.id)===String(pay.invoiceId)),amount=Number(pay.amount);
   if(!invoice||!Number.isFinite(amount)||amount<=0||amount>due(invoice)){setNotice('تحقق من الفاتورة والمبلغ؛ لا يجوز تجاوز الرصيد المستحق '+money(invoice?due(invoice):0));return}
-  const entry={id:globalThis.crypto?.randomUUID?.()||String(Date.now()),supplierId:selected,supplierName:supplier?.name||'',invoiceId:invoice.id,invoiceNumber:invoice.number,amount,date:pay.date,method:pay.method,reference:pay.reference,notes:pay.notes,createdAt:new Date().toISOString()};
-  const next=[entry,...payments];try{localStorage.setItem('soummam-supplier-payments-v1',JSON.stringify(next));setPayments(next);setPay({invoiceId:'',amount:'',date:today(),method:'Virement',reference:'',notes:''});setNotice('تم تسجيل تسديد المورد على جهاز الإدارة.')}catch{setNotice('تعذر حفظ تسديد المورد.')}
+  const requestId=globalThis.crypto?.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(16).slice(2);
+  const api=window.soummamDesktop?.supplierPayments;
+  if(!api?.record){setNotice('تسجيل التسديد يتطلب تطبيق الإدارة المكتبي وقاعدة SQLite.');return}
+  api.record({requestId,supplierId:selected,invoiceId:invoice.id,amount,date:pay.date,method:pay.method,reference:pay.reference,notes:pay.notes})
+   .then(result=>{if(Array.isArray(result.payments))setPayments(result.payments);setPay({invoiceId:'',amount:'',date:today(),method:'Virement',reference:'',notes:''});setNotice(result.alreadyRecorded?'تم التعرف على التسديد المسجل مسبقاً.':'تم تسجيل التسديد في قاعدة بيانات الإدارة مع سجل تدقيق.');})
+   .catch(error=>setNotice('رفضت قاعدة البيانات التسديد: '+String(error.message||error)));
  };
  return <LanguageBoundary language={language}><div className="billing-wrap">
   <div className="billing-notice"><FileText size={16}/><span>{tx('Relevé fournisseurs : factures d’achat, retours et règlements enregistrés sur le poste Administration.','كشف حساب الموردين: فواتير الشراء والإرجاعات والتسديدات المسجلة على جهاز الإدارة.')}</span></div>
