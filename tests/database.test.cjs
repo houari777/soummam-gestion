@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 9);
+  assert.equal(status.schemaVersion, 10);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
