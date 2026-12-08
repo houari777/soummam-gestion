@@ -59,7 +59,7 @@ const labels = {
     purchases:'Achats & Stock', sales:'Ventes & Distribution', mainMenu:'MENU PRINCIPAL',
     overview:'Vue générale', nomenclature:'Articles & tarifs', stocktake:'Inventaire & écarts',
     suppliers:'Fournisseurs', supplierInvoices:'Factures fournisseurs', receiving:'Réceptions',
-    stockLots:'Stock & lots', movements:'Mouvements de stock', supplierReturns:'Retours fournisseurs',
+    stockLots:'Stock & lots', movements:'Mouvements de stock', supplierReturns:'Retours fournisseurs', supplierAccounts:'Relevés fournisseurs',
     purchaseReports:'Rapports achats', customers:'Clients', counterSales:'Ventes comptoir',
     orders:'Commandes & préparation', loading:'Chargements', drivers:'Chauffeurs & véhicules',
     routes:'Tournées & livraisons', deliveryDocs:'Livraisons & bons', invoices:'Factures',
