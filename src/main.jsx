@@ -9,10 +9,6 @@ async function initializeDesktopStorage() {
   if (!desktop?.isDesktop || !desktop.storage) return;
 
   const local = window.localStorage;
-  const workstationRole = import.meta.env.VITE_WORKSTATION_ROLE;
-  if (workstationRole === 'admin' || workstationRole === 'sales') {
-    await desktop.setWorkstationRole(workstationRole);
-  }
   const legacy = {};
   for (let i = 0; i < local.length; i += 1) {
     const key = local.key(i);
