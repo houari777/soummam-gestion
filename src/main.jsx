@@ -5,6 +5,7 @@ import './styles.css';
 import './neon.css';
 import './light-workstation.css';
 import './dairy-theme.css';
+import './soummam-brand-refresh.css';
 
 async function initializeDesktopStorage() {
   const desktop = window.soummamDesktop;
