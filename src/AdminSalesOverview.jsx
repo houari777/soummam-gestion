@@ -18,6 +18,8 @@ export default function AdminSalesOverview({ language = 'ar' }) {
   const [returns, setReturns] = useState(() => read('soummam-replica-sales-returns-v1'));
   const [creditNotes, setCreditNotes] = useState(() => read('soummam-replica-sales-credit-notes-v1'));
   const [creditApplications, setCreditApplications] = useState(() => read('soummam-replica-sales-credit-applications-v1'));
+  const [cashEntries,setCashEntries] = useState(() => read('soummam-replica-sales-cash-ledger-v1'));
+  const [cashSessions,setCashSessions] = useState(() => read('soummam-replica-sales-cash-sessions-v1'));
   const [inspections, setInspections] = useState([]);
   const [inspectionReturn, setInspectionReturn] = useState(null);
   const [inspectionDraft, setInspectionDraft] = useState([]);
@@ -36,6 +38,8 @@ export default function AdminSalesOverview({ language = 'ar' }) {
         if (targetKey === 'soummam-replica-sales-returns-v1') setReturns(parsed);
         if (targetKey === 'soummam-replica-sales-credit-notes-v1') setCreditNotes(parsed);
         if (targetKey === 'soummam-replica-sales-credit-applications-v1') setCreditApplications(parsed);
+        if (targetKey === 'soummam-replica-sales-cash-ledger-v1') setCashEntries(parsed);
+        if (targetKey === 'soummam-replica-sales-cash-sessions-v1') setCashSessions(parsed);
       } catch (error) { console.error('[SOUMMAM] Invalid sales management projection:', error); }
     });
     return () => unsubscribe?.();
@@ -102,6 +106,20 @@ export default function AdminSalesOverview({ language = 'ar' }) {
         <div><small>{tx('Commandes reçues','الطلبيات المستلمة')}</small><b>{orders.length}</b><FileText size={18}/></div>
         <div><small>{tx('Total facturé','إجمالي الفواتير')}</small><b>{money(billed)}</b><BarChart3 size={18}/></div>
         <div><small>{tx('Total encaissé','إجمالي التحصيل')}</small><b>{money(collected)}</b><Wallet size={18}/></div>
+      </section>
+      <section className="billing-kpis">
+        <div><small>{tx('Cash register entries','حركات الصندوق')}</small><b>{cashEntries.length}</b><Wallet size={18}/></div>
+        <div><small>{tx('Cash sessions','جلسات الصندوق')}</small><b>{cashSessions.length}</b><ClipboardCheck size={18}/></div>
+      </section>
+      <section className="purchase-panel">
+        <div className="purchase-list-head"><h3>{tx('Cash register session summaries','ملخص جلسات الصندوق')}</h3><span>{cashSessions.length} {tx('sessions','جلسة')}</span></div>
+        {!cashSessions.length?<p className="purchase-empty">{tx('No cash session summaries received yet.','لم تصل ملخصات جلسات الصندوق بعد.')}</p>:
+          <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Opened','الفتح')}</th><th>{tx('Closed','الإغلاق')}</th><th>{tx('Opening float','الرصيد الافتتاحي')}</th><th>{tx('Expected cash','النقد المتوقع')}</th><th>{tx('Counted cash','النقد الفعلي')}</th><th>{tx('Difference','الفرق')}</th><th>{tx('Status','الحالة')}</th></tr></thead><tbody>{[...cashSessions].slice(0,30).map(s=><tr key={s.id}><td>{s.openedAt}</td><td>{s.closedAt||'—'}</td><td>{money(Number(s.openingMinor||0)/100)}</td><td>{s.expectedMinor===null||s.expectedMinor===undefined?'—':money(Number(s.expectedMinor)/100)}</td><td>{s.countedMinor===null||s.countedMinor===undefined?'—':money(Number(s.countedMinor)/100)}</td><td>{s.countedMinor===null||s.countedMinor===undefined?'—':money((Number(s.countedMinor)-Number(s.expectedMinor||0))/100)}</td><td>{s.closedAt?tx('Closed','مغلقة'):tx('Open','مفتوحة')}</td></tr>)}</tbody></table></div>}
+      </section>
+      <section className="purchase-panel">
+        <div className="purchase-list-head"><h3>{tx('Synchronized cash register ledger','دفتر الصندوق المتزامن')}</h3><span>{cashEntries.length} {tx('entries','قيد')}</span></div>
+        {!cashEntries.length?<p className="purchase-empty">{tx('No cash ledger entries received yet.','لم تصل قيود صندوق بعد.')}</p>:
+          <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Date','التاريخ')}</th><th>{tx('Type','النوع')}</th><th>{tx('Invoice','الفاتورة')}</th><th>{tx('Customer ID','معرف الزبون')}</th><th>{tx('Method','الطريقة')}</th><th>{tx('Amount','المبلغ')}</th><th>{tx('Reference','المرجع')}</th></tr></thead><tbody>{[...cashEntries].slice(0,100).map(e=><tr key={e.id}><td>{e.date}</td><td>{e.type==='REVERSAL'?tx('Reversal','عكس تحصيل'):tx('Collection','تحصيل')}</td><td>{e.invoiceNumber}</td><td>{e.customerId}</td><td>{e.method}</td><td><b>{e.type==='REVERSAL'?'−':'+'}{money(e.amount)}</b></td><td>{e.reference||e.reversesEntryId||'—'}</td></tr>)}</tbody></table></div>}
       </section>
       <section className="purchase-panel">
         <div className="purchase-list-head"><h3>{tx('Dernières factures commerciales','أحدث الفواتير التجارية')}</h3><span>{invoices.length} {tx('factures','فاتورة')}</span></div>
