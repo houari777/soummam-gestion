@@ -21,7 +21,7 @@ export default function SalesBilling({mode='Factures',language='ar'}){
  const invoiceForOrder=id=>invoices.find(i=>i.orderId===id);
  const paidFor=invoiceId=>payments.filter(p=>p.invoiceId===invoiceId).reduce((s,p)=>s+Number(p.amount||0),0);
  const creditNotesFor=invoiceId=>creditNotes.filter(c=>String(c.invoiceId)===String(invoiceId));
- const sourceCreditOffset=credit=>{const source=invoices.find(i=>String(i.id)===String(credit.invoiceId));if(!source)return 0;const remainingBeforeCredit=Math.max(0,Number(source.total||0)-paidFor(source.id));const earlier=creditNotesFor(source.id).filter(c=>Number(c.id)<=Number(credit.id)).reduce((sum,c)=>sum+Number(c.total||0),0);const prior=earlier-Number(credit.total||0);return Math.max(0,Math.min(Number(credit.total||0),remainingBeforeCredit-Math.min(remainingBeforeCredit,prior)));};
+ const sourceCreditOffset=credit=>{const source=invoices.find(i=>String(i.id)===String(credit.invoiceId));if(!source)return 0;let remaining=Math.max(0,Number(source.total||0)-paidFor(source.id));const ordered=[...creditNotesFor(source.id)].sort((a,b)=>String(a.createdAt||a.date||a.id).localeCompare(String(b.createdAt||b.date||b.id)));for(const note of ordered){const offset=Math.min(Number(note.total||0),remaining);if(String(note.id)===String(credit.id))return Math.max(0,offset);remaining-=offset;}return 0;};
  const creditedFor=invoiceId=>creditNotesFor(invoiceId).reduce((sum,c)=>sum+sourceCreditOffset(c),0);
  const appliedToInvoice=invoiceId=>creditApplications.filter(a=>String(a.targetInvoiceId)===String(invoiceId)).reduce((sum,a)=>sum+Number(a.amount||0),0);
  const appliedFromCredit=creditId=>creditApplications.filter(a=>String(a.creditNoteId)===String(creditId)).reduce((sum,a)=>sum+Number(a.amount||0),0);
