@@ -114,6 +114,7 @@ async function restoreData() {
 }
 
 function installMenu() {
+  const diagnostics = app.isPackaged ? [] : [{ label: 'Outils de diagnostic', accelerator: 'Ctrl+Shift+I', click: () => mainWindow?.webContents.openDevTools({ mode: 'detach' }) }];
   const template = [
     {
       label: 'Fichier',
@@ -125,7 +126,7 @@ function installMenu() {
       ]
     },
     { label: 'Édition', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
-    { label: 'Affichage', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { label: 'Outils de diagnostic', accelerator: 'Ctrl+Shift+I', click: () => mainWindow?.webContents.openDevTools({ mode: 'detach' }) }] }
+    { label: 'Affichage', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, ...diagnostics] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
