@@ -278,7 +278,7 @@ function openDatabase(userDataPath) {
           db.prepare(`INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at)
             VALUES(?,?,?,?,?,?,?,?,?,?)`).run(lotId,item.item_id,lotNumber,line.expiryDate || null,String(documentDate),cost,quantity,quantity,documentId,now);
           db.prepare(`INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id)
-            VALUES(?,?,?,?,'IN',?,?,?,?,?)`).run(crypto.randomUUID(),documentId,lotId,item.item_id,quantity,cost,now,actorId);
+            VALUES(?,?,?,?,'IN',?,?,?,?)`).run(crypto.randomUUID(),documentId,lotId,item.item_id,quantity,cost,now,actorId);
           result.push({ lotId, code, quantity });
         }
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.receipt.created','inventory_document',documentId,JSON.stringify({documentNumber,lines:result}),now);
