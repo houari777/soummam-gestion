@@ -61,14 +61,12 @@ export default function SyncCenter({ language = 'ar' }) {
     finally { setBusy(false); }
   };
 
-  const reviewConflict = async (conflictId, action) => {
+  const reviewConflict = async conflictId => {
     setBusy(true); setNotice('');
     try {
-      const changed = await desktop.sync.resolveConflict(conflictId, action);
+      const changed = await desktop.sync.retryConflict(conflictId);
       if (!changed) throw new Error(tx('Cet élément a déjà été traité ou n’est plus disponible.', 'تمت معالجة هذا العنصر مسبقاً أو لم يعد متاحاً.'));
-      setNotice(action === 'retry'
-        ? tx('Événement remis en attente. La prochaine synchronisation le renverra.', 'أعيد الحدث إلى قائمة الانتظار وستتم إعادة إرساله في المزامنة القادمة.')
-        : tx('Événement écarté. Il ne sera plus envoyé.', 'تم استبعاد الحدث ولن يعاد إرساله.'));
+      setNotice(tx('Événement remis en attente. La prochaine synchronisation le renverra.', 'أعيد الحدث إلى قائمة الانتظار وستتم إعادة إرساله في المزامنة القادمة.'));
       await refresh();
     } catch (error) { setNotice(String(error.message || error)); }
     finally { setBusy(false); }
@@ -124,8 +122,7 @@ export default function SyncCenter({ language = 'ar' }) {
             <p>{conflict.reason}</p>
             <small>{conflict.createdAt ? new Date(conflict.createdAt).toLocaleString() : ''} · {conflict.eventId}</small>
             <div className="sync-conflict-actions">
-              <button className="sync-primary" disabled={busy} onClick={()=>reviewConflict(conflict.conflictId,'retry')}><RotateCcw size={15}/>{tx('Réessayer', 'إعادة المحاولة')}</button>
-              <button className="sync-secondary" disabled={busy} onClick={()=>reviewConflict(conflict.conflictId,'dismiss')}><XCircle size={15}/>{tx('Écarter', 'استبعاد')}</button>
+              <button className="sync-primary" disabled={busy} onClick={()=>reviewConflict(conflict.conflictId)}><RotateCcw size={15}/>{tx('Réessayer', 'إعادة المحاولة')}</button>
             </div>
           </div>
         </article>)}</div>}
