@@ -355,7 +355,7 @@ function openDatabase(userDataPath) {
         const documentId = crypto.randomUUID();
         const docNo = String(documentNumber).trim();
         db.prepare("INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at) VALUES(?,'ADJUSTMENT',?,?,?, ?,?,?)")
-          .run(documentId,docNo,'PHYSICAL_STOCKTAKE',String(documentDate),String(reason),String(notes),actorId,now);
+          .run(documentId,docNo,String(documentDate),'PHYSICAL_STOCKTAKE',String(reason)+' · '+String(notes),actorId,now);
         if (difference > 0) {
           const lotId = crypto.randomUUID();
           db.prepare("INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at) VALUES(?,?,?,NULL,?,0,?,?,?,?)")
