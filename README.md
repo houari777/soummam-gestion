@@ -46,6 +46,8 @@ Dans le menu **Fichier** :
 - **Restaurer une sauvegarde…** restaure un fichier JSON compatible après confirmation.
 - Une sauvegarde automatique quotidienne est créée dans le dossier utilisateur de l'application ; les 30 dernières sont conservées.
 
+**Migration depuis l'ancienne application combinée :** avant de la remplacer, exportez une sauvegarde JSON depuis son menu Fichier. Installez ensuite les deux applications séparément et restaurez ce même fichier sur chaque poste. Le programme filtre les clés connues selon le rôle Administration ou Ventes afin de ne pas recopier les données métier de l'autre poste. Vérifiez les totaux et les fiches après restauration.
+
 Copiez régulièrement les sauvegardes vers un disque externe. Une sauvegarde sur le même ordinateur ne protège pas contre une panne du disque.
 
 ## État des fonctionnalités et limites
