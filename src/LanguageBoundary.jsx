@@ -637,14 +637,9 @@ const arToFr={
   "Caméra 01": "كاميرا 01",
   "Inconnue": "غير معروفة",
   "Non identifié": "غير محدد",
-  "Non renseigné": "غير مسجل",
   "Référence :": "السعر المرجعي:",
   "Écart inventaire physique": "فرق الجرد الفعلي",
   "Casse / perte constatée": "كسر / فقدان مثبت",
-  "Aucun véhicule enregistré.": "لا توجد مركبات مسجلة.",
-  "Aucun chauffeur enregistré.": "لا يوجد سائقون مسجلون.",
-  "Aucune facture enregistrée.": "لا توجد فواتير مسجلة.",
-  "Aucun retour fournisseur enregistré.": "لا توجد إرجاعات موردين مسجلة.",
 };
 function translate(value,language){
   if(typeof value!=='string') return value;
