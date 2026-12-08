@@ -193,7 +193,7 @@ test('Incoming projection is applied once, validates sequence and rejects unauth
   const peerId = admin.sync.deviceId();
   assert.deepEqual(sales.sync.applyIncomingEvent(event, peerId), { duplicate: false, status: 'applied' });
   assert.deepEqual(JSON.parse(sales.storage.all().find(x => x.storage_key === 'soummam-shared-catalog-v1').storage_value), [
-    { id: 1, code: 'A1', barcode: '', name: 'Produit', format: '', pack: '', unit: 'Carton' }
+    { id: 1, code: 'A1', barcode: '', name: 'Produit', format: '', pack: '', unit: 'Carton', salePrice: null }
   ]);
   assert.deepEqual(sales.sync.applyIncomingEvent(event, peerId), { duplicate: true, status: 'applied' });
   assert.equal(sales.getStatus().pendingEvents, 0);
