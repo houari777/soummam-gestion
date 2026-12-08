@@ -1,4 +1,6 @@
 appId: dz.houari.soummamgestion.admin
+extraMetadata:
+  soummamWorkstationRole: admin
 productName: Soummam Gestion Administration
 directories:
   output: release/admin
