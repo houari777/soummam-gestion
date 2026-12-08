@@ -323,6 +323,17 @@ app.whenReady().then(async () => {
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid supplier return limit');
     return database.inventory.supplierReturns(limit);
   });
+  ipcMain.handle('soummam:suppliers:payments:migrate-legacy', event => { assertTrustedRenderer(event); return database.inventory.supplierPayments.migrateLegacy(); });
+  ipcMain.handle('soummam:suppliers:payments:list', (event, limit) => {
+    assertTrustedRenderer(event);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new TypeError('Invalid supplier payment limit');
+    return database.inventory.supplierPayments.list(limit);
+  });
+  ipcMain.handle('soummam:suppliers:payments:record', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object') throw new TypeError('Invalid supplier payment');
+    return database.inventory.supplierPayments.record(args);
+  });
   ipcMain.handle('soummam:inventory:issue', (event, args) => {
     assertTrustedRenderer(event);
     if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 ||
