@@ -22,6 +22,7 @@ export default function SalesBilling({mode='Factures',language='ar'}){
  const [openingCash,setOpeningCash]=useState('0');
  const [countedCash,setCountedCash]=useState('');
  const [cashNote,setCashNote]=useState('');
+ const [cashReportDate,setCashReportDate]=useState(today());
  const [cashLoading,setCashLoading]=useState(false);
  useEffect(()=>{let active=true;const api=window.soummamDesktop?.cash;if(!api)return;
   Promise.all([api.currentSession(),api.listEntries(2000)]).then(([session,entries])=>{if(!active)return;setCashSession(session);setCashEntries(Array.isArray(entries)?entries:[]);})
@@ -86,6 +87,15 @@ export default function SalesBilling({mode='Factures',language='ar'}){
  const visible=rows.filter(i=>(i.number+' '+i.orderNumber+' '+(customer(i.customerId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
  const eligibleOrders=orders.filter(o=>['Préparée','Chargée'].includes(o.status));
  const outstanding=invoices.reduce((s,i)=>s+balance(i),0);
+ const cashDayEntries=cashEntries.filter(entry=>String(entry.date)===cashReportDate);
+ const cashDayMethods=[...new Set(cashDayEntries.map(entry=>String(entry.method||'غير محدد')))].sort().map(method=>{
+  const rows=cashDayEntries.filter(entry=>String(entry.method||'غير محدد')===method);
+  const collected=rows.filter(entry=>entry.type==='COLLECTION').reduce((sum,entry)=>sum+Number(entry.amount||0),0);
+  const reversed=rows.filter(entry=>entry.type==='REVERSAL').reduce((sum,entry)=>sum+Number(entry.amount||0),0);
+  return {method,collected,reversed,net:collected-reversed,count:rows.length};
+ });
+ const cashDayNet=cashDayEntries.reduce((sum,entry)=>sum+(entry.type==='REVERSAL'?-1:1)*Number(entry.amount||0),0);
+ const cashDayPhysical=cashDayEntries.filter(entry=>entry.method==='Espèces').reduce((sum,entry)=>sum+(entry.type==='REVERSAL'?-1:1)*Number(entry.amount||0),0);
  const customerAccounts=customers.map(c=>{
   const customerInvoices=invoices.filter(i=>String(i.customerId)===String(c.id));
   const ids=new Set(customerInvoices.map(i=>String(i.id)));
@@ -137,6 +147,9 @@ export default function SalesBilling({mode='Factures',language='ar'}){
    <><p className="billing-help">الصندوق مفتوح منذ {new Date(cashSession.openedAt).toLocaleString('fr-FR')} · الرصيد الافتتاحي: <b>{money(cashSession.openingMinor/100)}</b>. التحصيلات النقدية فقط تدخل في النقد المتوقع؛ التحويلات والشيكات تبقى وسائل دفع غير نقدية.</p>
    <div className="billing-pay-form"><label>النقد الفعلي عند الإغلاق<input type="number" min="0" step="0.01" value={countedCash} onChange={e=>setCountedCash(e.target.value)}/></label><label>ملاحظة الإغلاق<input value={cashNote} onChange={e=>setCashNote(e.target.value)}/></label><button className="billing-action" disabled={cashLoading||countedCash===''} onClick={closeCashSession}>إغلاق الصندوق وحساب الفرق</button></div></>}
    <p className="billing-help">عدد قيود الصندوق: {cashEntries.length} · تُحفظ القيود في SQLite على جهاز المبيعات وتُرسل نسخة متابعة إلى الإدارة.</p>
+   <div className="purchase-list-head"><h4>تقرير التحصيل اليومي</h4><label>تاريخ التقرير <input type="date" value={cashReportDate} onChange={e=>setCashReportDate(e.target.value)}/></label></div>
+   <div className="billing-kpis"><div><small>إجمالي التحصيلات</small><b>{money(cashDayEntries.filter(e=>e.type==='COLLECTION').reduce((s,e)=>s+Number(e.amount||0),0))}</b></div><div><small>إجمالي القيود العكسية</small><b>{money(cashDayEntries.filter(e=>e.type==='REVERSAL').reduce((s,e)=>s+Number(e.amount||0),0))}</b></div><div><small>صافي حركة الدفع</small><b>{money(cashDayNet)}</b></div><div><small>صافي النقد بالصندوق</small><b>{money(cashDayPhysical)}</b></div></div>
+   {!cashDayMethods.length?<p className="purchase-empty">لا توجد تحصيلات في التاريخ المحدد.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>وسيلة الدفع</th><th>عدد القيود</th><th>التحصيلات</th><th>العكوسات</th><th>الصافي</th></tr></thead><tbody>{cashDayMethods.map(row=><tr key={row.method}><td>{row.method}</td><td>{row.count}</td><td>{money(row.collected)}</td><td>{money(row.reversed)}</td><td><b>{money(row.net)}</b></td></tr>)}</tbody></table></div>}
    {!cashEntries.length?<p className="purchase-empty">لا توجد حركات صندوق بعد.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>النوع</th><th>الفاتورة</th><th>طريقة الدفع</th><th>المبلغ</th><th>المرجع</th></tr></thead><tbody>{cashEntries.map(entry=><tr key={entry.id}><td>{entry.date}</td><td>{entry.type==='COLLECTION'?'تحصيل':'عكس تحصيل'}</td><td>{entry.invoiceNumber}</td><td>{entry.method}</td><td><b>{entry.type==='REVERSAL'?'−':'+'}{money(entry.amount)}</b></td><td>{entry.reference||entry.reversesEntryId||'—'}</td></tr>)}</tbody></table></div>}
   </section>:null}
   {mode==='Encaissements & dettes'?<section className="purchase-panel"><h3><Wallet size={17}/> حسابات الزبائن والأرصدة</h3><p className="billing-help">الرصيد الصافي = الفواتير − التحصيلات − إشعارات الدائن. الرصيد الدائن يعني أن للزبون مبلغاً أو إشعاراً لم يُستهلك بعد.</p>{!customerAccounts.length?<p className="purchase-empty">لا توجد حسابات زبائن.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>الزبون</th><th>الفواتير</th><th>التحصيلات</th><th>إشعارات الدائن</th><th>عليه للمؤسسة</th><th>له لدى المؤسسة</th></tr></thead><tbody>{customerAccounts.map(c=><tr key={c.id}><td><b>{c.name}</b></td><td>{money(c.total)}</td><td>{money(c.collected)}</td><td>{money(c.credits)}</td><td><b>{money(c.receivable)}</b></td><td>{money(c.creditBalance)}</td></tr>)}</tbody></table></div>}</section>:null}
