@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
   getDatabaseStatus: () => ipcRenderer.invoke('soummam:database-status'),
   storage: Object.freeze({
     all: () => ipcRenderer.invoke('soummam:storage:all'),
+    seedIfEmpty: entries => ipcRenderer.invoke('soummam:storage:seed-if-empty', entries),
     set: (key, value) => ipcRenderer.invoke('soummam:storage:set', key, value),
     remove: key => ipcRenderer.invoke('soummam:storage:remove', key),
     clear: () => ipcRenderer.invoke('soummam:storage:clear')
