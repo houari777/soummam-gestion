@@ -249,6 +249,7 @@ app.whenReady().then(async () => {
     } catch (error) { console.error('[SOUMMAM sync] retry failed:', error); }
   }, 20000);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
+  ipcMain.handle('soummam:inventory:migrate-legacy-lots', event => { assertTrustedRenderer(event); return database.inventory.migrateLegacyLots(); });
   ipcMain.handle('soummam:inventory:balances', event => { assertTrustedRenderer(event); return database.inventory.balances(); });
   ipcMain.handle('soummam:inventory:movements', (event, limit) => {
     assertTrustedRenderer(event);
