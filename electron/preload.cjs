@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     openSession: args => ipcRenderer.invoke('soummam:cash:open-session',args),
     listEntries: limit => ipcRenderer.invoke('soummam:cash:list-entries',limit),
     recordCollection: args => ipcRenderer.invoke('soummam:cash:record-collection',args),
+    correctCollection: args => ipcRenderer.invoke('soummam:cash:correct-collection',args),
     reverseCollection: args => ipcRenderer.invoke('soummam:cash:reverse-collection',args),
     closeSession: args => ipcRenderer.invoke('soummam:cash:close-session',args)
   }),
