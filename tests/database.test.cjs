@@ -760,10 +760,10 @@ test('Sales cash register enforces sessions, invoice limits, immutable collectio
   assert.equal(retry.alreadyRecorded,true);
   assert.equal(retry.payments.length,1);
   assert.throws(()=>store.cash.recordCollection({requestId:'COL-2',invoiceId:'INV-1',amount:40.01,date:'2026-12-08',method:'Espèces'}),/exceeds the outstanding/);
-  const reversed=store.cash.reverseCollection({requestId:'REV-1',entryId:first.entryId,reason:'خطأ في تسجيل المبلغ'});
+  const reversed=store.cash.reverseCollection({requestId:'REV-1',entryId:first.entryId,reason:'رد المبلغ نقداً للزبون',cashReturned:true});
   assert.equal(reversed.alreadyReversed,false);
   assert.equal(reversed.payments.length,0);
-  assert.throws(()=>store.cash.reverseCollection({requestId:'REV-2',entryId:first.entryId,reason:'duplicate reversal'}),/already reversed/);
+  assert.throws(()=>store.cash.reverseCollection({requestId:'REV-2',entryId:first.entryId,reason:'duplicate reversal',cashReturned:true}),/already reversed/);
   const cashEvent=store.sync.pending().find(event=>event.aggregateType==='soummam-sales-cash-ledger-v1');
   assert.ok(cashEvent);
   assert.equal(cashEvent.payload.targetKey,'soummam-replica-sales-cash-ledger-v1');
@@ -794,4 +794,33 @@ test('Sales cash register refuses over-collection after credit application and r
   store.setWorkstationRole('admin');
   assert.throws(()=>store.cash.currentSession(),/only on Sales/);
   assert.throws(()=>store.cash.listEntries(),/only on Sales/);
+});
+
+test('Cash payment correction preserves physical cash while cash refunds require confirmed cash return', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-cash-correction-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-sales-invoices-v1',JSON.stringify([{id:'INV-CORR',number:'FAC-CORR',customerId:'CUS-CORR',total:100}]));
+  store.storage.set('soummam-sales-payments-v1','[]');
+  store.storage.set('soummam-sales-credit-notes-v1','[]');
+  const session=store.cash.openSession({requestId:'OPEN-CORR',openingAmount:10});
+  const collection=store.cash.recordCollection({requestId:'COL-CORR',invoiceId:'INV-CORR',amount:25,date:'2026-12-08',method:'Espèces'});
+  assert.throws(()=>store.cash.reverseCollection({requestId:'REFUND-NO-CONFIRM',entryId:collection.entryId,reason:'not physically returned'}),/physically returned/);
+  const correction=store.cash.correctCollection({requestId:'CORR-1',entryId:collection.entryId,reason:'تحصيل أُدخل بالخطأ ولم يُستلم نقداً'});
+  assert.equal(correction.alreadyCorrected,false);
+  assert.equal(correction.payments.length,0);
+  const correctionEntry=correction.entries.find(e=>e.type==='CORRECTION');
+  assert.ok(correctionEntry);
+  assert.equal(correctionEntry.amount,25);
+  assert.equal(correction.entries.filter(e=>e.type==='REVERSAL').length,0);
+  assert.throws(()=>store.cash.correctCollection({requestId:'CORR-2',entryId:collection.entryId,reason:'duplicate correction'}),/already reversed or corrected/);
+  const close=store.cash.closeSession({countedAmount:35,actorId:'cashier'});
+  assert.equal(close.expectedMinor,3500);
+  assert.equal(close.countedMinor,3500);
+  assert.equal(close.differenceMinor,0);
+  assert.throws(()=>store.db.prepare("UPDATE cash_payment_corrections SET notes='changed'").run(),/immutable/);
+  assert.throws(()=>store.db.prepare("DELETE FROM cash_payment_corrections").run(),/immutable/);
+  assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='cash.collection.corrected'").get().n,1);
+  assert.equal(session.openingMinor,1000);
 });
