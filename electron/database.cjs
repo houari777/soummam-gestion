@@ -630,7 +630,7 @@ function openDatabase(userDataPath) {
         const amount=Number(args.amount),date=String(args.date||'').slice(0,10),method=String(args.method||'').trim();
         const requestId=String(args.requestId||'').trim();
         if(!supplierId||!invoiceId||!requestId||requestId.length>120||!Number.isFinite(amount)||amount<=0||
-          !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!method||method.length>40) throw new TypeError('Invalid supplier payment details');
+          !/^\d{4}-\d{2}-\d{2}$/.test(date)||!method||method.length>40) throw new TypeError('Invalid supplier payment details');
         const amountMinor=Math.round(amount*100);
         if(!Number.isSafeInteger(amountMinor)||amountMinor<=0) throw new TypeError('Invalid supplier payment amount');
         const now=new Date().toISOString();
