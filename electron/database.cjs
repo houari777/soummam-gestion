@@ -5,7 +5,76 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
+const EVENT_SCHEMA_VERSION = 1;
+
+const ADMIN_OUTBOUND = new Map([
+  ['soummam-nomenclature-v1', 'catalogue.snapshot'],
+  ['soummam-stock-lots-v1', 'stock-availability.snapshot']
+]);
+const SALES_OUTBOUND = new Map([
+  ['soummam-sales-customers-v1', 'sales-customers.snapshot'],
+  ['soummam-sales-orders-v1', 'sales-orders.snapshot'],
+  ['soummam-sales-invoices-v1', 'sales-invoices.snapshot'],
+  ['soummam-sales-payments-v1', 'sales-payments.snapshot'],
+  ['soummam-sales-credit-notes-v1', 'sales-credit-notes.snapshot'],
+  ['soummam-sales-returns-v1', 'sales-returns.snapshot']
+]);
+const SALES_INBOUND = new Set(['soummam-shared-catalog-v1', 'soummam-shared-stock-v1']);
+const ADMIN_INBOUND = new Set([
+  'soummam-replica-sales-customers-v1',
+  'soummam-replica-sales-orders-v1',
+  'soummam-replica-sales-invoices-v1',
+  'soummam-replica-sales-payments-v1',
+  'soummam-replica-sales-credit-notes-v1',
+  'soummam-replica-sales-returns-v1'
+]);
+
+function safeJsonArray(value, label) {
+  let parsed;
+  try { parsed = JSON.parse(value); } catch { throw new Error(label + ' payload is not valid JSON'); }
+  if (!Array.isArray(parsed)) throw new Error(label + ' payload must be an array');
+  return parsed;
+}
+
+function buildProjection(role, sourceKey, rawValue) {
+  if (rawValue === null) return { targetKey: null, value: null };
+  const parsed = safeJsonArray(rawValue, sourceKey);
+  if (role === 'admin' && sourceKey === 'soummam-nomenclature-v1') {
+    // Never replicate purchase prices, supplier references or cost-bearing fields.
+    const products = parsed.map(item => ({
+      id: item.id, code: String(item.code || ''), barcode: String(item.barcode || ''),
+      name: String(item.name || ''), format: String(item.format || ''),
+      pack: String(item.pack || ''), unit: String(item.unit || 'Carton')
+    })).filter(item => item.code && item.name);
+    return { targetKey: 'soummam-shared-catalog-v1', value: JSON.stringify(products) };
+  }
+  if (role === 'admin' && sourceKey === 'soummam-stock-lots-v1') {
+    const totals = new Map();
+    for (const lot of parsed) {
+      const code = String(lot.code || '');
+      const remaining = Number(lot.remaining);
+      if (!code || !Number.isFinite(remaining) || remaining <= 0) continue;
+      totals.set(code, (totals.get(code) || 0) + remaining);
+    }
+    return {
+      targetKey: 'soummam-shared-stock-v1',
+      value: JSON.stringify([...totals].map(([code, available]) => ({ code, available })))
+    };
+  }
+  if (role === 'sales') {
+    const suffix = {
+      'soummam-sales-customers-v1': 'customers',
+      'soummam-sales-orders-v1': 'orders',
+      'soummam-sales-invoices-v1': 'invoices',
+      'soummam-sales-payments-v1': 'payments',
+      'soummam-sales-credit-notes-v1': 'credit-notes',
+      'soummam-sales-returns-v1': 'returns'
+    }[sourceKey];
+    return { targetKey: 'soummam-replica-sales-' + suffix + '-v1', value: rawValue };
+  }
+  return null;
+}
 
 function openDatabase(userDataPath) {
   fs.mkdirSync(userDataPath, { recursive: true });
@@ -107,6 +176,7 @@ function openDatabase(userDataPath) {
     db.prepare('INSERT OR IGNORE INTO app_meta(key, value, updated_at) VALUES (?, ?, ?)').run('database_id', crypto.randomUUID(), now);
     db.prepare('INSERT OR IGNORE INTO app_meta(key, value, updated_at) VALUES (?, ?, ?)').run('device_id', crypto.randomUUID(), now);
     db.prepare('INSERT OR IGNORE INTO app_meta(key, value, updated_at) VALUES (?, ?, ?)').run('workstation_role', 'unconfigured', now);
+    db.prepare('INSERT OR IGNORE INTO app_meta(key, value, updated_at) VALUES (?, ?, ?)').run('sync_sequence', '0', now);
   }
 
   const getMeta = db.prepare('SELECT value FROM app_meta WHERE key = ?');
@@ -114,25 +184,130 @@ function openDatabase(userDataPath) {
   const writeStorage = db.prepare('INSERT INTO app_kv_store(storage_key, storage_value, updated_at) VALUES (?, ?, ?) ON CONFLICT(storage_key) DO UPDATE SET storage_value = excluded.storage_value, updated_at = excluded.updated_at');
   const removeStorage = db.prepare('DELETE FROM app_kv_store WHERE storage_key = ?');
   const clearStorage = db.prepare('DELETE FROM app_kv_store');
+  const insertOutbox = db.prepare(`
+    INSERT INTO sync_outbox(event_id, origin_device_id, aggregate_type, aggregate_id, event_type,
+      schema_version, sequence_no, payload_json, payload_sha256, occurred_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertAudit = db.prepare(`
+    INSERT INTO audit_log(event_id, actor_id, action, aggregate_type, aggregate_id, details_json, occurred_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  function appendOutboxForStorage(key, value, now = new Date().toISOString()) {
+    const role = getMeta.get('workstation_role')?.value;
+    const mapping = role === 'admin' ? ADMIN_OUTBOUND : role === 'sales' ? SALES_OUTBOUND : null;
+    if (!mapping?.has(key)) return null;
+    const projection = buildProjection(role, key, value);
+    if (!projection) return null;
+    const deviceId = getMeta.get('device_id')?.value;
+    const nextSequence = Number(getMeta.get('sync_sequence')?.value || 0) + 1;
+    db.prepare('UPDATE app_meta SET value = ?, updated_at = ? WHERE key = ?').run(String(nextSequence), now, 'sync_sequence');
+    const event = {
+      eventId: crypto.randomUUID(), originDeviceId: deviceId,
+      aggregateType: key, aggregateId: key, eventType: 'storage.snapshot',
+      schemaVersion: EVENT_SCHEMA_VERSION, sequence: nextSequence,
+      occurredAt: now, payload: projection
+    };
+    const payloadJson = JSON.stringify(event.payload);
+    const checksum = crypto.createHash('sha256').update(payloadJson).digest('hex');
+    insertOutbox.run(event.eventId, deviceId, key, key, event.eventType, EVENT_SCHEMA_VERSION,
+      nextSequence, payloadJson, checksum, now);
+    insertAudit.run(crypto.randomUUID(), deviceId, 'sync.outbox.created', key, key,
+      JSON.stringify({ eventId: event.eventId, sequence: nextSequence }), now);
+    return { ...event, payloadSha256: checksum };
+  }
+
+  const commitStorageSet = db.transaction((key, value) => {
+    const now = new Date().toISOString();
+    writeStorage.run(key, value, now);
+    appendOutboxForStorage(key, value, now);
+  });
+  const commitStorageRemove = db.transaction(key => {
+    const now = new Date().toISOString();
+    removeStorage.run(key);
+    appendOutboxForStorage(key, null, now);
+  });
+  const seedStorage = db.transaction(entries => {
+    if (db.prepare('SELECT COUNT(*) AS count FROM app_kv_store').get().count > 0) return false;
+    const now = new Date().toISOString();
+    for (const [key, value] of Object.entries(entries)) {
+      writeStorage.run(key, value, now);
+      appendOutboxForStorage(key, value, now);
+    }
+    return true;
+  });
+
+  function applyIncomingEvent(event, peerId) {
+    if (!event || typeof event !== 'object') throw new TypeError('Invalid sync event');
+    const required = ['eventId','originDeviceId','aggregateType','aggregateId','eventType','schemaVersion','sequence','occurredAt','payload','payloadSha256'];
+    if (required.some(key => event[key] === undefined)) throw new TypeError('Incomplete sync event');
+    if (event.eventType !== 'storage.snapshot' || event.schemaVersion !== EVENT_SCHEMA_VERSION) throw new Error('Unsupported sync event schema');
+    if (!Number.isSafeInteger(event.sequence) || event.sequence < 1 || typeof event.eventId !== 'string' || event.eventId.length > 80) throw new Error('Invalid sync event identity');
+    const payloadJson = JSON.stringify(event.payload);
+    const checksum = crypto.createHash('sha256').update(payloadJson).digest('hex');
+    if (checksum !== event.payloadSha256) throw new Error('Sync event checksum mismatch');
+    if (event.originDeviceId !== peerId) throw new Error('Sync event origin does not match authenticated peer');
+    const targetKey = event.payload?.targetKey;
+    const role = getMeta.get('workstation_role')?.value;
+    const allowed = role === 'sales' ? SALES_INBOUND : role === 'admin' ? ADMIN_INBOUND : new Set();
+    if (typeof targetKey !== 'string' || !allowed.has(targetKey)) throw new Error('Sync event is not authorized for this workstation');
+    if (event.aggregateType !== event.aggregateId) throw new Error('Invalid sync aggregate identity');
+    if (event.payload.value !== null && typeof event.payload.value !== 'string') throw new Error('Invalid sync projection value');
+    if (event.payload.value !== null) safeJsonArray(event.payload.value, targetKey);
+
+    return db.transaction(() => {
+      const duplicate = db.prepare('SELECT processing_status FROM sync_inbox WHERE event_id = ?').get(event.eventId);
+      if (duplicate) return { duplicate: true, status: duplicate.processing_status };
+      const last = db.prepare('SELECT MAX(sequence_no) AS sequence FROM sync_inbox WHERE origin_device_id = ?').get(peerId)?.sequence || 0;
+      if (event.sequence !== last + 1) throw new Error('Sync sequence gap: expected ' + (last + 1) + ', received ' + event.sequence);
+      const now = new Date().toISOString();
+      db.prepare(`
+        INSERT INTO sync_inbox(event_id, origin_device_id, aggregate_type, aggregate_id, event_type,
+          schema_version, sequence_no, payload_json, payload_sha256, occurred_at, received_at, processing_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received')
+      `).run(event.eventId, peerId, event.aggregateType, event.aggregateId, event.eventType,
+        event.schemaVersion, event.sequence, payloadJson, checksum, event.occurredAt, now);
+      if (event.payload.value === null) removeStorage.run(targetKey);
+      else writeStorage.run(targetKey, event.payload.value, now);
+      db.prepare("UPDATE sync_inbox SET processing_status='applied', applied_at=? WHERE event_id=?").run(now, event.eventId);
+      insertAudit.run(crypto.randomUUID(), peerId, 'sync.inbox.applied', targetKey, targetKey,
+        JSON.stringify({ eventId: event.eventId, sequence: event.sequence }), now);
+      return { duplicate: false, status: 'applied' };
+    })();
+  }
+
   return {
     db,
     close: () => db.close(),
     storage: {
       all: () => readAllStorage.all(),
-      seedIfEmpty: entries => db.transaction(() => {
-        if (db.prepare('SELECT COUNT(*) AS count FROM app_kv_store').get().count > 0) return false;
-        const now = new Date().toISOString();
-        for (const [key, value] of Object.entries(entries)) writeStorage.run(key, value, now);
-        return true;
-      })(),
-      set: (key, value) => writeStorage.run(key, value, new Date().toISOString()),
+      seedIfEmpty: entries => seedStorage(entries),
+      set: (key, value) => commitStorageSet(key, value),
       replaceAll: entries => db.transaction(() => {
         clearStorage.run();
         const now = new Date().toISOString();
         for (const [key, value] of Object.entries(entries)) writeStorage.run(key, value, now);
       })(),
-      remove: key => removeStorage.run(key),
-      clear: () => clearStorage.run()
+      remove: key => commitStorageRemove(key),
+      clear: () => clearStorage()
+    },
+    sync: {
+      deviceId: () => getMeta.get('device_id')?.value || null,
+      pending: (limit = 100) => db.prepare("SELECT event_id, origin_device_id, aggregate_type, aggregate_id, event_type, schema_version, sequence_no, payload_json, payload_sha256, occurred_at FROM sync_outbox WHERE delivery_status IN ('queued','sent') ORDER BY sequence_no LIMIT ?").all(Math.max(1, Math.min(500, Number(limit) || 100))).map(row => ({
+        eventId: row.event_id, originDeviceId: row.origin_device_id, aggregateType: row.aggregate_type,
+        aggregateId: row.aggregate_id, eventType: row.event_type, schemaVersion: row.schema_version,
+        sequence: row.sequence_no, payload: JSON.parse(row.payload_json), payloadSha256: row.payload_sha256, occurredAt: row.occurred_at
+      })),
+      acknowledge: eventIds => db.transaction(ids => {
+        if (!Array.isArray(ids) || ids.length > 500) throw new TypeError('Invalid acknowledgement list');
+        const update = db.prepare("UPDATE sync_outbox SET delivery_status='acknowledged', last_error=NULL WHERE event_id=?");
+        for (const id of ids) update.run(id);
+      })(eventIds),
+      markAttempt: (eventId, error = null) => db.prepare("UPDATE sync_outbox SET attempts=attempts+1, last_error=?, delivery_status='sent' WHERE event_id=? AND delivery_status IN ('queued','sent')").run(error ? String(error).slice(0, 500) : null, eventId),
+      applyIncomingEvent,
+      peer: peerId => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status FROM sync_peers WHERE peer_id=?").get(peerId) || null,
+      touchPeer: peerId => db.prepare("UPDATE sync_peers SET last_seen_at=? WHERE peer_id=? AND status='paired'").run(new Date().toISOString(), peerId)
     },
     setWorkstationRole: role => {
       if (!['admin','sales'].includes(role)) throw new Error('Invalid workstation role');
@@ -150,4 +325,4 @@ function openDatabase(userDataPath) {
   };
 }
 
-module.exports = { openDatabase, SCHEMA_VERSION };
+module.exports = { openDatabase, SCHEMA_VERSION, EVENT_SCHEMA_VERSION };
