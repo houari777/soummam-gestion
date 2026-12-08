@@ -322,6 +322,58 @@ function openDatabase(userDataPath) {
       });
       return create();
     },
+    migrateLegacyLots: () => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') return { skipped: true, reason: 'not-admin' };
+      const marker = 'legacy_inventory_lots_v1_migrated';
+      if (getMeta.get(marker)) return { migrated: false, alreadyMigrated: true, imported: 0 };
+      const legacy = db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-stock-lots-v1'").get();
+      let lots = [];
+      if (legacy) {
+        lots = safeJsonArray(legacy.storage_value, 'soummam-stock-lots-v1');
+      }
+      const now = new Date().toISOString();
+      const migrate = db.transaction(() => {
+        let imported = 0;
+        const itemByCode = new Map();
+        for (const [index, lot] of lots.entries()) {
+          const code = String(lot?.code || '').trim();
+          const name = String(lot?.name || code).trim();
+          const received = Number(lot?.quantity);
+          const remaining = Number(lot?.remaining);
+          if (!code || !Number.isFinite(received) || received <= 0 || !Number.isFinite(remaining) || remaining < 0 || remaining > received) continue;
+          let item = itemByCode.get(code.toLowerCase());
+          if (!item) {
+            item = db.prepare('SELECT item_id FROM inventory_items WHERE code=?').get(code);
+            if (!item) {
+              const itemId = crypto.randomUUID();
+              db.prepare('INSERT INTO inventory_items(item_id,code,name,unit,created_at,updated_at) VALUES(?,?,?,?,?,?)')
+                .run(itemId,code,name,String(lot.unit || 'Carton'),now,now);
+              item = { item_id: itemId };
+            }
+            itemByCode.set(code.toLowerCase(), item);
+          }
+          const legacyId = String(lot.id ?? index);
+          const lotId = crypto.createHash('sha256').update('soummam-legacy-lot:' + legacyId).digest('hex');
+          const documentId = crypto.createHash('sha256').update('soummam-legacy-receipt:' + legacyId).digest('hex');
+          const documentNumber = 'LEGACY-' + crypto.createHash('sha256').update(legacyId).digest('hex').slice(0,24);
+          const existing = db.prepare('SELECT lot_id FROM inventory_lots WHERE lot_id=?').get(lotId);
+          if (existing) continue;
+          db.prepare("INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,created_at) VALUES(?,'RECEIPT',?,?,?,?,?)")
+            .run(documentId,documentNumber,String(lot.receivedAt || now).slice(0,10),'legacy-localStorage','Imported from legacy localStorage',now);
+          const unitCostMinor = Math.max(0,Math.round(Number(lot.unitPrice || 0) * 100));
+          db.prepare('INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+            .run(lotId,item.item_id,String(lot.lot || ('LEGACY-' + legacyId)).slice(0,120),lot.expiry || null,String(lot.receivedAt || now).slice(0,10),unitCostMinor,received,remaining,documentId,now);
+          db.prepare("INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at) VALUES(? ,?, ?,?,'IN',?,?,?)")
+            .run(crypto.randomUUID(),documentId,lotId,item.item_id,received,unitCostMinor,now);
+          imported++;
+        }
+        db.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,?)').run(marker,String(imported),now);
+        insertAudit.run(crypto.randomUUID(),null,'inventory.legacy_migration.completed','inventory',null,JSON.stringify({imported,sourceCount:lots.length}),now);
+        return imported;
+      });
+      const imported = migrate();
+      return { migrated: true, imported, sourceCount: lots.length, legacyPreserved: true };
+    },
     balances: () => db.prepare(`SELECT i.code,i.name,i.unit,COALESCE(SUM(CASE WHEN l.expiry_date IS NULL OR l.expiry_date>=date('now') THEN l.remaining_quantity ELSE 0 END),0) AS available
       FROM inventory_items i LEFT JOIN inventory_lots l ON l.item_id=i.item_id AND l.remaining_quantity>0
       WHERE i.active=1 GROUP BY i.item_id ORDER BY i.code`).all(),
