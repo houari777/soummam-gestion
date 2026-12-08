@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -157,6 +157,56 @@ function openDatabase(userDataPath) {
       rejection_reason TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_sync_inbox_status ON sync_inbox(processing_status, received_at);
+    CREATE TABLE IF NOT EXISTS inventory_items (
+      item_id TEXT PRIMARY KEY,
+      code TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      name TEXT NOT NULL,
+      unit TEXT NOT NULL DEFAULT 'Carton',
+      active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS inventory_documents (
+      document_id TEXT PRIMARY KEY,
+      document_type TEXT NOT NULL CHECK(document_type IN ('RECEIPT','ISSUE','ADJUSTMENT','RETURN')),
+      document_number TEXT NOT NULL,
+      document_date TEXT NOT NULL,
+      source_reference TEXT,
+      notes TEXT,
+      actor_id TEXT,
+      created_at TEXT NOT NULL,
+      UNIQUE(document_type, document_number)
+    );
+    CREATE TABLE IF NOT EXISTS inventory_lots (
+      lot_id TEXT PRIMARY KEY,
+      item_id TEXT NOT NULL REFERENCES inventory_items(item_id),
+      lot_number TEXT NOT NULL,
+      expiry_date TEXT,
+      received_date TEXT NOT NULL,
+      unit_cost_minor INTEGER NOT NULL CHECK(unit_cost_minor >= 0),
+      received_quantity REAL NOT NULL CHECK(received_quantity > 0),
+      remaining_quantity REAL NOT NULL CHECK(remaining_quantity >= 0 AND remaining_quantity <= received_quantity),
+      document_id TEXT NOT NULL REFERENCES inventory_documents(document_id),
+      created_at TEXT NOT NULL,
+      UNIQUE(item_id, lot_number, document_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_inventory_lots_fefo ON inventory_lots(item_id, expiry_date, received_date);
+    CREATE TABLE IF NOT EXISTS inventory_movements (
+      movement_id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL REFERENCES inventory_documents(document_id),
+      lot_id TEXT NOT NULL REFERENCES inventory_lots(lot_id),
+      item_id TEXT NOT NULL REFERENCES inventory_items(item_id),
+      movement_type TEXT NOT NULL CHECK(movement_type IN ('IN','OUT','ADJUSTMENT_IN','ADJUSTMENT_OUT','RETURN')),
+      quantity REAL NOT NULL CHECK(quantity > 0),
+      unit_cost_minor INTEGER NOT NULL CHECK(unit_cost_minor >= 0),
+      occurred_at TEXT NOT NULL,
+      actor_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_inventory_movements_item_date ON inventory_movements(item_id, occurred_at);
+    CREATE TRIGGER IF NOT EXISTS inventory_movements_no_update
+      BEFORE UPDATE ON inventory_movements BEGIN SELECT RAISE(ABORT, 'Inventory movements are immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS inventory_movements_no_delete
+      BEFORE DELETE ON inventory_movements BEGIN SELECT RAISE(ABORT, 'Inventory movements are immutable'); END;
     CREATE TABLE IF NOT EXISTS sync_peers (
       peer_id TEXT PRIMARY KEY,
       display_name TEXT NOT NULL,
@@ -194,6 +244,93 @@ function openDatabase(userDataPath) {
     db.prepare('INSERT OR IGNORE INTO app_meta(key, value, updated_at) VALUES (?, ?, ?)').run('workstation_role', 'unconfigured', now);
     db.prepare('INSERT OR IGNORE INTO app_meta(key, value, updated_at) VALUES (?, ?, ?)').run('sync_sequence', '0', now);
   }
+
+  const inventory = {
+    upsertItem: ({ code, name, unit = 'Carton', itemId = crypto.randomUUID() }) => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory master data is managed on the Administration workstation');
+      const normalizedCode = String(code || '').trim();
+      const normalizedName = String(name || '').trim();
+      const normalizedUnit = String(unit || 'Carton').trim();
+      if (!normalizedCode || normalizedCode.length > 80 || !normalizedName || normalizedName.length > 200 || !normalizedUnit || normalizedUnit.length > 40) throw new TypeError('Invalid inventory item');
+      const now = new Date().toISOString();
+      db.prepare(`INSERT INTO inventory_items(item_id,code,name,unit,created_at,updated_at) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(code) DO UPDATE SET name=excluded.name, unit=excluded.unit, active=1, updated_at=excluded.updated_at`)
+        .run(String(itemId), normalizedCode, normalizedName, normalizedUnit, now, now);
+      return db.prepare('SELECT item_id AS itemId, code, name, unit, active FROM inventory_items WHERE code=?').get(normalizedCode);
+    },
+    receive: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), sourceReference = '', notes = '', actorId = null, lines }) => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can receive stock');
+      if (!String(documentNumber || '').trim() || !Array.isArray(lines) || !lines.length || lines.length > 500) throw new TypeError('Receipt number and lines are required');
+      const now = new Date().toISOString();
+      const create = db.transaction(() => {
+        const documentId = crypto.randomUUID();
+        db.prepare(`INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at)
+          VALUES(?,'RECEIPT',?,?,?,?,?,?)`).run(documentId,String(documentNumber).trim(),String(documentDate),String(sourceReference),String(notes),actorId,now);
+        const result = [];
+        for (const line of lines) {
+          const code = String(line.code || '').trim();
+          const quantity = Number(line.quantity);
+          const cost = Number(line.unitCostMinor);
+          const lotNumber = String(line.lotNumber || '').trim();
+          const item = db.prepare('SELECT item_id FROM inventory_items WHERE code=? AND active=1').get(code);
+          if (!item || !lotNumber || !Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(cost) || cost < 0) throw new Error('Invalid receipt line for item ' + code);
+          const lotId = crypto.randomUUID();
+          db.prepare(`INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)`).run(lotId,item.item_id,lotNumber,line.expiryDate || null,String(documentDate),cost,quantity,quantity,documentId,now);
+          db.prepare(`INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id)
+            VALUES(?,?,?,?,'IN',?,?,?,?,?)`).run(crypto.randomUUID(),documentId,lotId,item.item_id,quantity,cost,now,actorId);
+          result.push({ lotId, code, quantity });
+        }
+        insertAudit.run(crypto.randomUUID(),actorId,'inventory.receipt.created','inventory_document',documentId,JSON.stringify({documentNumber,lines:result}),now);
+        return { documentId, documentNumber, lines: result };
+      });
+      return create();
+    },
+    issue: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), reason = '', actorId = null, lines }) => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can issue stock');
+      if (!String(documentNumber || '').trim() || !Array.isArray(lines) || !lines.length || lines.length > 500) throw new TypeError('Issue number and lines are required');
+      const now = new Date().toISOString();
+      const create = db.transaction(() => {
+        const documentId = crypto.randomUUID();
+        db.prepare(`INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at)
+          VALUES(?,'ISSUE',?,?,NULL,?,?,?)`).run(documentId,String(documentNumber).trim(),String(documentDate),String(reason),actorId,now);
+        const allocations = [];
+        for (const line of lines) {
+          const code = String(line.code || '').trim();
+          const requested = Number(line.quantity);
+          if (!Number.isFinite(requested) || requested <= 0) throw new Error('Invalid issue quantity for item ' + code);
+          const item = db.prepare('SELECT item_id FROM inventory_items WHERE code=? AND active=1').get(code);
+          if (!item) throw new Error('Unknown inventory item ' + code);
+          const lots = db.prepare(`SELECT lot_id, lot_number, expiry_date, remaining_quantity, unit_cost_minor FROM inventory_lots
+            WHERE item_id=? AND remaining_quantity>0 AND (expiry_date IS NULL OR expiry_date>=?)
+            ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, received_date, created_at`).all(item.item_id,String(documentDate));
+          const available = lots.reduce((sum,lot)=>sum+lot.remaining_quantity,0);
+          if (requested > available + 1e-9) throw new Error('Insufficient stock for ' + code + ': available ' + available);
+          let left = requested;
+          for (const lot of lots) {
+            if (left <= 1e-9) break;
+            const take = Math.min(left,lot.remaining_quantity);
+            db.prepare('UPDATE inventory_lots SET remaining_quantity=remaining_quantity-? WHERE lot_id=?').run(take,lot.lot_id);
+            db.prepare(`INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id)
+              VALUES(?,?,?,?,'OUT',?,?,?,?)`).run(crypto.randomUUID(),documentId,lot.lot_id,item.item_id,take,lot.unit_cost_minor,now,actorId);
+            allocations.push({code,lotId:lot.lot_id,lotNumber:lot.lot_number,quantity:take,unitCostMinor:lot.unit_cost_minor});
+            left -= take;
+          }
+        }
+        insertAudit.run(crypto.randomUUID(),actorId,'inventory.issue.created','inventory_document',documentId,JSON.stringify({documentNumber,allocations}),now);
+        return { documentId, documentNumber, allocations };
+      });
+      return create();
+    },
+    balances: () => db.prepare(`SELECT i.code,i.name,i.unit,COALESCE(SUM(CASE WHEN l.expiry_date IS NULL OR l.expiry_date>=date('now') THEN l.remaining_quantity ELSE 0 END),0) AS available
+      FROM inventory_items i LEFT JOIN inventory_lots l ON l.item_id=i.item_id AND l.remaining_quantity>0
+      WHERE i.active=1 GROUP BY i.item_id ORDER BY i.code`).all(),
+    movements: (limit=200) => db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,
+      i.code,i.name,l.lot_number AS lotNumber,m.movement_type AS movementType,m.quantity,m.unit_cost_minor AS unitCostMinor,m.occurred_at AS occurredAt,m.actor_id AS actorId
+      FROM inventory_movements m JOIN inventory_documents d ON d.document_id=m.document_id
+      JOIN inventory_items i ON i.item_id=m.item_id JOIN inventory_lots l ON l.lot_id=m.lot_id
+      ORDER BY m.occurred_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200)))
+  };
 
   const getMeta = db.prepare('SELECT value FROM app_meta WHERE key = ?');
   const readAllStorage = db.prepare('SELECT storage_key, storage_value FROM app_kv_store ORDER BY storage_key');
