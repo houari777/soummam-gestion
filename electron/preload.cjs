@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
       return () => ipcRenderer.removeListener('soummam:sync:projection-updated', listener);
     }
   }),
+  catalogue: Object.freeze({ migrateLegacy: () => ipcRenderer.invoke('soummam:catalogue:migrate-legacy'), list: () => ipcRenderer.invoke('soummam:catalogue:list'), save: items => ipcRenderer.invoke('soummam:catalogue:save', items) }),
   inventory: Object.freeze({
     migrateLegacyLots: () => ipcRenderer.invoke('soummam:inventory:migrate-legacy-lots'),
     balances: () => ipcRenderer.invoke('soummam:inventory:balances'),
