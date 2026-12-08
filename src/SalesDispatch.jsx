@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {Plus,Trash2,Save,ClipboardList,Truck,PackageCheck,FileDown,CheckCircle2,AlertTriangle} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
@@ -10,6 +10,8 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const [customers,setCustomers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [vehicles,setVehicles]=useState(()=>read('soummam-sales-vehicles-v1',[]));
  const [drivers,setDrivers]=useState(()=>read('soummam-sales-drivers-v1',[]));
+ const [products,setProducts]=useState(()=>read('soummam-shared-catalog-v1',[]));
+ const [stockAvailability,setStockAvailability]=useState(()=>read('soummam-shared-stock-v1',[]));
  const [form,setForm]=useState({number:'',date:today(),customerId:'',notes:''});
  const [lines,setLines]=useState([blankLine()]);
  const [customerForm,setCustomerForm]=useState({name:'',phone:'',address:''});
@@ -21,7 +23,26 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const persist=(key,value,setter)=>{setter(value);try{localStorage.setItem(key,JSON.stringify(value));setNotice('تم الحفظ على هذا الحاسوب.')}catch{setNotice('تعذر الحفظ المحلي.')}};
  const customer=id=>customers.find(c=>String(c.id)===String(id));
  const total=lines.reduce((s,l)=>s+(Number(l.quantity)||0)*(Number(l.price)||0),0);
- const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>i===j?{...r,[k]:v}:r));
+ useEffect(()=>{
+  const unsubscribe=window.soummamDesktop?.sync?.onProjectionUpdated?.(({targetKey,value})=>{
+   try{
+    const parsed=value===null?[]:JSON.parse(value);
+    if(targetKey==='soummam-shared-catalog-v1'&&Array.isArray(parsed))setProducts(parsed);
+    if(targetKey==='soummam-shared-stock-v1'&&Array.isArray(parsed))setStockAvailability(parsed);
+   }catch(error){console.error('[SOUMMAM] Invalid synchronized sales projection:',error)}
+  });
+  return ()=>unsubscribe?.();
+ },[]);
+ const productForCode=code=>products.find(p=>String(p.code).toLowerCase()===String(code).trim().toLowerCase()||(p.barcode&&String(p.barcode)===String(code).trim()));
+ const availableForCode=code=>Number(stockAvailability.find(item=>item.code===code)?.available||0);
+ const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>{
+  if(j!==i)return r;
+  if(k==='code'){
+   const product=productForCode(v);
+   return product?{...r,code:v,name:product.name,price:Number.isFinite(Number(product.salePrice))?String(product.salePrice):r.price}:{...r,code:v};
+  }
+  return {...r,[k]:v};
+ }));
  const addCustomer=e=>{e.preventDefault();if(!customerForm.name.trim())return;persist('soummam-sales-customers-v1',[...customers,{...customerForm,id:Date.now()}],setCustomers);setCustomerForm({name:'',phone:'',address:''});setShowCustomer(false)};
  const addVehicle=e=>{e.preventDefault();if(!vehicleForm.registration.trim())return;persist('soummam-sales-vehicles-v1',[...vehicles,{...vehicleForm,id:Date.now()}],setVehicles);setVehicleForm({registration:'',label:''})};
  const addDriver=e=>{e.preventDefault();if(!driverForm.name.trim())return;persist('soummam-sales-drivers-v1',[...drivers,{...driverForm,id:Date.now()}],setDrivers);setDriverForm({name:'',phone:''})};
@@ -71,8 +92,8 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
     <button className="purchase-secondary" onClick={()=>setShowCustomer(v=>!v)}><Plus size={14}/> زبون جديد</button>
    </div>
    {showCustomer&&<form className="dispatch-form dispatch-customer-form" onSubmit={addCustomer}><input required placeholder="اسم الزبون" value={customerForm.name} onChange={e=>setCustomerForm({...customerForm,name:e.target.value})}/><input placeholder="الهاتف" value={customerForm.phone} onChange={e=>setCustomerForm({...customerForm,phone:e.target.value})}/><input placeholder="العنوان" value={customerForm.address} onChange={e=>setCustomerForm({...customerForm,address:e.target.value})}/><button className="purchase-primary">حفظ الزبون</button></form>}
-   <h4>مواد الطلبية</h4><div className="dispatch-lines-head"><span>Code article</span><span>Désignation</span><span>Qté</span><span>Prix unitaire DA</span><span></span></div>
-   {lines.map((l,i)=><div className="dispatch-line" key={i}><input placeholder="Code" value={l.code} onChange={e=>updateLine(i,'code',e.target.value)}/><input placeholder="اسم المنتج" value={l.name} onChange={e=>updateLine(i,'name',e.target.value)}/><input type="number" min="0.01" step="0.01" value={l.quantity} onChange={e=>updateLine(i,'quantity',e.target.value)}/><input type="number" min="0" step="0.01" value={l.price} onChange={e=>updateLine(i,'price',e.target.value)}/><button className="purchase-delete" onClick={()=>setLines(rows=>rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>)}
+   <h4>مواد الطلبية</h4><datalist id="soummam-sales-product-codes">{products.map(product=><option key={product.id||product.code} value={product.code}>{product.name}</option>)}</datalist><div className="dispatch-lines-head"><span>Code article</span><span>Désignation</span><span>Qté</span><span>Prix unitaire DA</span><span></span></div>
+   {lines.map((l,i)=><div className="dispatch-line" key={i}><input list="soummam-sales-product-codes" placeholder="Code" value={l.code} title={productForCode(l.code)?("Disponible : "+availableForCode(productForCode(l.code).code)):""} onChange={e=>updateLine(i,'code',e.target.value)}/><input placeholder="اسم المنتج" value={l.name} onChange={e=>updateLine(i,'name',e.target.value)}/><input type="number" min="0.01" step="0.01" value={l.quantity} onChange={e=>updateLine(i,'quantity',e.target.value)}/><input type="number" min="0" step="0.01" value={l.price} onChange={e=>updateLine(i,'price',e.target.value)}/><button className="purchase-delete" onClick={()=>setLines(rows=>rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>)}
    <div className="purchase-line-footer"><button className="purchase-secondary" onClick={()=>setLines(rows=>[...rows,blankLine()])}><Plus size={14}/> إضافة مادة</button><b>المجموع: {money(total)}</b><button className="purchase-primary" onClick={saveOrder}><Save size={14}/> حفظ الطلبية</button></div>
   </section>:null}
   <section className="purchase-panel">
