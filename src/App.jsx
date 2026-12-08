@@ -96,9 +96,11 @@ const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,
 const stats = [{key:'articles',value:'—',note:'enterData',icon:Boxes},{key:'dailyOps',value:'—',note:'noData',icon:ShoppingBag},{key:'availableStock',value:'—',note:'localBase',icon:Warehouse},{key:'alerts',value:'0',note:'noAlerts',icon:CheckCircle2}];
 
 // Every workspace module renders through its own Arabic/French language boundary.
+const BUILD_ROLE = import.meta.env.VITE_WORKSTATION_ROLE === 'admin' || import.meta.env.VITE_WORKSTATION_ROLE === 'sales' ? import.meta.env.VITE_WORKSTATION_ROLE : 'combined';
+
 export default function App() {
   const [language,setLanguage] = useState(()=>localStorage.getItem('soummam-language') || 'ar');
-  const [workspace,setWorkspace] = useState('achats');
+  const [workspace,setWorkspace] = useState(BUILD_ROLE === 'sales' ? 'ventes' : 'achats');
   const [active,setActive] = useState('overview');
   const [sidebarOpen,setSidebarOpen] = useState(false);
   const [query,setQuery] = useState('');
@@ -106,7 +108,7 @@ export default function App() {
   const modules=workspaces[workspace].modules;
   const filtered=modules.filter(([key])=>t[key].toLowerCase().includes(query.toLowerCase()));
   const changeLanguage=value=>{setLanguage(value);localStorage.setItem('soummam-language',value);};
-  const changeWorkspace=value=>{setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);};
+  const changeWorkspace=value=>{if (BUILD_ROLE !== 'combined') return; setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);};
   const setModule=key=>{setActive(key);setSidebarOpen(false);};
   const moduleMap={
     nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
@@ -125,11 +127,11 @@ export default function App() {
         <div className="brand-copy"><strong>SOUMMAM</strong><span>{t.brandSub}</span></div>
         <button className="icon-btn mobile-close" onClick={()=>setSidebarOpen(false)} aria-label={t.close}><X size={18}/></button>
       </div>
-      <div className="workspace-label">{t.workspace}</div>
+      {BUILD_ROLE === 'combined' && <><div className="workspace-label">{t.workspace}</div>
       <div className="workspace-switch">
         <button className={workspace==='achats'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('achats')}><ShoppingCart size={17}/><span>{t.purchases}</span></button>
         <button className={workspace==='ventes'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('ventes')}><Truck size={17}/><span>{t.sales}</span></button>
-      </div>
+      </div></>}
       <div className="workspace-label menu-label">{t.mainMenu}</div>
       <label className="module-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></label>
       <nav className="nav-list">{filtered.map(([key,icon])=>{const Icon=icons[icon];return <button key={key} onClick={()=>setModule(key)} className={active===key?'nav-item active':'nav-item'}><Icon size={18}/><span>{t[key]}</span>{active===key&&<span className="active-dot"/>}</button>})}</nav>
