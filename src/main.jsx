@@ -21,9 +21,7 @@ async function initializeDesktopStorage() {
 
   let rows = await desktop.storage.all();
   if (rows.length === 0 && Object.keys(legacy).length > 0) {
-    for (const [key, value] of Object.entries(legacy)) {
-      await desktop.storage.set(key, value);
-    }
+    await desktop.storage.seedIfEmpty(legacy);
     rows = await desktop.storage.all();
   }
 
