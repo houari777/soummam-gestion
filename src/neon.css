@@ -57,3 +57,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .soummam-app [class$="-modal"],.soummam-app [class$="-form-dialog"]{color:var(--text)!important;background:#071225!important;border:1px solid rgba(34,211,238,.35)!important;box-shadow:0 22px 80px rgba(0,0,0,.55),0 0 28px rgba(34,211,238,.1)!important}
 .soummam-app [class$="-search"]{color:var(--muted)!important;background:rgba(255,255,255,.035)!important;border-color:rgba(56,189,248,.18)!important}
 .soummam-app [class$="-footnote"]{color:#91a5c4!important}
+
+.status-ready{color:var(--green)!important;background:rgba(52,211,153,.09)!important;border:1px solid rgba(52,211,153,.2);border-radius:99px;padding:3px 8px}
