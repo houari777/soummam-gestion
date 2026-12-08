@@ -87,7 +87,7 @@ const workspaces = {
     ['overview','LayoutDashboard'],['nomenclature','ClipboardList'],['stocktake','ClipboardList'],
     ['suppliers','Building2'],['supplierInvoices','FileText'],['receiving','ArrowDownToLine'],
     ['stockLots','Warehouse'],['movements','ArrowLeftRight'],['supplierReturns','ArrowLeftRight'],
-    ['purchaseReports','BarChart3']
+    ['purchaseReports','BarChart3'],['sync','Network']
   ]},
   ventes: { modules: [
     ['overview','LayoutDashboard'],['customers','Users'],['counterSales','ShoppingCart'],
