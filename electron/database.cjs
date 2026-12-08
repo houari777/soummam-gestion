@@ -119,6 +119,12 @@ function openDatabase(userDataPath) {
     close: () => db.close(),
     storage: {
       all: () => readAllStorage.all(),
+      seedIfEmpty: entries => db.transaction(() => {
+        if (db.prepare('SELECT COUNT(*) AS count FROM app_kv_store').get().count > 0) return false;
+        const now = new Date().toISOString();
+        for (const [key, value] of Object.entries(entries)) writeStorage.run(key, value, now);
+        return true;
+      })(),
       set: (key, value) => writeStorage.run(key, value, new Date().toISOString()),
       remove: key => removeStorage.run(key),
       clear: () => clearStorage.run()
