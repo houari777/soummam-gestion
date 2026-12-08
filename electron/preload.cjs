@@ -21,6 +21,11 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
   }),
   catalogue: Object.freeze({ migrateLegacy: () => ipcRenderer.invoke('soummam:catalogue:migrate-legacy'), list: () => ipcRenderer.invoke('soummam:catalogue:list'), save: items => ipcRenderer.invoke('soummam:catalogue:save', items) }),
   suppliers: Object.freeze({ migrateLegacy: () => ipcRenderer.invoke('soummam:suppliers:migrate-legacy'), list: () => ipcRenderer.invoke('soummam:suppliers:list'), save: items => ipcRenderer.invoke('soummam:suppliers:save', items) }),
+  supplierPayments: Object.freeze({
+    migrateLegacy: () => ipcRenderer.invoke('soummam:suppliers:payments:migrate-legacy'),
+    list: limit => ipcRenderer.invoke('soummam:suppliers:payments:list', limit),
+    record: args => ipcRenderer.invoke('soummam:suppliers:payments:record', args)
+  }),
   sales: Object.freeze({ createReturn: args => ipcRenderer.invoke('soummam:sales:create-return', args) }),
   inventory: Object.freeze({
     migrateLegacyLots: () => ipcRenderer.invoke('soummam:inventory:migrate-legacy-lots'),
