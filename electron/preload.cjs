@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     pair: args => ipcRenderer.invoke('soummam:sync:pair', args),
     syncNow: () => ipcRenderer.invoke('soummam:sync:now'),
     conflicts: () => ipcRenderer.invoke('soummam:sync:conflicts'),
-    resolveConflict: (conflictId, action) => ipcRenderer.invoke('soummam:sync:resolve-conflict', { conflictId, action }),
+    retryConflict: conflictId => ipcRenderer.invoke('soummam:sync:resolve-conflict', { conflictId, action: 'retry' }),
     onProjectionUpdated: callback => {
       if (typeof callback !== 'function') return () => {};
       const listener = (_event, payload) => callback(payload);
