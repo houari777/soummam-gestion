@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -237,6 +237,18 @@ function openDatabase(userDataPath) {
       unit_cost_minor INTEGER NOT NULL CHECK(unit_cost_minor >= 0)
     );
     CREATE INDEX IF NOT EXISTS idx_supplier_returns_created ON inventory_supplier_returns(created_at);
+    CREATE TABLE IF NOT EXISTS customer_return_inspections (
+      inspection_id TEXT PRIMARY KEY,
+      return_id TEXT NOT NULL UNIQUE,
+      return_number TEXT NOT NULL,
+      document_id TEXT REFERENCES inventory_documents(document_id),
+      accepted_quantity REAL NOT NULL CHECK(accepted_quantity >= 0),
+      rejected_quantity REAL NOT NULL CHECK(rejected_quantity >= 0),
+      details_json TEXT NOT NULL,
+      inspected_at TEXT NOT NULL,
+      actor_id TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_customer_return_inspections_date ON customer_return_inspections(inspected_at);
     CREATE TABLE IF NOT EXISTS inventory_stocktakes (
       stocktake_id TEXT PRIMARY KEY,
       document_id TEXT NOT NULL UNIQUE REFERENCES inventory_documents(document_id),
@@ -589,6 +601,68 @@ function openDatabase(userDataPath) {
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.stocktake.adjusted','inventory_document',documentId,JSON.stringify({code:normalizedCode,book,physical,difference,reason}),now);
         return { documentId, documentNumber: docNo, code: normalizedCode, bookQuantity: book, physicalQuantity: physical, difference };
       })();
+    },
+    inspectCustomerReturn: ({ returnId, returnNumber, documentDate = new Date().toISOString().slice(0,10), notes = '', actorId = null, lines }) => {
+      if(getMeta.get('workstation_role')?.value!=='admin') throw new Error('Only Administration can inspect customer returns');
+      const id=String(returnId||'').trim(), number=String(returnNumber||'').trim();
+      if(!id||!number||!Array.isArray(lines)||!lines.length||lines.length>500) throw new TypeError('Customer return and inspection lines are required');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const existing=db.prepare('SELECT inspection_id AS inspectionId,return_number AS returnNumber,document_id AS documentId,accepted_quantity AS acceptedQuantity,rejected_quantity AS rejectedQuantity,details_json AS detailsJson,inspected_at AS inspectedAt FROM customer_return_inspections WHERE return_id=?').get(id);
+        if(existing) return {...existing,details:JSON.parse(existing.detailsJson),alreadyInspected:true};
+        const raw=db.prepare('SELECT storage_value FROM app_kv_store WHERE storage_key=?').get('soummam-replica-sales-returns-v1')?.storage_value;
+        const returns=raw?safeJsonArray(raw,'soummam-replica-sales-returns-v1'):[];
+        const record=returns.find(row=>String(row.id)===id&&String(row.number)===number);
+        if(!record||!Array.isArray(record.lines)||!record.lines.length) throw new Error('Synchronized customer return was not found');
+        const seen=new Set();
+        const normalized=lines.map(line=>{
+          const lineIndex=Number(line.lineIndex),accepted=Number(line.acceptedQuantity),rejected=Number(line.rejectedQuantity);
+          if(!Number.isInteger(lineIndex)||lineIndex<0||lineIndex>=record.lines.length||!Number.isFinite(accepted)||accepted<0||!Number.isFinite(rejected)||rejected<0) throw new TypeError('Invalid customer return inspection line');
+          if(seen.has(lineIndex)) throw new Error('Duplicate customer return inspection line');
+          seen.add(lineIndex);
+          const original=record.lines[lineIndex],returned=Number(original.quantity);
+          if(!Number.isFinite(returned)||returned<=0||Math.abs(accepted+rejected-returned)>1e-8) throw new Error('Accepted and rejected quantities must equal the returned quantity for '+String(original.code||''));
+          const cost=Number(line.unitCostMinor);
+          if(accepted>0&&(!Number.isSafeInteger(cost)||cost<0)) throw new TypeError('A valid inventory cost in minor units is required for accepted items');
+          const expiry=line.expiryDate?String(line.expiryDate):null;
+          if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) throw new TypeError('Expiry date must use YYYY-MM-DD');
+          return {lineIndex,code:String(original.code||'').trim(),name:String(original.name||'').trim(),returnedQuantity:returned,
+            acceptedQuantity:accepted,rejectedQuantity:rejected,unitCostMinor:accepted>0?cost:0,
+            lotNumber:String(line.lotNumber||('CR-'+number+'-'+lineIndex)).slice(0,120),expiryDate:expiry,
+            condition:String(original.condition||'').slice(0,80)};
+        });
+        if(seen.size!==record.lines.length) throw new Error('Every returned invoice line must be inspected');
+        const acceptedLines=normalized.filter(line=>line.acceptedQuantity>0);
+        const rejectedQuantity=normalized.reduce((sum,line)=>sum+line.rejectedQuantity,0);
+        const acceptedQuantity=normalized.reduce((sum,line)=>sum+line.acceptedQuantity,0);
+        let documentId=null,documentNumber=null;
+        if(acceptedLines.length){
+          documentNumber=('CR-'+number).replace(/[^A-Za-z0-9._-]/g,'-').slice(0,80);
+          documentId=crypto.randomUUID();
+          db.prepare("INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at) VALUES(?,'RECEIPT',?,?,?,?,?,?)")
+            .run(documentId,documentNumber,String(documentDate),'Customer return '+number,String(notes||'Customer return inspection'),actorId,now);
+          for(const line of acceptedLines){
+            const item=db.prepare('SELECT item_id FROM inventory_items WHERE code=? AND active=1').get(line.code);
+            if(!item) throw new Error('Unknown active inventory item '+line.code);
+            db.prepare('INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+              .run(crypto.randomUUID(),item.item_id,line.lotNumber,line.expiryDate,String(documentDate),line.unitCostMinor,line.acceptedQuantity,line.acceptedQuantity,documentId,now);
+            const lot=db.prepare('SELECT lot_id FROM inventory_lots WHERE item_id=? AND lot_number=? AND document_id=?').get(item.item_id,line.lotNumber,documentId);
+            db.prepare("INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id) VALUES(?,?,?,?,'IN',?,?,?,?)")
+              .run(crypto.randomUUID(),documentId,lot.lot_id,item.item_id,line.acceptedQuantity,line.unitCostMinor,now,actorId);
+          }
+        }
+        const inspectionId=crypto.randomUUID(),detailsJson=JSON.stringify(normalized);
+        db.prepare('INSERT INTO customer_return_inspections(inspection_id,return_id,return_number,document_id,accepted_quantity,rejected_quantity,details_json,inspected_at,actor_id) VALUES(?,?,?,?,?,?,?,?,?)')
+          .run(inspectionId,id,number,documentId,acceptedQuantity,rejectedQuantity,detailsJson,now,actorId);
+        insertAudit.run(crypto.randomUUID(),actorId,'sales.customer_return.inspected','customer_return',id,
+          JSON.stringify({returnNumber:number,documentNumber,acceptedQuantity,rejectedQuantity,lines:normalized}),now);
+        return {inspectionId,returnId:id,returnNumber:number,documentId,documentNumber,acceptedQuantity,rejectedQuantity,details:normalized,inspectedAt:now,alreadyInspected:false};
+      })();
+    },
+    customerReturnInspections: (limit=200) => {
+      if(getMeta.get('workstation_role')?.value!=='admin') throw new Error('Customer return inspection history is available only on Administration');
+      return db.prepare('SELECT inspection_id AS inspectionId,return_id AS returnId,return_number AS returnNumber,document_id AS documentId,accepted_quantity AS acceptedQuantity,rejected_quantity AS rejectedQuantity,details_json AS detailsJson,inspected_at AS inspectedAt FROM customer_return_inspections ORDER BY inspected_at DESC LIMIT ?')
+        .all(Math.max(1,Math.min(1000,Number(limit)||200))).map(row=>({...row,details:JSON.parse(row.detailsJson)}));
     },
     stocktakes: (limit=200) => db.prepare(`SELECT s.stocktake_id AS id,d.document_number AS document,c.code,c.name,s.book_quantity AS bookQuantity,s.physical_quantity AS physicalQuantity,s.difference,s.reason,s.notes,s.counted_at AS date FROM inventory_stocktakes s JOIN inventory_documents d ON d.document_id=s.document_id JOIN inventory_items c ON c.item_id=s.item_id ORDER BY s.created_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200))),
     migrateLegacyLots: () => {
