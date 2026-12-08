@@ -58,10 +58,13 @@ async function initializeDesktopStorage() {
   });
 }
 
+const root = document.getElementById('root');
 initializeDesktopStorage()
-  .catch(error => console.error('[SOUMMAM] Could not initialize SQLite storage:', error))
-  .finally(() => {
-    createRoot(document.getElementById('root')).render(
-      <React.StrictMode><App /></React.StrictMode>
-    );
+  .then(() => {
+    createRoot(root).render(<React.StrictMode><App /></React.StrictMode>);
+  })
+  .catch(error => {
+    console.error('[SOUMMAM] Could not initialize SQLite storage:', error);
+    root.textContent = 'تعذر فتح قاعدة البيانات المحلية. لم يتم تشغيل البرنامج حتى لا تضيع العمليات. راجع الدعم التقني.';
+    root.setAttribute('role', 'alert');
   });
