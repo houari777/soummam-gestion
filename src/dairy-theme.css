@@ -115,3 +115,43 @@ footer{color:#7893a0!important;border-top:1px solid #deebf0!important}
 .soummam-app [class*="danger"],.soummam-app [class*="error"]{color:#b83d4a!important}
 .soummam-app [class*="success"],.soummam-app [class*="good"]{color:#237c60!important}
 .soummam-app [class*="warning"],.soummam-app [class*="warn"]{color:#98620e!important}
+
+/* Complete product-family visual language across every module. */
+:root{--dairy-blue:#168db5;--dairy-sky:#dff3f8;--dairy-cream:#fffaf0;--dairy-pink:#df7c9e;--dairy-green:#438b6b}
+.soummam-app{font-family:'Tajawal','DM Sans','Segoe UI',sans-serif!important;font-size:16px!important;line-height:1.6!important}
+.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app button{font-size:14px!important;line-height:1.6!important}
+.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:15px!important;min-height:44px!important;line-height:1.5!important}
+.soummam-app table{font-size:14px!important}
+.soummam-app th,.soummam-app td{padding:12px 13px!important}
+.soummam-app h1{font-size:clamp(24px,2vw,32px)!important}
+.soummam-app h2{font-size:22px!important}
+.soummam-app h3{font-size:18px!important}
+.soummam-app [class*="-wrap"]{color:#24495b!important}
+.soummam-app [class*="-notice"],.soummam-app [class*="-intro"],.soummam-app [class*="-footnote"]{border-radius:10px!important;line-height:1.7!important}
+.soummam-app [class*="-primary"],.soummam-app [class*="-btn"].primary,.soummam-app button.primary{background:linear-gradient(135deg,#168db5,#1676a3)!important;color:#fff!important;border-color:#168db5!important;box-shadow:0 5px 14px rgba(22,141,181,.17)!important}
+.soummam-app [class*="-secondary"],.soummam-app [class*="-btn"].light,.soummam-app button.secondary{background:#eff9fc!important;color:#147fa2!important;border:1px solid #cde8f0!important}
+.soummam-app [class*="-toolbar"],.soummam-app [class*="-head"]{color:#21495d!important}
+.soummam-app [class*="-tabs"]{background:#edf7fa!important;border:1px solid #d7eaf0!important;border-radius:10px!important;padding:4px!important}
+.soummam-app [class*="-tabs"] button{min-height:40px!important;border-radius:8px!important}
+.soummam-app [class*="-table"]{border-radius:12px!important;overflow:auto!important}
+.soummam-app [class*="-table"] th{background:#eaf5f8!important;color:#315f73!important}
+.soummam-app [class*="-table"] td{color:#34596b!important}
+.soummam-app [class*="-summary"]>div,.soummam-app [class*="-stats"]>div,.soummam-app [class*="-kpis"]>div{border-radius:10px!important;background:linear-gradient(145deg,#fff,#f5fafc)!important}
+.soummam-app [class*="-summary"] strong,.soummam-app [class*="-stats"] strong,.soummam-app [class*="-kpis"] strong{color:#17465d!important}
+.soummam-app [class*="-summary"] small,.soummam-app [class*="-stats"] small,.soummam-app [class*="-kpis"] small{color:#668595!important}
+.soummam-app [class*="-modal-backdrop"]{background:rgba(22,55,71,.4)!important;backdrop-filter:blur(4px)}
+.soummam-app [class*="-modal"],.soummam-app [class*="-dialog"]{background:#fff!important;color:#24495b!important;border:1px solid #d7eaf0!important;border-radius:16px!important;box-shadow:0 24px 70px rgba(22,70,90,.2)!important}
+.soummam-app button:focus-visible,.soummam-app input:focus-visible,.soummam-app select:focus-visible,.soummam-app textarea:focus-visible{outline:3px solid #72c8dc!important;outline-offset:2px!important}
+.soummam-app button:disabled{opacity:.55;cursor:not-allowed}
+.soummam-app .moves-wrap,.soummam-app .stocktake-wrap,.soummam-app .purchase-wrap,.soummam-app .nom-wrap,.soummam-app .returns-wrap,.soummam-app .billing-wrap,.soummam-app .salesdash-wrap,.soummam-app .dispatch-wrap,.soummam-app .routes-wrap,.soummam-app .reports-wrap,.soummam-app .wa-wrap,.soummam-app .surv-wrap,.soummam-app .sync-wrap{position:relative}
+.soummam-app .moves-wrap:after,.soummam-app .stocktake-wrap:after,.soummam-app .purchase-wrap:after,.soummam-app .nom-wrap:after,.soummam-app .returns-wrap:after,.soummam-app .billing-wrap:after,.soummam-app .salesdash-wrap:after,.soummam-app .dispatch-wrap:after,.soummam-app .routes-wrap:after,.soummam-app .reports-wrap:after,.soummam-app .wa-wrap:after,.soummam-app .surv-wrap:after{content:"";position:absolute;inset:0 0 auto auto;width:132px;height:84px;pointer-events:none;opacity:.07;background:url('/assets/dairy-products-hero.svg') center/contain no-repeat;z-index:0}
+.soummam-app .moves-wrap>*,.soummam-app .stocktake-wrap>*,.soummam-app .purchase-wrap>*,.soummam-app .nom-wrap>*,.soummam-app .returns-wrap>*,.soummam-app .billing-wrap>*,.soummam-app .salesdash-wrap>*,.soummam-app .dispatch-wrap>*,.soummam-app .routes-wrap>*,.soummam-app .reports-wrap>*,.soummam-app .wa-wrap>*,.soummam-app .surv-wrap>*{position:relative;z-index:1}
+.soummam-app .purchase-panel,.soummam-app .nom-invoice-intro,.soummam-app .dispatch-form,.soummam-app .sync-hero,.soummam-app .sync-panel{border-radius:14px!important}
+.soummam-app .purchase-primary,.soummam-app .nom-btn.primary{background:linear-gradient(135deg,#168db5,#1676a3)!important;color:#fff!important;border-color:#168db5!important}
+.soummam-app .purchase-secondary,.soummam-app .nom-btn.light{background:#eff9fc!important;color:#147fa2!important;border-color:#cde8f0!important}
+.soummam-app .purchase-tabs span.active,.soummam-app .nom-tabs button.chosen{background:#e2f4f8!important;color:#08799e!important;border:1px solid #c5e7ef!important}
+.soummam-app .purchase-status.done,.soummam-app .status-ready,.soummam-app .good,.soummam-app .success{background:#e9f7ef!important;color:#237b5e!important}
+.soummam-app .purchase-status.pending,.soummam-app .warn,.soummam-app .warning{background:#fff6e5!important;color:#93620e!important}
+.soummam-app .danger,.soummam-app .error{color:#b63e4b!important}
+@media(max-width:700px){.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app button{font-size:13px!important}.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:14px!important}.soummam-app th,.soummam-app td{padding:9px 10px!important}}
+@media(prefers-reduced-motion:no-preference){.soummam-app [class*="-card"],.soummam-app [class*="-panel"]{transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}.soummam-app [class*="-card"]:hover{border-color:#c6e6ee!important;box-shadow:0 10px 26px rgba(31,105,130,.09)!important}}
