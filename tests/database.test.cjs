@@ -116,3 +116,15 @@ test('legacy migration seeds all browser keys atomically and never overwrites SQ
   assert.equal(store.storage.seedIfEmpty({ gamma: '3' }), false);
   assert.deepEqual(store.storage.all().map(x => [x.storage_key, x.storage_value]), [['alpha', '1'], ['beta', '2']]);
 });
+
+test('restore replacement is atomic and removes keys absent from the backup', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-restore-'));
+  const store = openDatabase(dir);
+  t.after(() => {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  store.storage.set('old-key', 'old');
+  store.storage.replaceAll({ 'restored-key': 'restored' });
+  assert.deepEqual(store.storage.all().map(x => [x.storage_key, x.storage_value]), [['restored-key', 'restored']]);
+});
