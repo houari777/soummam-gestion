@@ -348,6 +348,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('soummam:cash:open-session', (event,args) => { assertTrustedRenderer(event); return database.cash.openSession(args); });
   ipcMain.handle('soummam:cash:list-entries', (event,limit) => { assertTrustedRenderer(event); return database.cash.listEntries(limit); });
   ipcMain.handle('soummam:cash:record-collection', (event,args) => { assertTrustedRenderer(event); return database.cash.recordCollection(args); });
+  ipcMain.handle('soummam:cash:correct-collection', (event,args) => { assertTrustedRenderer(event); return database.cash.correctCollection(args); });
   ipcMain.handle('soummam:cash:reverse-collection', (event,args) => { assertTrustedRenderer(event); return database.cash.reverseCollection(args); });
   ipcMain.handle('soummam:cash:close-session', (event,args) => { assertTrustedRenderer(event); return database.cash.closeSession(args); });
   ipcMain.handle('soummam:sales:create-return', (event, args) => {
