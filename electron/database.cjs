@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -19,7 +19,8 @@ const SALES_OUTBOUND = new Map([
   ['soummam-sales-payments-v1', 'sales-payments.snapshot'],
   ['soummam-sales-credit-notes-v1', 'sales-credit-notes.snapshot'],
   ['soummam-sales-credit-applications-v1', 'sales-credit-applications.snapshot'],
-  ['soummam-sales-returns-v1', 'sales-returns.snapshot']
+  ['soummam-sales-returns-v1', 'sales-returns.snapshot'],
+  ['soummam-sales-cash-ledger-v1', 'sales-cash-ledger.snapshot']
 ]);
 const SALES_INBOUND = new Set(['soummam-shared-catalog-v1', 'soummam-shared-stock-v1']);
 const INBOUND_SOURCE_TARGET = new Map([
@@ -31,7 +32,8 @@ const INBOUND_SOURCE_TARGET = new Map([
   ['soummam-sales-payments-v1', 'soummam-replica-sales-payments-v1'],
   ['soummam-sales-credit-notes-v1', 'soummam-replica-sales-credit-notes-v1'],
   ['soummam-sales-credit-applications-v1', 'soummam-replica-sales-credit-applications-v1'],
-  ['soummam-sales-returns-v1', 'soummam-replica-sales-returns-v1']
+  ['soummam-sales-returns-v1', 'soummam-replica-sales-returns-v1'],
+  ['soummam-sales-cash-ledger-v1', 'soummam-replica-sales-cash-ledger-v1']
 ]);
 const ADMIN_INBOUND = new Set([
   'soummam-replica-sales-customers-v1',
@@ -266,6 +268,40 @@ function openDatabase(userDataPath) {
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS cash_sessions (
+      session_id TEXT PRIMARY KEY,
+      opened_at TEXT NOT NULL,
+      opened_by TEXT,
+      opening_minor INTEGER NOT NULL CHECK(opening_minor >= 0),
+      closed_at TEXT,
+      closed_by TEXT,
+      counted_minor INTEGER CHECK(counted_minor IS NULL OR counted_minor >= 0),
+      expected_minor INTEGER CHECK(expected_minor IS NULL OR expected_minor >= 0),
+      closing_note TEXT NOT NULL DEFAULT ''
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cash_one_open_session
+      ON cash_sessions((1)) WHERE closed_at IS NULL;
+    CREATE TABLE IF NOT EXISTS cash_entries (
+      entry_id TEXT PRIMARY KEY,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      session_id TEXT NOT NULL REFERENCES cash_sessions(session_id),
+      entry_type TEXT NOT NULL CHECK(entry_type IN ('COLLECTION','REVERSAL')),
+      invoice_id TEXT NOT NULL,
+      invoice_number TEXT NOT NULL,
+      customer_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+      payment_method TEXT NOT NULL,
+      entry_date TEXT NOT NULL,
+      reference TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      reverses_entry_id TEXT UNIQUE REFERENCES cash_entries(entry_id),
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_cash_entries_session_date ON cash_entries(session_id,entry_date,created_at);
+    CREATE TRIGGER IF NOT EXISTS cash_entries_no_update
+      BEFORE UPDATE ON cash_entries BEGIN SELECT RAISE(ABORT, 'Cash entries are immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS cash_entries_no_delete
+      BEFORE DELETE ON cash_entries BEGIN SELECT RAISE(ABORT, 'Cash entries are immutable'); END;
     CREATE INDEX IF NOT EXISTS idx_supplier_payments_supplier_date
       ON supplier_payment_entries(supplier_id,payment_date,created_at);
     CREATE TRIGGER IF NOT EXISTS supplier_payment_entries_no_update
@@ -956,6 +992,113 @@ function openDatabase(userDataPath) {
     })();
   }
 
+  const cash = {
+    currentSession: () => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Cash register is available only on Sales workstation');
+      return db.prepare("SELECT session_id AS id,opened_at AS openedAt,opened_by AS openedBy,opening_minor AS openingMinor FROM cash_sessions WHERE closed_at IS NULL").get() || null;
+    },
+    openSession: args => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can open the cash register');
+      const opening=Number(args?.openingAmount), openingMinor=Math.round(opening*100);
+      const requestId=String(args?.requestId||'').trim();
+      if(!requestId||requestId.length>120||!Number.isSafeInteger(openingMinor)||openingMinor<0) throw new TypeError('Invalid opening cash amount');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const existing=db.prepare("SELECT session_id AS id,opened_at AS openedAt,opened_by AS openedBy,opening_minor AS openingMinor FROM cash_sessions WHERE closed_at IS NULL").get();
+        if(existing) return {...existing,alreadyOpen:true};
+        const id=crypto.randomUUID();
+        db.prepare('INSERT INTO cash_sessions(session_id,opened_at,opened_by,opening_minor) VALUES(?,?,?,?)')
+          .run(id,now,String(args.actorId||'').slice(0,100),openingMinor);
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.session.opened','cash_session',id,JSON.stringify({openingMinor}),now);
+        return {id,openedAt:now,openedBy:String(args.actorId||''),openingMinor,alreadyOpen:false};
+      })();
+    },
+    listEntries: (limit=1000) => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Cash ledger is available only on Sales workstation');
+      return db.prepare(`SELECT entry_id AS id,session_id AS sessionId,entry_type AS type,invoice_id AS invoiceId,invoice_number AS invoiceNumber,
+        customer_id AS customerId,amount_minor AS amountMinor,payment_method AS method,entry_date AS date,reference,notes,
+        reverses_entry_id AS reversesEntryId,created_at AS createdAt FROM cash_entries ORDER BY entry_date DESC,created_at DESC LIMIT ?`)
+        .all(Math.max(1,Math.min(5000,Number(limit)||1000))).map(x=>({...x,amount:x.amountMinor/100}));
+    },
+    recordCollection: args => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can record customer collections');
+      if(!args||typeof args!=='object') throw new TypeError('Collection details are required');
+      const requestId=String(args.requestId||'').trim(),invoiceId=String(args.invoiceId||'').trim();
+      const amount=Number(args.amount),amountMinor=Math.round(amount*100),date=String(args.date||'').slice(0,10),method=String(args.method||'').trim();
+      if(!requestId||requestId.length>120||!invoiceId||!Number.isSafeInteger(amountMinor)||amountMinor<=0||
+        !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!method||method.length>40) throw new TypeError('Invalid collection details');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const duplicate=db.prepare('SELECT entry_id AS id FROM cash_entries WHERE idempotency_key=?').get(requestId);
+        if(duplicate) return {alreadyRecorded:true,entryId:duplicate.id,entries:cash.listEntries(5000)};
+        const session=cash.currentSession();
+        if(!session) throw new Error('Open the cash register before recording collections');
+        const invoicesRaw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-invoices-v1'").get()?.storage_value;
+        const invoices=invoicesRaw?safeJsonArray(invoicesRaw,'sales invoices'):[];
+        const invoice=invoices.find(x=>String(x.id)===invoiceId);
+        if(!invoice) throw new Error('Invoice was not found');
+        const paymentsRaw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
+        const payments=paymentsRaw?safeJsonArray(paymentsRaw,'sales payments'):[];
+        const creditedRaw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-credit-notes-v1'").get()?.storage_value;
+        const credits=creditedRaw?safeJsonArray(creditedRaw,'sales credit notes'):[];
+        const paid=payments.filter(x=>String(x.invoiceId)===invoiceId).reduce((s,x)=>s+Number(x.amount||0),0);
+        const credited=credits.filter(x=>String(x.invoiceId)===invoiceId).reduce((s,x)=>s+Number(x.total||0),0);
+        const invoiceMinor=Math.round(Number(invoice.total||0)*100);
+        const due=Math.max(0,invoiceMinor-Math.round(paid*100)-Math.round(credited*100));
+        if(!Number.isSafeInteger(invoiceMinor)||amountMinor>due) throw new Error('Collection exceeds the outstanding invoice balance');
+        const id=crypto.randomUUID(),entry={id,sessionId:session.id,type:'COLLECTION',invoiceId,invoiceNumber:String(invoice.number||''),customerId:String(invoice.customerId||''),amountMinor,amount:amountMinor/100,method,date,reference:String(args.reference||'').slice(0,120),notes:String(args.notes||'').slice(0,1000),createdAt:now};
+        db.prepare(`INSERT INTO cash_entries(entry_id,idempotency_key,session_id,entry_type,invoice_id,invoice_number,customer_id,amount_minor,payment_method,entry_date,reference,notes,created_at)
+          VALUES(?,?,?,'COLLECTION',?,?,?,?,?,?,?,?,?)`).run(id,requestId,session.id,invoiceId,entry.invoiceNumber,entry.customerId,amountMinor,method,date,entry.reference,entry.notes,now);
+        const next=[{id,invoiceId,invoiceNumber:entry.invoiceNumber,customerId:entry.customerId,amount:amountMinor/100,date,method,reference:entry.reference,notes:entry.notes,createdAt:now},...payments];
+        const value=JSON.stringify(next);writeStorage.run('soummam-sales-payments-v1',value,now);appendOutboxForStorage('soummam-sales-payments-v1',value,now);
+        const ledger=JSON.stringify(cash.listEntries(5000));writeStorage.run('soummam-sales-cash-ledger-v1',ledger,now);appendOutboxForStorage('soummam-sales-cash-ledger-v1',ledger,now);
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.collection.recorded','cash_entry',id,JSON.stringify({invoiceId,amountMinor,method}),now);
+        return {alreadyRecorded:false,entryId:id,payments:next,entries:cash.listEntries(5000)};
+      })();
+    },
+    reverseCollection: args => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can reverse collections');
+      const originalId=String(args?.entryId||'').trim(),requestId=String(args?.requestId||'').trim(),reason=String(args?.reason||'').trim();
+      if(!originalId||!requestId||requestId.length>120||reason.length<3||reason.length>500) throw new TypeError('A reversal reason is required');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const duplicate=db.prepare('SELECT entry_id AS id FROM cash_entries WHERE idempotency_key=?').get(requestId);
+        if(duplicate) return {alreadyReversed:true,entryId:duplicate.id,entries:cash.listEntries(5000)};
+        if(!cash.currentSession()) throw new Error('Open the cash register before reversing a collection');
+        const original=db.prepare("SELECT * FROM cash_entries WHERE entry_id=? AND entry_type='COLLECTION'").get(originalId);
+        if(!original) throw new Error('Original collection was not found');
+        if(db.prepare('SELECT 1 FROM cash_entries WHERE reverses_entry_id=?').get(originalId)) throw new Error('Collection was already reversed');
+        const id=crypto.randomUUID();
+        db.prepare(`INSERT INTO cash_entries(entry_id,idempotency_key,session_id,entry_type,invoice_id,invoice_number,customer_id,amount_minor,payment_method,entry_date,reference,notes,reverses_entry_id,created_at)
+          VALUES(?,?,?,'REVERSAL',?,?,?,?,?,?,?,?,?,?)`).run(id,requestId,cash.currentSession().id,original.invoice_id,original.invoice_number,original.customer_id,original.amount_minor,original.payment_method,new Date().toISOString().slice(0,10),original.reference,reason,originalId,now);
+        const raw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
+        const payments=raw?safeJsonArray(raw,'sales payments'):[];
+        const next=payments.filter(p=>String(p.id)!==originalId);
+        const value=JSON.stringify(next);writeStorage.run('soummam-sales-payments-v1',value,now);appendOutboxForStorage('soummam-sales-payments-v1',value,now);
+        const ledger=JSON.stringify(cash.listEntries(5000));writeStorage.run('soummam-sales-cash-ledger-v1',ledger,now);appendOutboxForStorage('soummam-sales-cash-ledger-v1',ledger,now);
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.collection.reversed','cash_entry',id,JSON.stringify({originalId,reason}),now);
+        return {alreadyReversed:false,entryId:id,payments:next,entries:cash.listEntries(5000)};
+      })();
+    },
+    closeSession: args => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can close the cash register');
+      const counted=Number(args?.countedAmount),countedMinor=Math.round(counted*100),note=String(args?.note||'').slice(0,1000);
+      if(!Number.isSafeInteger(countedMinor)||countedMinor<0) throw new TypeError('Invalid counted cash amount');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const session=db.prepare("SELECT * FROM cash_sessions WHERE closed_at IS NULL").get();
+        if(!session) throw new Error('No open cash session');
+        const totals=db.prepare(`SELECT COALESCE(SUM(CASE WHEN entry_type='COLLECTION' THEN amount_minor ELSE -amount_minor END),0) AS net
+          FROM cash_entries WHERE session_id=? AND payment_method='Espèces'`).get(session.session_id).net;
+        const expected=Math.max(0,session.opening_minor+totals);
+        db.prepare('UPDATE cash_sessions SET closed_at=?,closed_by=?,counted_minor=?,expected_minor=?,closing_note=? WHERE session_id=?')
+          .run(now,String(args.actorId||'').slice(0,100),countedMinor,expected,note,session.session_id);
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.session.closed','cash_session',session.session_id,JSON.stringify({expectedMinor:expected,countedMinor,differenceMinor:countedMinor-expected}),now);
+        return {id:session.session_id,closedAt:now,expectedMinor:expected,countedMinor,differenceMinor:countedMinor-expected};
+      })();
+    }
+  };
+
   function applyIncomingEvent(event, peerId) {
     if (!event || typeof event !== 'object') throw new TypeError('Invalid sync event');
     const required = ['eventId','originDeviceId','aggregateType','aggregateId','eventType','schemaVersion','sequence','occurredAt','payload','payloadSha256'];
@@ -999,6 +1142,7 @@ function openDatabase(userDataPath) {
     db,
     inventory,
     sales: { createReturn: createCustomerReturn },
+    cash,
     close: () => db.close(),
     storage: {
       all: () => readAllStorage.all(),
