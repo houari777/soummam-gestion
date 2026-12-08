@@ -101,3 +101,17 @@ footer{color:#7893a0!important;border-top:1px solid #deebf0!important}
 @media(max-width:1000px){.page-content{padding:22px 20px!important}.welcome-art{opacity:.6;right:0!important;width:48%!important}.welcome-copy{max-width:65%}}
 @media(max-width:700px){.welcome-card{min-height:250px!important;padding:22px!important}.welcome-art{opacity:.22;right:-8%!important;width:70%!important}.welcome-copy{max-width:100%}.welcome-copy p{font-size:14px!important}.page-heading{align-items:flex-start;gap:12px;flex-direction:column}.soummam-app table{font-size:12px!important}}
 @media(prefers-reduced-motion:reduce){.welcome-art,.welcome-card:after{animation:none!important}}
+
+/* Consistent light surfaces and readable type in every operational screen. */
+.soummam-app [class*="panel"],.soummam-app [class*="card"],.soummam-app [class*="wrap"],.soummam-app [class*="table"],.soummam-app [class*="form"],.soummam-app [class*="summary"],.soummam-app [class*="list"]{color:#24495b}
+.soummam-app [class*="panel"],.soummam-app [class*="card"],.soummam-app [class*="form"],.soummam-app [class*="table-card"]{background-color:#fff!important;border-color:#deebf0!important}
+.soummam-app [class*="table-wrap"],.soummam-app [class*="table-scroll"],.soummam-app [class*="table-container"]{background:#fff!important;border-color:#deebf0!important}
+.soummam-app [class*="modal"],.soummam-app [class*="dialog"]{background:#fff!important;color:#24495b!important;border-color:#cfe5ec!important}
+.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app button,.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:13px!important}
+.soummam-app button{min-height:36px}
+.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:14px!important}
+.soummam-app h1,.soummam-app h2,.soummam-app h3{color:#1c465b!important}
+.soummam-app [class*="muted"],.soummam-app [class*="hint"],.soummam-app [class*="help"]{color:#617f90!important}
+.soummam-app [class*="danger"],.soummam-app [class*="error"]{color:#b83d4a!important}
+.soummam-app [class*="success"],.soummam-app [class*="good"]{color:#237c60!important}
+.soummam-app [class*="warning"],.soummam-app [class*="warn"]{color:#98620e!important}
