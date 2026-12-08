@@ -508,3 +508,58 @@ test('supplier snapshot save validates names, updates rows and soft-deletes with
   assert.deepEqual(store.inventory.suppliers.save([]), {saved:0});
   assert.equal(store.inventory.suppliers.list()[0].active, 0);
 });
+
+
+test('supplier returns atomically decrement original lots, create immutable ledger rows and are idempotent', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-supplier-return-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({code:'OIL-1L',name:'Oil 1L',unit:'Bottle'});
+  const receipt=store.inventory.receive({documentNumber:'PUR-RET-001',documentDate:'2026-12-01',sourceReference:'Supplier A',lines:[
+    {code:'OIL-1L',lotNumber:'LOT-A',expiryDate:'2027-12-31',quantity:10,unitCostMinor:2500}
+  ]});
+  const lotId=receipt.lines[0].lotId;
+  const args={documentNumber:'SUP-RET-BR-001',documentDate:'2026-12-08',invoiceNumber:'FA-001',supplierId:'supplier-1',supplierName:'Supplier A',reason:'Damaged',externalDocument:'BR-001',notes:'Box damaged',lines:[{lotId,quantity:3}]};
+  const result=store.inventory.returnToSupplier(args);
+  assert.equal(result.alreadyReturned,undefined);
+  assert.equal(result.totalMinor,7500);
+  assert.equal(store.inventory.lots(10)[0].remaining,7);
+  assert.equal(store.inventory.movements(20).filter(m=>m.movementType==='RETURN').length,1);
+  const history=store.inventory.supplierReturns(10);
+  assert.equal(history.length,1);
+  assert.equal(history[0].supplierName,'Supplier A');
+  assert.equal(history[0].invoiceNumber,'FA-001');
+  assert.equal(history[0].allocations[0].quantity,3);
+  const retry=store.inventory.returnToSupplier({...args,lines:[{lotId,quantity:99}]});
+  assert.equal(retry.alreadyReturned,true);
+  assert.equal(store.inventory.lots(10)[0].remaining,7);
+  assert.throws(()=>store.db.prepare('UPDATE inventory_movements SET quantity=1 WHERE movement_type=\'RETURN\'').run(),/immutable/);
+});
+
+test('supplier return overdraw and invalid lines roll back without partial stock changes', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-supplier-return-rollback-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({code:'RICE-1',name:'Rice',unit:'Bag'});
+  const receipt=store.inventory.receive({documentNumber:'PUR-RET-002',sourceReference:'Supplier B',lines:[
+    {code:'RICE-1',lotNumber:'LOT-B',quantity:4,unitCostMinor:1000}
+  ]});
+  const lotId=receipt.lines[0].lotId;
+  const args={documentNumber:'SUP-RET-BR-002',invoiceNumber:'FA-002',supplierName:'Supplier B',externalDocument:'BR-002',lines:[{lotId,quantity:3},{lotId:'missing-lot',quantity:1}]};
+  assert.throws(()=>store.inventory.returnToSupplier(args),/Unknown inventory lot/);
+  assert.equal(store.inventory.lots(10)[0].remaining,4);
+  assert.equal(store.inventory.supplierReturns(10).length,0);
+  assert.throws(()=>store.inventory.returnToSupplier({...args,documentNumber:'SUP-RET-BR-003',lines:[{lotId,quantity:5}]}),/exceeds remaining stock/);
+  assert.equal(store.inventory.lots(10)[0].remaining,4);
+});
+
+test('sales workstation cannot create or inspect supplier returns', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-sales-return-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  assert.throws(()=>store.inventory.supplierReturns(10),/only on Administration/);
+  assert.throws(()=>store.inventory.returnToSupplier({}),/Only Administration/);
+});
