@@ -232,7 +232,6 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
         const events = database.sync.pending(100);
         if (!events.length) continue;
         sent += events.length;
-        for (const event of events) database.sync.markAttempt(event.eventId);
         try {
           const response = await fetch(credentials.remote_url + '/api/events', {
             method: 'POST',
@@ -250,7 +249,10 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
           database.sync.acknowledge(result.acknowledged);
           acknowledged += result.acknowledged.length;
           if (Array.isArray(result.rejected) && result.rejected.length) {
-            for (const item of result.rejected) errors.push(item.reason);
+            for (const item of result.rejected) {
+              if (item.eventId) database.sync.markNeedsReview(item.eventId, item.reason);
+              errors.push(item.reason);
+            }
           }
         } catch (error) {
           for (const event of events) database.sync.markAttempt(event.eventId, error.message || error);
