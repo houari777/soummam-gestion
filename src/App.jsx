@@ -15,6 +15,7 @@ import SalesReports from './SalesReports.jsx';
 import Contacts from './Contacts.jsx';
 import PurchaseReports from './PurchaseReports.jsx';
 import CounterSales from './CounterSales.jsx';
+import SyncCenter from './SyncCenter.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
@@ -49,7 +50,7 @@ const labels = {
     trace:'تتبع العمليات', traceNote:'سجل الحركات والتعديلات حسب الوظائف المتاحة.',
     planned:'قيد التجهيز', active:'مفعّل', moduleBuild:'قسم قيد التطوير', moduleText:'هذا القسم قيد الاستكمال. ستتم إضافة شاشات الإدخال وقواعد العمل والتخزين بعد اختبارها.',
     back:'العودة إلى لوحة القيادة', footer:'حل لإدارة المشتريات والمخزون والمبيعات والتوزيع',
-    language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام'
+    language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام', sync:'مزامنة الجهازين'
   },
   fr: {
     brandSub:'Gestion de distribution des produits Soummam', workspace:'ESPACE DE TRAVAIL',
@@ -77,7 +78,7 @@ const labels = {
     trace:'Traçabilité des opérations', traceNote:'Historique des mouvements et modifications selon les fonctions disponibles.',
     planned:'En préparation', active:'Actif', moduleBuild:'Module en développement', moduleText:'Ce module est en cours de finalisation. Les écrans de saisie, les règles métier et le stockage seront ajoutés après validation.',
     back:'Retour au tableau de bord', footer:'Solution de gestion des achats, du stock, des ventes et de la distribution',
-    language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module'
+    language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module', sync:'Synchronisation LAN'
   }
 };
 
@@ -92,10 +93,10 @@ const workspaces = {
     ['overview','LayoutDashboard'],['customers','Users'],['counterSales','ShoppingCart'],
     ['orders','ClipboardList'],['loading','Package'],['drivers','CarFront'],['routes','Truck'],
     ['deliveryDocs','Truck'],['invoices','FileText'],['collections','Wallet'],
-    ['customerReturns','ArrowLeftRight'],['whatsapp','Bell'],['surveillance','Activity'],['reports','BarChart3']
+    ['customerReturns','ArrowLeftRight'],['whatsapp','Bell'],['surveillance','Activity'],['reports','BarChart3'],['sync','Network']
   ]}
 };
-const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity};
+const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,Network};
 const stats = [{key:'articles',value:'—',note:'enterData',icon:Boxes},{key:'dailyOps',value:'—',note:'noData',icon:ShoppingBag},{key:'availableStock',value:'—',note:'localBase',icon:Warehouse},{key:'alerts',value:'0',note:'noAlerts',icon:CheckCircle2}];
 
 // Every workspace module renders through its own Arabic/French language boundary.
@@ -118,6 +119,7 @@ export default function App() {
     suppliers:<Contacts kind="suppliers" language={language}/>,
     customers:<Contacts kind="customers" language={language}/>,
     counterSales:<CounterSales language={language}/>,
+    sync:<SyncCenter language={language}/>,
     nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
     supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
     receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
