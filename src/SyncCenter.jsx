@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, CheckCircle2, Copy, Link2, LoaderCircle, Network, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
 
-const emptyStatus = { listening: false, baseUrl: null, port: 43821, peers: [], pendingEvents: 0 };
+const emptyStatus = { listening: false, baseUrl: null, port: 43821, peers: [], pendingEvents: 0, openConflicts: 0 };
 
 export default function SyncCenter({ language = 'ar' }) {
   const ar = language === 'ar';
@@ -91,6 +91,7 @@ export default function SyncCenter({ language = 'ar' }) {
       <div className="sync-stats">
         <div><small>{tx('Événements en attente', 'الأحداث المنتظرة')}</small><strong>{status.pendingEvents}</strong></div>
         <div><small>{tx('Appareils associés', 'الأجهزة المرتبطة')}</small><strong>{status.peers?.filter(peer=>peer.status==='paired').length || 0}</strong></div>
+        <div><small>{tx('À examiner', 'تحتاج إلى مراجعة')}</small><strong>{status.openConflicts || 0}</strong></div>
         <div><small>{tx('Base locale', 'قاعدة البيانات المحلية')}</small><strong><CheckCircle2 size={16}/> SQLite</strong></div>
       </div>
       {status.peers?.length ? <div className="sync-peer-list">{status.peers.map(peer=><div className="sync-peer" key={peer.peer_id}><span className="sync-peer-icon"><Activity size={17}/></span><div><b>{peer.display_name}</b><small>{peer.remote_url} · {peer.last_seen_at || tx('Jamais connecté', 'لم يتصل بعد')}</small></div><span className={peer.status==='paired'?'sync-state online':'sync-state offline'}>{peer.status}</span></div>)}</div> : <p className="sync-empty"><Unplug size={17}/>{tx('Aucun poste associé pour le moment.', 'لا يوجد جهاز مرتبط حالياً.')}</p>}
