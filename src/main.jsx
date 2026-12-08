@@ -25,33 +25,52 @@ async function initializeDesktopStorage() {
   for (const key of Object.keys(legacy)) local.removeItem(key);
   for (const [key, value] of persisted) local.setItem(key, value);
 
-  let writeQueue = Promise.resolve();
-  const enqueue = operation => {
-    writeQueue = writeQueue.then(operation).catch(error => {
-      console.error('[SOUMMAM] SQLite persistence failed:', error);
-    });
-  };
+  const nativeGetItem = Storage.prototype.getItem;
   const nativeSetItem = Storage.prototype.setItem;
   const nativeRemoveItem = Storage.prototype.removeItem;
   const nativeClear = Storage.prototype.clear;
 
   Storage.prototype.setItem = function(key, value) {
-    nativeSetItem.call(this, key, value);
-    if (this === local) enqueue(() => desktop.storage.set(String(key), String(value)));
+    if (this !== local) return nativeSetItem.call(this, key, value);
+    const normalizedKey = String(key);
+    const normalizedValue = String(value);
+    const previous = nativeGetItem.call(this, normalizedKey);
+    nativeSetItem.call(this, normalizedKey, normalizedValue);
+    try {
+      desktop.storage.set(normalizedKey, normalizedValue);
+    } catch (error) {
+      if (previous === null) nativeRemoveItem.call(this, normalizedKey);
+      else nativeSetItem.call(this, normalizedKey, previous);
+      throw error;
+    }
   };
   Storage.prototype.removeItem = function(key) {
-    nativeRemoveItem.call(this, key);
-    if (this === local) enqueue(() => desktop.storage.remove(String(key)));
+    if (this !== local) return nativeRemoveItem.call(this, key);
+    const normalizedKey = String(key);
+    const previous = nativeGetItem.call(this, normalizedKey);
+    nativeRemoveItem.call(this, normalizedKey);
+    try {
+      desktop.storage.remove(normalizedKey);
+    } catch (error) {
+      if (previous !== null) nativeSetItem.call(this, normalizedKey, previous);
+      throw error;
+    }
   };
   Storage.prototype.clear = function() {
+    if (this !== local) return nativeClear.call(this);
+    const previous = {};
+    for (let i = 0; i < this.length; i += 1) {
+      const key = this.key(i);
+      if (key !== null) previous[key] = nativeGetItem.call(this, key);
+    }
     nativeClear.call(this);
-    if (this === local) enqueue(() => desktop.storage.clear());
+    try {
+      desktop.storage.clear();
+    } catch (error) {
+      for (const [key, value] of Object.entries(previous)) nativeSetItem.call(this, key, value);
+      throw error;
+    }
   };
-
-  window.addEventListener('pagehide', () => {
-    // The ordered queue is drained during normal interaction; pagehide is a best-effort flush.
-    void writeQueue;
-  });
 }
 
 const root = document.getElementById('root');
