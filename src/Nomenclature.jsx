@@ -1,16 +1,12 @@
 import { useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import { Search, Plus, Pencil, Trash2, AlertTriangle, CheckCircle2, Download, X, Save, ClipboardCheck } from 'lucide-react';
-const demoProducts=[
-{id:1,code:'DEMO-001',barcode:'000000000001',name:'Produit exemple A',format:'Pot',pack:'12 unités / carton',unit:'Carton',referencePrice:850,lastPrice:830,supplier:'Fournisseur exemple'},
-{id:2,code:'DEMO-002',barcode:'000000000002',name:'Produit exemple B',format:'1 L',pack:'6 unités / carton',unit:'Carton',referencePrice:1200,lastPrice:1180,supplier:'Fournisseur exemple'},
-{id:3,code:'DEMO-003',barcode:'000000000003',name:'Produit exemple C',format:'Yaourt',pack:'24 unités / carton',unit:'Carton',referencePrice:960,lastPrice:960,supplier:'Fournisseur exemple'}];
 const empty={code:'',barcode:'',name:'',format:'',pack:'',unit:'Carton',referencePrice:'',lastPrice:'',supplier:''};
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
 export default function Nomenclature({language='ar'}){ const ar=language==='ar'; const tx=(fr,arText)=>ar?arText:fr;
-const [products,setProducts]=useState(()=>{try{return JSON.parse(localStorage.getItem('soummam-nomenclature-v1'))||demoProducts}catch{return demoProducts}});
+const [products,setProducts]=useState(()=>{try{return JSON.parse(localStorage.getItem('soummam-nomenclature-v1'))||[]}catch{return []}});
 const [search,setSearch]=useState(''),[form,setForm]=useState(empty),[editing,setEditing]=useState(null),[showForm,setShowForm]=useState(false),[invoice,setInvoice]=useState([{code:'',quantity:'1',price:''}]),[checked,setChecked]=useState(false),[tab,setTab]=useState('catalogue');
-const [notice,setNotice]=useState(ar?'البيانات الأولية تجريبية؛ استبدلها بقائمة منتجات صومام الحقيقية.':'Les références initiales sont fictives : remplacez-les par la nomenclature réelle Soummam.');
+const [notice,setNotice]=useState(ar?'لا توجد منتجات تجريبية. أدخل قائمة منتجات صومام الحقيقية قبل بدء الشراء.':'Aucune référence n’est préchargée. Saisissez la nomenclature réelle avant de démarrer les achats.');
 const persist=next=>{setProducts(next);try{localStorage.setItem('soummam-nomenclature-v1',JSON.stringify(next));setNotice(tx('Enregistré dans le stockage local de ce navigateur.','تم الحفظ محلياً على هذا الجهاز.'))}catch{setNotice(tx('Échec de sauvegarde locale.','تعذر الحفظ المحلي.'))}};
 const filtered=useMemo(()=>products.filter(p=>[p.code,p.barcode,p.name,p.supplier].join(' ').toLowerCase().includes(search.toLowerCase())),[products,search]);
 const startNew=()=>{setForm(empty);setEditing(null);setShowForm(true)};
