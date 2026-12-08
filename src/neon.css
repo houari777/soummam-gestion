@@ -37,3 +37,23 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .soummam-app .mobile-scrim{background:rgba(0,3,12,.76)!important;backdrop-filter:blur(4px)}
 @media(max-width:900px){.sidebar{box-shadow:18px 0 55px rgba(0,0,0,.45)}.page-content{padding-inline:16px!important}.welcome-card{overflow:hidden}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* All existing module families share the same surfaces and controls. */
+.soummam-app [class$="-wrap"],.soummam-app [class$="-panel"],.soummam-app [class$="-card"]{color:var(--text)}
+.soummam-app [class$="-notice"],.soummam-app [class$="-help"],.soummam-app [class$="-muted"]{color:#a5b8d5!important;background:rgba(34,211,238,.045)!important;border-color:rgba(56,189,248,.16)!important}
+.soummam-app [class$="-stats"]>div,.soummam-app [class$="-kpis"]>div,.soummam-app [class$="-summary"]>div,.soummam-app [class$="-mini-list"]>div{background:linear-gradient(180deg,rgba(12,29,55,.92),rgba(7,18,37,.94))!important;border:1px solid rgba(56,189,248,.16)!important;border-radius:9px;color:var(--text)!important}
+.soummam-app [class$="-stats"] small,.soummam-app [class$="-kpis"] small,.soummam-app [class$="-summary"] small{color:var(--muted)!important}
+.soummam-app [class$="-stats"] strong,.soummam-app [class$="-kpis"] b,.soummam-app [class$="-summary"] strong{color:#effaff!important}
+.soummam-app [class$="-tabs"] button,.soummam-app [class$="-tabs"] span{color:#a4b8d6!important;background:rgba(255,255,255,.025)!important;border:1px solid rgba(56,189,248,.14)!important;border-radius:7px!important}
+.soummam-app [class$="-tabs"] .active,.soummam-app [class$="-tabs"] .chosen{color:var(--cyan)!important;background:rgba(34,211,238,.12)!important;border-color:rgba(34,211,238,.35)!important}
+.soummam-app [class$="-form"] label,.soummam-app [class$="-fields"] label{color:#a8bad5!important}
+.soummam-app [class$="-table"],.soummam-app [class$="-table-scroll"],.soummam-app [class$="-table-scroll"] table{border-color:rgba(56,189,248,.16)!important}
+.soummam-app [class$="-table"] th,.soummam-app [class$="-table-scroll"] th{color:#9bb1d1!important;background:rgba(34,211,238,.06)!important}
+.soummam-app [class$="-table"] td,.soummam-app [class$="-table-scroll"] td{border-color:rgba(255,255,255,.075)!important}
+.soummam-app [class$="-primary"],.soummam-app [class$="-btn"].primary{color:#03121c!important;background:var(--cyan)!important;border-color:var(--cyan)!important;box-shadow:0 0 16px rgba(34,211,238,.16)}
+.soummam-app [class$="-secondary"],.soummam-app [class$="-btn"].light{color:var(--cyan)!important;background:rgba(34,211,238,.07)!important;border-color:rgba(34,211,238,.25)!important}
+.soummam-app [class$="-empty"]{color:var(--muted)!important;border-color:rgba(56,189,248,.14)!important}
+.soummam-app [class$="-status"]{border-radius:99px!important}
+.soummam-app [class$="-modal-backdrop"]{background:rgba(0,3,12,.82)!important;backdrop-filter:blur(8px)}
+.soummam-app [class$="-modal"],.soummam-app [class$="-form-dialog"]{color:var(--text)!important;background:#071225!important;border:1px solid rgba(34,211,238,.35)!important;box-shadow:0 22px 80px rgba(0,0,0,.55),0 0 28px rgba(34,211,238,.1)!important}
+.soummam-app [class$="-search"]{color:var(--muted)!important;background:rgba(255,255,255,.035)!important;border-color:rgba(56,189,248,.18)!important}
+.soummam-app [class$="-footnote"]{color:#91a5c4!important}
