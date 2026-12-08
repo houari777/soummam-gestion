@@ -25,7 +25,9 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     movements: limit => ipcRenderer.invoke('soummam:inventory:movements', limit),
     upsertItem: args => ipcRenderer.invoke('soummam:inventory:upsert-item', args),
     receive: args => ipcRenderer.invoke('soummam:inventory:receive', args),
-    issue: args => ipcRenderer.invoke('soummam:inventory:issue', args)
+    issue: args => ipcRenderer.invoke('soummam:inventory:issue', args),
+    adjustStock: args => ipcRenderer.invoke('soummam:inventory:adjust-stock', args),
+    stocktakes: limit => ipcRenderer.invoke('soummam:inventory:stocktakes', limit)
   }),
   storage: Object.freeze({
     all: () => ipcRenderer.invoke('soummam:storage:all'),
