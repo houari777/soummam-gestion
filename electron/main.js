@@ -258,6 +258,11 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('soummam:inventory:migrate-legacy-lots', event => { assertTrustedRenderer(event); return database.inventory.migrateLegacyLots(); });
   ipcMain.handle('soummam:inventory:balances', event => { assertTrustedRenderer(event); return database.inventory.balances(); });
+  ipcMain.handle('soummam:inventory:lots', (event, limit) => {
+    assertTrustedRenderer(event);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new TypeError('Invalid inventory lot limit');
+    return database.inventory.lots(limit);
+  });
   ipcMain.handle('soummam:inventory:movements', (event, limit) => {
     assertTrustedRenderer(event);
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid inventory movement limit');
