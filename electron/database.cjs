@@ -20,6 +20,11 @@ function openDatabase(userDataPath) {
       version INTEGER PRIMARY KEY,
       applied_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS app_kv_store (
+      storage_key TEXT PRIMARY KEY,
+      storage_value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS app_meta (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -105,9 +110,24 @@ function openDatabase(userDataPath) {
   }
 
   const getMeta = db.prepare('SELECT value FROM app_meta WHERE key = ?');
+  const readAllStorage = db.prepare('SELECT storage_key, storage_value FROM app_kv_store ORDER BY storage_key');
+  const writeStorage = db.prepare('INSERT INTO app_kv_store(storage_key, storage_value, updated_at) VALUES (?, ?, ?) ON CONFLICT(storage_key) DO UPDATE SET storage_value = excluded.storage_value, updated_at = excluded.updated_at');
+  const removeStorage = db.prepare('DELETE FROM app_kv_store WHERE storage_key = ?');
+  const clearStorage = db.prepare('DELETE FROM app_kv_store');
   return {
     db,
     close: () => db.close(),
+    storage: {
+      all: () => readAllStorage.all(),
+      set: (key, value) => writeStorage.run(key, value, new Date().toISOString()),
+      remove: key => removeStorage.run(key),
+      clear: () => clearStorage.run()
+    },
+    setWorkstationRole: role => {
+      if (!['admin','sales'].includes(role)) throw new Error('Invalid workstation role');
+      db.prepare('INSERT INTO app_meta(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').run('workstation_role', role, new Date().toISOString());
+      return role;
+    },
     getStatus: () => ({
       engine: 'sqlite',
       connected: db.open,
