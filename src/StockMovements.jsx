@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {ArrowDownToLine,AlertTriangle,CheckCircle2,ClipboardList,Package,RefreshCw} from 'lucide-react';
 
@@ -10,18 +10,35 @@ export default function StockMovements({language='ar'}){
   const [lots,setLots]=useState(()=>read('soummam-stock-lots-v1',[]));
   const [movements,setMovements]=useState(()=>read('soummam-stock-movements-v1',[]));
   const [policy,setPolicy]=useState('FEFO');
+  const [dbBalances,setDbBalances]=useState(null);
+  const [dbMovements,setDbMovements]=useState(null);
+  const desktopInventory=window.soummamDesktop?.inventory;
+  const refreshDatabase=async()=>{if(!desktopInventory)return;try{await desktopInventory.migrateLegacyLots();const [b,m]=await Promise.all([desktopInventory.balances(),desktopInventory.movements(300)]);setDbBalances(b);setDbMovements(m)}catch(error){setNotice('تعذر قراءة مخزون SQLite: '+String(error?.message||error))}};
+  useEffect(()=>{refreshDatabase()},[]);
   const [form,setForm]=useState({code:'',quantity:'1',reason:'Préparation commande',document:'',date:today(),notes:''});
   const [notice,setNotice]=useState('Les sorties sont manuelles et traçables. Le stock de ce poste reste indépendant de l’autre ordinateur.');
   const products=useMemo(()=>[...new Map(lots.map(l=>[l.code,{code:l.code,name:l.name,unit:l.unit||'Carton'}])).values()], [lots]);
-  const available=lots.reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
+  const available=dbBalances?dbBalances.reduce((s,l)=>s+Math.max(0,Number(l.available)||0),0):lots.reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
   const lowLots=lots.filter(l=>Number(l.remaining)>0&&Number(l.remaining)<=5);
   const expired=lots.filter(l=>Number(l.remaining)>0&&l.expiry&&l.expiry<today());
   const nearExpiry=lots.filter(l=>Number(l.remaining)>0&&l.expiry&&l.expiry>=today()&&l.expiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10));
   const persist=(key,value,setter)=>{setter(value);try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
-  const issue=()=>{
+  const issue=async()=>{
     const qty=Number(form.quantity);
     if(!form.code||!Number.isFinite(qty)||qty<=0||!form.reason||!form.document.trim()){
       setNotice('حدد المقال والكمية والسبب ورقم الوثيقة قبل تسجيل الخروج.');return;
+    }
+    if(desktopInventory){
+      try{
+        await desktopInventory.migrateLegacyLots();
+        const product=products.find(p=>p.code===form.code);
+        await desktopInventory.upsertItem({code:form.code,name:product?.name||form.code,unit:product?.unit||'Carton'});
+        const result=await desktopInventory.issue({documentNumber:form.document.trim(),documentDate:form.date,reason:form.reason+' · '+form.notes,lines:[{code:form.code,quantity:qty}]});
+        await refreshDatabase();
+        setForm({...form,quantity:'1',document:'',notes:''});
+        setNotice('تم تسجيل الخروج في SQLite بنجاح. عدد تخصيصات الدفعات: '+result.allocations.length+'؛ التوزيع حسب FEFO.');
+      }catch(error){setNotice('فشل تسجيل الخروج في SQLite: '+String(error?.message||error))}
+      return;
     }
     const candidates=lots.filter(l=>l.code===form.code&&Number(l.remaining)>0).sort((a,b)=>{
       if(policy==='FEFO'){
