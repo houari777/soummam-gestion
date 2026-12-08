@@ -576,7 +576,7 @@ test('customer returns and credit notes commit atomically on Sales SQLite and sy
   const retry=store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:0,quantity:1}]});
   assert.equal(retry.return.total,100); assert.equal(retry.return.lines[0].returnedQty,1);
   assert.throws(()=>store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:0,quantity:1.01}]}),/unreturned sold quantity/);
-  assert.throws(()=>store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:0,quantity:1},{lineIndex:0,quantity:1}]}),/Duplicate invoice line/);
+  assert.throws(()=>store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:1,quantity:0.5},{lineIndex:1,quantity:0.5}]}),/Duplicate invoice line/);
 });
 
 test('customer return creation is restricted to Sales workstation and rejects unknown invoices', t => {
