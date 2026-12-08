@@ -321,6 +321,15 @@ function openDatabase(userDataPath) {
         for (const id of ids) update.run(id);
       })(eventIds),
       markAttempt: (eventId, error = null) => db.prepare("UPDATE sync_outbox SET attempts=attempts+1, last_error=?, delivery_status='sent' WHERE event_id=? AND delivery_status IN ('queued','sent')").run(error ? String(error).slice(0, 500) : null, eventId),
+      markNeedsReview: (eventId, reason) => db.transaction(() => {
+        const event = db.prepare('SELECT aggregate_type, aggregate_id, payload_json FROM sync_outbox WHERE event_id=?').get(eventId);
+        if (!event) return false;
+        const detail = String(reason || 'Peer rejected the event').slice(0, 500);
+        db.prepare("UPDATE sync_outbox SET delivery_status='needs_review', last_error=? WHERE event_id=?").run(detail, eventId);
+        db.prepare(`INSERT INTO sync_conflicts(conflict_id, event_id, aggregate_type, aggregate_id, reason, incoming_payload_json, status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`).run(crypto.randomUUID(), eventId, event.aggregate_type, event.aggregate_id, detail, event.payload_json, new Date().toISOString());
+        return true;
+      })(),
       applyIncomingEvent,
       peer: peerId => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status, remote_url FROM sync_peers WHERE peer_id=?").get(peerId) || null,
       peers: () => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status, remote_url FROM sync_peers ORDER BY paired_at").all(),
