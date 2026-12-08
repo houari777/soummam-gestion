@@ -83,4 +83,6 @@
 - Cost prices remain on Admin and are never exposed to Sales unless the owner explicitly authorizes a specific derived margin projection.
 
 ## Current status
-This branch establishes the visual foundation and the approved architecture. It is not yet a production release. SQLite, authentication, LAN synchronization, real integrations and full acceptance testing remain delivery gates.
+- Completed on this branch: unified Neon theme foundation, architecture/data-ownership specification, SQLite dependency, initial local database schema (metadata, audit log, sync outbox/inbox, peers and conflict queue), narrow database-status IPC bridge, and initial database schema tests.
+- Not yet completed: moving business modules off localStorage, role/profile onboarding, full domain tables and migrations, authentication, LAN transport/pairing, conflict workflows, real integrations and full two-computer acceptance testing.
+- This branch is a development foundation, not a production release. Do not deploy it for live commercial transactions until all remaining gates pass.
