@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 8);
+  assert.equal(status.schemaVersion, 9);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -596,4 +596,60 @@ test('sales workstation cannot create or inspect supplier returns', t => {
   store.setWorkstationRole('sales');
   assert.throws(()=>store.inventory.supplierReturns(10),/only on Administration/);
   assert.throws(()=>store.inventory.returnToSupplier({}),/Only Administration/);
+});
+
+
+test('Administration inspection returns accepted goods to inventory and records rejected goods without stock entry', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-customer-return-inspection-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({code:'ITEM-1',name:'Returned item',unit:'Bottle'});
+  store.storage.set('soummam-replica-sales-returns-v1',JSON.stringify([{id:'ret-1',number:'RET-001',lines:[
+    {lineIndex:0,code:'ITEM-1',name:'Returned item',quantity:3,condition:'Damaged'}
+  ]}]));
+  const result=store.inventory.inspectCustomerReturn({returnId:'ret-1',returnNumber:'RET-001',documentDate:'2026-12-08',
+    lines:[{lineIndex:0,acceptedQuantity:2,rejectedQuantity:1,unitCostMinor:1250,lotNumber:'CR-RET-001-0',expiryDate:'2027-12-31'}]});
+  assert.equal(result.acceptedQuantity,2);
+  assert.equal(result.rejectedQuantity,1);
+  assert.equal(result.documentNumber,'CR-RET-001');
+  assert.equal(store.inventory.balances()[0].available,2);
+  const movement=store.inventory.movements(20).find(row=>row.documentType==='RECEIPT');
+  assert.equal(movement.movementType,'IN');
+  assert.equal(movement.quantity,2);
+  assert.equal(movement.unitCostMinor,1250);
+  assert.equal(store.inventory.customerReturnInspections(10)[0].details[0].rejectedQuantity,1);
+  const retry=store.inventory.inspectCustomerReturn({returnId:'ret-1',returnNumber:'RET-001',lines:[{lineIndex:0,acceptedQuantity:3,rejectedQuantity:0,unitCostMinor:1250}]});
+  assert.equal(retry.alreadyInspected,true);
+  assert.equal(store.inventory.balances()[0].available,2);
+});
+
+test('Customer return inspection validates every line and rolls back stock on invalid or unknown products', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-customer-return-inspection-rollback-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({code:'ITEM-2',name:'Known item'});
+  store.storage.set('soummam-replica-sales-returns-v1',JSON.stringify([{id:'ret-2',number:'RET-002',lines:[
+    {lineIndex:0,code:'ITEM-2',name:'Known item',quantity:2},{lineIndex:1,code:'MISSING',name:'Missing',quantity:1}
+  ]}]));
+  assert.throws(()=>store.inventory.inspectCustomerReturn({returnId:'ret-2',returnNumber:'RET-002',lines:[
+    {lineIndex:0,acceptedQuantity:1,rejectedQuantity:1,unitCostMinor:100,lotNumber:'LOT-1'},
+    {lineIndex:1,acceptedQuantity:1,rejectedQuantity:0,unitCostMinor:100,lotNumber:'LOT-2'}
+  ]}),/Unknown active inventory item/);
+  assert.equal(store.inventory.balances()[0].available,0);
+  assert.equal(store.inventory.customerReturnInspections(10).length,0);
+  assert.throws(()=>store.inventory.inspectCustomerReturn({returnId:'ret-2',returnNumber:'RET-002',lines:[
+    {lineIndex:0,acceptedQuantity:1,rejectedQuantity:0,unitCostMinor:100,lotNumber:'LOT-1'},
+    {lineIndex:1,acceptedQuantity:1,rejectedQuantity:0,unitCostMinor:100,lotNumber:'LOT-2'}
+  ]}),/must equal the returned quantity/);
+});
+
+test('Only Administration can inspect synchronized customer returns', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-customer-return-inspection-role-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  assert.throws(()=>store.inventory.inspectCustomerReturn({}),/Only Administration/);
+  assert.throws(()=>store.inventory.customerReturnInspections(10),/only on Administration/);
 });
