@@ -268,6 +268,16 @@ app.whenReady().then(async () => {
         !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid inventory receipt');
     return database.inventory.receive(args);
   });
+  ipcMain.handle('soummam:inventory:adjust-stock', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 || typeof args.code !== 'string' || args.code.length > 80 || !Number.isFinite(Number(args.physicalQuantity)) || Number(args.physicalQuantity) < 0) throw new TypeError('Invalid stocktake adjustment');
+    return database.inventory.adjustStock(args);
+  });
+  ipcMain.handle('soummam:inventory:stocktakes', (event, limit) => {
+    assertTrustedRenderer(event);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid stocktake limit');
+    return database.inventory.stocktakes(limit);
+  });
   ipcMain.handle('soummam:inventory:issue', (event, args) => {
     assertTrustedRenderer(event);
     if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 ||
