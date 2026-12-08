@@ -42,7 +42,7 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
   const persist = async next => {
     try {
       if (supplier && window.soummamDesktop?.suppliers) {
-        await window.soummamDesktop.suppliers.save(next);
+        await window.soummamDesktop.suppliers.save(next.filter(row => row.active !== 0));
       } else {
         localStorage.setItem(key, JSON.stringify(next));
       }
