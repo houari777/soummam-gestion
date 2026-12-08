@@ -63,7 +63,7 @@ function sendJson(response, status, payload) {
   response.end(body);
 }
 
-function createSyncService({ database, safeStorage, displayName }) {
+function createSyncService({ database, safeStorage, displayName, onProjectionApplied = () => {} }) {
   let server = null;
   let lanAddress = null;
   let pairingCode = null;
@@ -131,7 +131,8 @@ function createSyncService({ database, safeStorage, displayName }) {
     const rejected = [];
     for (const event of body.events) {
       try {
-        database.sync.applyIncomingEvent(event, peerId);
+        const applied = database.sync.applyIncomingEvent(event, peerId);
+        if (!applied.duplicate) onProjectionApplied({ targetKey: applied.targetKey, value: applied.value });
         acknowledged.push(event.eventId);
       } catch (error) {
         rejected.push({ eventId: event?.eventId || null, reason: String(error.message || error).slice(0, 240) });
@@ -159,13 +160,19 @@ function createSyncService({ database, safeStorage, displayName }) {
     lanAddress = findLanAddress();
     if (!lanAddress) return { listening: false, reason: 'No private IPv4 LAN address was found.' };
     server = http.createServer(handleRequest);
-    await new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(PORT, lanAddress, () => {
-        server.removeListener('error', reject);
-        resolve();
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(PORT, lanAddress, () => {
+          server.removeListener('error', reject);
+          resolve();
+        });
       });
-    });
+    } catch (error) {
+      server = null;
+      lanAddress = null;
+      throw error;
+    }
     server.unref();
     return { listening: true, baseUrl: baseUrl() };
   }
@@ -267,7 +274,7 @@ function createSyncService({ database, safeStorage, displayName }) {
 
   function close() {
     pairingCode = null;
-    if (server) server.close();
+    if (server) { server.close(); server.closeAllConnections?.(); }
     server = null;
   }
 
