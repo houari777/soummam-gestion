@@ -95,11 +95,16 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
     }
     const peerId = String(body.peerId || '');
     const peerName = String(body.displayName || '');
+    const remoteRole = String(body.role || '');
+    const localRole = database.getStatus().workstationRole;
     const remoteUrl = String(body.baseUrl || '');
     let parsed;
     try { parsed = new URL(remoteUrl); } catch { return sendJson(response, 400, { error: 'Invalid peer address' }); }
     if (parsed.protocol !== 'http:' || !isPrivateIPv4(parsed.hostname) || parsed.hostname !== normalizeIp(request.socket.remoteAddress) || parsed.port !== String(PORT) || parsed.pathname !== '/') {
       return sendJson(response, 400, { error: 'Peer address must be a private LAN IPv4 address on the Soummam sync port' });
+    }
+    if (!['admin','sales'].includes(localRole) || !['admin','sales'].includes(remoteRole) || remoteRole === localRole) {
+      return sendJson(response, 409, { error: 'Pairing requires one Administration workstation and one Sales workstation' });
     }
     if (!/^[a-f0-9-]{16,80}$/i.test(peerId) || peerId === database.sync.deviceId() || !peerName || peerName.length > 120) {
       return sendJson(response, 400, { error: 'Invalid peer identity' });
@@ -115,6 +120,7 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
     return sendJson(response, 200, {
       peerId: database.sync.deviceId(),
       displayName,
+      role: localRole,
       baseUrl: baseUrl(),
       token
     });
@@ -199,13 +205,14 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
         code: String(code || '').trim(),
         peerId: database.sync.deviceId(),
         displayName,
+        role: database.getStatus().workstationRole,
         baseUrl: baseUrl()
       }),
       signal: AbortSignal.timeout(10000)
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Pairing failed.');
-    if (typeof result.token !== 'string' || !result.peerId || result.peerId === database.sync.deviceId()) throw new Error('Invalid or self-referential pairing response.');
+    if (typeof result.token !== 'string' || !result.peerId || result.peerId === database.sync.deviceId() || !['admin','sales'].includes(result.role) || result.role === database.getStatus().workstationRole) throw new Error('The other workstation must have the complementary Administration/Sales role.');
     const secretHash = crypto.createHash('sha256').update(result.token).digest('hex');
     database.sync.savePeer({
       peerId: result.peerId,
