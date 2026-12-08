@@ -250,6 +250,13 @@ app.whenReady().then(async () => {
   }, 20000);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
   ipcMain.handle('soummam:catalogue:migrate-legacy', event => { assertTrustedRenderer(event); return database.inventory.migrateLegacyCatalog(); });
+  ipcMain.handle('soummam:suppliers:migrate-legacy', event => { assertTrustedRenderer(event); return database.inventory.suppliers.migrateLegacy(); });
+  ipcMain.handle('soummam:suppliers:list', event => { assertTrustedRenderer(event); return database.inventory.suppliers.list(); });
+  ipcMain.handle('soummam:suppliers:save', (event, items) => {
+    assertTrustedRenderer(event);
+    if (!Array.isArray(items) || items.length > 5000) throw new TypeError('Invalid supplier list');
+    return database.inventory.suppliers.save(items);
+  });
   ipcMain.handle('soummam:catalogue:list', event => { assertTrustedRenderer(event); return database.inventory.catalogItems(); });
   ipcMain.handle('soummam:catalogue:save', (event, items) => {
     assertTrustedRenderer(event);
