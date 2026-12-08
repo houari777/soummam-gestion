@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Link2, LoaderCircle, Network, RefreshCw, RotateCcw, ShieldCheck, Unplug, XCircle } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Link2, LoaderCircle, Network, RefreshCw, RotateCcw, ShieldCheck, Unplug } from 'lucide-react';
 
 const emptyStatus = { listening: false, baseUrl: null, port: 43821, peers: [], pendingEvents: 0, openConflicts: 0 };
 
