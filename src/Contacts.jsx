@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import { Plus, Search, Save, Trash2, Pencil, X, Users, Building2 } from 'lucide-react';
 
@@ -12,6 +12,22 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
   const supplier = kind === 'suppliers';
   const key = supplier ? 'soummam-suppliers-v1' : 'soummam-sales-customers-v1';
   const [items, setItems] = useState(() => read(key));
+  useEffect(() => {
+    if (!supplier) return;
+    let alive = true;
+    (async () => {
+      try {
+        const api = window.soummamDesktop?.suppliers;
+        if (!api) return;
+        await api.migrateLegacy();
+        const rows = await api.list();
+        if (alive) setItems(rows.filter(row => row.active !== 0));
+      } catch (error) {
+        if (alive) setNotice('SQLite: ' + String(error?.message || error));
+      }
+    })();
+    return () => { alive = false; };
+  }, [supplier]);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [notice, setNotice] = useState('');
@@ -23,19 +39,23 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
     [item.name, item.phone, item.address, item.taxId, item.route].join(' ').toLowerCase().includes(query.toLowerCase())
   ), [items, query]);
 
-  const persist = next => {
+  const persist = async next => {
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      if (supplier && window.soummamDesktop?.suppliers) {
+        await window.soummamDesktop.suppliers.save(next);
+      } else {
+        localStorage.setItem(key, JSON.stringify(next));
+      }
       setItems(next);
-      setNotice(tx('Enregistrement local effectué.', 'تم الحفظ محلياً على هذا الجهاز.'));
+      setNotice(tx('Enregistrement SQLite effectué sur ce poste.', 'تم الحفظ في قاعدة SQLite على جهاز الإدارة.'));
       return true;
-    } catch {
-      setNotice(tx('Échec de sauvegarde locale.', 'تعذر الحفظ المحلي.'));
+    } catch (error) {
+      setNotice(tx('Échec de sauvegarde : ', 'تعذر الحفظ: ') + String(error?.message || error));
       return false;
     }
   };
 
-  const submit = event => {
+  const submit = async event => {
     event.preventDefault();
     if (!form.name.trim()) return;
     const normalized = {
@@ -51,7 +71,7 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
     const next = editingId === null
       ? [{ ...normalized, id: Date.now() }, ...items]
       : items.map(item => String(item.id) === String(editingId) ? { ...item, ...normalized } : item);
-    if (persist(next)) { setForm(empty); setEditingId(null); }
+    if (await persist(next)) { setForm(empty); setEditingId(null); }
   };
 
   const edit = item => {
@@ -60,11 +80,11 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
     setNotice(tx('Modification en cours.', 'تعديل بيانات السجل.'));
   };
 
-  const remove = item => {
+  const remove = async item => {
     const message = supplier ? 'حذف المورد؟' : 'حذف الزبون؟';
     if (!window.confirm(message)) return;
     const next = items.filter(row => String(row.id) !== String(item.id));
-    if (persist(next) && String(editingId) === String(item.id)) { setEditingId(null); setForm(empty); }
+    if (await persist(next) && String(editingId) === String(item.id)) { setEditingId(null); setForm(empty); }
   };
 
   const Icon = supplier ? Building2 : Users;
