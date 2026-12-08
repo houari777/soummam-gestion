@@ -10,6 +10,36 @@ const { openDatabase } = databaseModule;
 const require = createRequire(import.meta.url);
 const packageMetadata = require('../package.json');
 const workstationRole = ['admin', 'sales'].includes(packageMetadata.soummamWorkstationRole) ? packageMetadata.soummamWorkstationRole : 'combined';
+const adminStorageKeys = new Set([
+  'soummam-language',
+  'soummam-nomenclature-v1',
+  'soummam-suppliers-v1',
+  'soummam-purchase-invoices-v1',
+  'soummam-stock-lots-v1',
+  'soummam-stock-movements-v1',
+  'soummam-stock-counts-v1',
+  'soummam-supplier-returns-v1'
+]);
+const salesStorageKeys = new Set([
+  'soummam-language',
+  'soummam-sales-customers-v1',
+  'soummam-sales-orders-v1',
+  'soummam-sales-vehicles-v1',
+  'soummam-sales-drivers-v1',
+  'soummam-sales-invoices-v1',
+  'soummam-sales-payments-v1',
+  'soummam-sales-credit-notes-v1',
+  'soummam-sales-returns-v1',
+  'soummam-delivery-routes-v1',
+  'soummam-surveillance-config-v1',
+  'soummam-surveillance-events-v1',
+  'soummam-whatsapp-history-v1'
+]);
+function filterStorageForWorkstation(data) {
+  if (workstationRole === 'combined') return data;
+  const allowed = workstationRole === 'admin' ? adminStorageKeys : salesStorageKeys;
+  return Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key)));
+}
 if (app.isPackaged && workstationRole !== 'combined') {
   const profileName = workstationRole === 'admin' ? 'Soummam-Gestion-Administration' : 'Soummam-Gestion-Ventes';
   app.setPath('userData', path.join(app.getPath('appData'), profileName));
@@ -113,7 +143,7 @@ async function restoreData() {
       if (typeof key !== 'string' || typeof value !== 'string') continue;
       safeData[key] = value;
     }
-    database.storage.replaceAll(safeData);
+    database.storage.replaceAll(filterStorageForWorkstation(safeData));
     await dialog.showMessageBox(mainWindow, { type: 'info', message: 'Restauration terminée.', detail: 'Le programme va recharger les données restaurées.' });
     mainWindow.webContents.reload();
   } catch (error) {
@@ -199,7 +229,7 @@ app.whenReady().then(() => {
     for (const [key, value] of Object.entries(entries)) {
       if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid legacy storage entry');
     }
-    return database.storage.seedIfEmpty(entries);
+    return database.storage.seedIfEmpty(filterStorageForWorkstation(entries));
   });
   ipcMain.on('soummam:storage:set-sync', (event, key, value) => {
     assertTrustedRenderer(event);
