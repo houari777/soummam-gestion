@@ -227,7 +227,13 @@ app.whenReady().then(async () => {
   if (workstationRole === 'admin' || workstationRole === 'sales') database.setWorkstationRole(workstationRole);
   syncService = createSyncService({ database, safeStorage, displayName: app.getName() });
   await syncService.start().catch(error => console.error('[SOUMMAM sync] start failed:', error));
-  syncTimer = setInterval(() => { void syncService.syncNow().catch(error => console.error('[SOUMMAM sync] retry failed:', error)); }, 20000);
+  void syncService.syncNow().catch(error => console.error('[SOUMMAM sync] initial delivery failed:', error));
+  syncTimer = setInterval(async () => {
+    try {
+      if (!syncService.status().listening) await syncService.start();
+      await syncService.syncNow();
+    } catch (error) { console.error('[SOUMMAM sync] retry failed:', error); }
+  }, 20000);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
   ipcMain.handle('soummam:sync:status', event => { assertTrustedRenderer(event); return syncService.status(); });
   ipcMain.handle('soummam:sync:create-code', event => { assertTrustedRenderer(event); return syncService.createPairingCode(); });
