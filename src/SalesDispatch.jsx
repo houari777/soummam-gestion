@@ -39,7 +39,7 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
   if(j!==i)return r;
   if(k==='code'){
    const product=productForCode(v);
-   return product?{...r,code:v,name:product.name,price:Number.isFinite(Number(product.salePrice))?String(product.salePrice):r.price}:{...r,code:v};
+   return product?{...r,code:v,name:product.name,price:Number(product.salePrice)>0?String(product.salePrice):r.price}:{...r,code:v};
   }
   return {...r,[k]:v};
  }));
