@@ -1146,6 +1146,7 @@ function openDatabase(userDataPath) {
       const now=new Date().toISOString();
       return db.transaction(()=>{
         const duplicate=db.prepare('SELECT entry_id AS id FROM cash_entries WHERE idempotency_key=?').get(requestId);
+        if(db.prepare('SELECT 1 FROM cash_payment_corrections WHERE idempotency_key=?').get(requestId)) throw new Error('Request ID has already been used');
         if(duplicate) {
           const saved=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
           return {alreadyRefunded:true,entryId:duplicate.id,payments:saved?safeJsonArray(saved,'sales payments'):[],entries:cash.listEntries(5000)};
