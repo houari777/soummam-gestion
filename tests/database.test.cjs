@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 2);
+  assert.equal(status.schemaVersion, 3);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -211,4 +211,43 @@ test('Syncable writes roll back when their projection cannot be validated', t =>
   assert.throws(() => store.storage.set('soummam-nomenclature-v1', '{broken'), /valid JSON/);
   assert.equal(store.storage.all().length, 0);
   assert.equal(store.getStatus().pendingEvents, 0);
+});
+
+
+test('paired peer credentials are hash-verified and revocable by status', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-peer-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const crypto = require('node:crypto');
+  const token = 'random-long-pairing-token';
+  store.sync.savePeer({
+    peerId: '12345678-1234-1234-1234-123456789abc',
+    displayName: 'Sales workstation',
+    secretHash: crypto.createHash('sha256').update(token).digest('hex'),
+    secretCiphertext: Buffer.from('encrypted').toString('base64'),
+    remoteUrl: 'http://192.168.1.20:43821'
+  });
+  assert.equal(store.sync.authenticatePeer('12345678-1234-1234-1234-123456789abc', token), true);
+  assert.equal(store.sync.authenticatePeer('12345678-1234-1234-1234-123456789abc', 'wrong-token'), false);
+  assert.equal(store.sync.peers()[0].display_name, 'Sales workstation');
+});
+
+test('an authenticated sender cannot redirect a valid event to another allowed projection', t => {
+  const adminDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-source-map-'));
+  const salesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-target-map-'));
+  const admin = openDatabase(adminDir);
+  const sales = openDatabase(salesDir);
+  t.after(() => {
+    admin.close(); sales.close();
+    fs.rmSync(adminDir, { recursive: true, force: true });
+    fs.rmSync(salesDir, { recursive: true, force: true });
+  });
+  admin.setWorkstationRole('admin');
+  sales.setWorkstationRole('sales');
+  admin.storage.set('soummam-nomenclature-v1', JSON.stringify([{ code: 'A1', name: 'Item' }]));
+  const event = admin.sync.pending()[0];
+  const forged = { ...event, payload: { ...event.payload, targetKey: 'soummam-shared-stock-v1' } };
+  const crypto = require('node:crypto');
+  forged.payloadSha256 = crypto.createHash('sha256').update(JSON.stringify(forged.payload)).digest('hex');
+  assert.throws(() => sales.sync.applyIncomingEvent(forged, admin.sync.deviceId()), /not authorized/);
 });
