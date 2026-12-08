@@ -301,6 +301,9 @@ test('normalized inventory receipts and FEFO issues are atomic and auditable', t
     ]
   });
   assert.equal(store.inventory.balances()[0].available, 15);
+  const retryReceipt = store.inventory.receive({ documentNumber: 'REC-001', documentDate: '2026-12-01', lines: [{ code: 'MILK-1L', lotNumber: 'SHOULD-NOT-DUPLICATE', quantity: 99, unitCostMinor: 1 }] });
+  assert.equal(retryReceipt.alreadyReceived, true);
+  assert.equal(store.inventory.balances()[0].available, 15);
   const issued = store.inventory.issue({
     documentNumber: 'ISS-001', documentDate: '2026-12-08', reason: 'Customer order SO-77', actorId: 'admin-1',
     lines: [{ code: 'MILK-1L', quantity: 7 }]
