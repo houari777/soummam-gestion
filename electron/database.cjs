@@ -271,10 +271,10 @@ function openDatabase(userDataPath) {
   }
 
   const inventory = {
-    catalogItems: () => db.prepare(`SELECT item_id AS id,code,barcode,name,format,pack,unit,
+    catalogItems: () => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Private catalogue fields are available only on Administration'); return db.prepare(`SELECT item_id AS id,code,barcode,name,format,pack,unit,
       reference_price_minor AS referencePriceMinor,sale_price_minor AS salePriceMinor,
       last_purchase_price_minor AS lastPurchasePriceMinor,preferred_supplier AS supplier,active
-      FROM inventory_items ORDER BY code`).all(),
+      FROM inventory_items ORDER BY code`).all(); },
     saveCatalog: items => {
       if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can manage the product catalogue');
       if (!Array.isArray(items) || items.length > 10000) throw new TypeError('Invalid product catalogue');
@@ -511,20 +511,20 @@ function openDatabase(userDataPath) {
       const imported = migrate();
       return { migrated: true, imported, sourceCount: lots.length, legacyPreserved: true };
     },
-    lots: (limit=1000) => db.prepare(`SELECT l.lot_id AS id,i.code,i.name,i.unit,l.lot_number AS lot,l.expiry_date AS expiry,
+    lots: (limit=1000) => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Purchase lot details are available only on Administration'); return db.prepare(`SELECT l.lot_id AS id,i.code,i.name,i.unit,l.lot_number AS lot,l.expiry_date AS expiry,
       l.received_quantity AS quantity,l.remaining_quantity AS remaining,l.unit_cost_minor/100.0 AS unitPrice,
       d.document_number AS invoiceNumber,d.source_reference AS supplier,l.received_date AS receivedAt
       FROM inventory_lots l JOIN inventory_items i ON i.item_id=l.item_id
       JOIN inventory_documents d ON d.document_id=l.document_id
-      ORDER BY l.received_date DESC,l.created_at DESC LIMIT ?`).all(Math.max(1,Math.min(5000,Number(limit)||1000))),
+      ORDER BY l.received_date DESC,l.created_at DESC LIMIT ?`).all(Math.max(1,Math.min(5000,Number(limit)||1000))); },
     balances: () => db.prepare(`SELECT i.code,i.name,i.unit,COALESCE(SUM(CASE WHEN l.expiry_date IS NULL OR l.expiry_date>=date('now') THEN l.remaining_quantity ELSE 0 END),0) AS available
       FROM inventory_items i LEFT JOIN inventory_lots l ON l.item_id=i.item_id AND l.remaining_quantity>0
       WHERE i.active=1 GROUP BY i.item_id ORDER BY i.code`).all(),
-    movements: (limit=200) => db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,
+    movements: (limit=200) => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory cost movements are available only on Administration'); return db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,
       i.code,i.name,l.lot_number AS lotNumber,m.movement_type AS movementType,m.quantity,m.unit_cost_minor AS unitCostMinor,m.occurred_at AS occurredAt,m.actor_id AS actorId
       FROM inventory_movements m JOIN inventory_documents d ON d.document_id=m.document_id
       JOIN inventory_items i ON i.item_id=m.item_id JOIN inventory_lots l ON l.lot_id=m.lot_id
-      ORDER BY m.occurred_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200)))
+      ORDER BY m.occurred_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200))); }
   };
 
   const getMeta = db.prepare('SELECT value FROM app_meta WHERE key = ?');
