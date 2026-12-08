@@ -251,3 +251,17 @@ test('an authenticated sender cannot redirect a valid event to another allowed p
   forged.payloadSha256 = crypto.createHash('sha256').update(JSON.stringify(forged.payload)).digest('hex');
   assert.throws(() => sales.sync.applyIncomingEvent(forged, admin.sync.deviceId()), /not authorized/);
 });
+
+
+test('peer-rejected outbox events are held for explicit review and counted', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-sync-review-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-sales-orders-v1', JSON.stringify([{ id: 'ORDER-1' }]));
+  const [event] = store.sync.pending();
+  assert.equal(store.sync.markNeedsReview(event.eventId, 'Sequence gap'), true);
+  assert.equal(store.sync.pending().length, 0);
+  assert.equal(store.getStatus().openConflicts, 1);
+  assert.equal(store.db.prepare('SELECT delivery_status FROM sync_outbox WHERE event_id=?').get(event.eventId).delivery_status, 'needs_review');
+});
