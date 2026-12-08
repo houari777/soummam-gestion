@@ -11,15 +11,6 @@ let database;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow;
 
-const exportScript = `() => {
-  const data = {};
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    data[key] = localStorage.getItem(key);
-  }
-  return data;
-}`;
-
 async function backupData() {
   if (!mainWindow) return;
   try {
@@ -47,7 +38,7 @@ async function backupData() {
 async function createAutomaticBackup() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
-    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    const data = Object.fromEntries(database.storage.all().map(row => [row.storage_key, row.storage_value]));
     if (!data || Object.keys(data).length === 0) return;
     const backupDir = path.join(app.getPath('userData'), 'backups');
     await fs.mkdir(backupDir, { recursive: true });
