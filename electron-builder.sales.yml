@@ -1,4 +1,6 @@
 appId: dz.houari.soummamgestion.sales
+extraMetadata:
+  soummamWorkstationRole: sales
 productName: Soummam Gestion Ventes
 directories:
   output: release/sales
