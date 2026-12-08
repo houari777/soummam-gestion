@@ -645,7 +645,6 @@ const arToFr={
   "Aucun chauffeur enregistré.": "لا يوجد سائقون مسجلون.",
   "Aucune facture enregistrée.": "لا توجد فواتير مسجلة.",
   "Aucun retour fournisseur enregistré.": "لا توجد إرجاعات موردين مسجلة.",
-  "Aucun historique pour le moment.": "لا يوجد سجل حالياً.",
 };
 function translate(value,language){
   if(typeof value!=='string') return value;
