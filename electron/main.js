@@ -1,12 +1,14 @@
-import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, shell, safeStorage } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import { ipcMain } from 'electron';
 import databaseModule from './database.cjs';
+import syncModule from './sync-service.cjs';
 
 const { openDatabase } = databaseModule;
+const { createSyncService } = syncModule;
 const require = createRequire(import.meta.url);
 const packageMetadata = require('../package.json');
 const workstationRole = ['admin', 'sales'].includes(packageMetadata.soummamWorkstationRole) ? packageMetadata.soummamWorkstationRole : 'combined';
@@ -45,6 +47,8 @@ if (app.isPackaged && workstationRole !== 'combined') {
   app.setPath('userData', path.join(app.getPath('appData'), profileName));
 }
 let database;
+let syncService;
+let syncTimer;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow;
@@ -217,11 +221,22 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   app.setAppUserModelId(workstationRole === 'admin' ? 'dz.houari.soummamgestion.admin' : workstationRole === 'sales' ? 'dz.houari.soummamgestion.sales' : 'dz.houari.soummamgestion');
   database = openDatabase(app.getPath('userData'));
   if (workstationRole === 'admin' || workstationRole === 'sales') database.setWorkstationRole(workstationRole);
+  syncService = createSyncService({ database, safeStorage, displayName: app.getName() });
+  await syncService.start().catch(error => console.error('[SOUMMAM sync] start failed:', error));
+  syncTimer = setInterval(() => { void syncService.syncNow().catch(error => console.error('[SOUMMAM sync] retry failed:', error)); }, 20000);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
+  ipcMain.handle('soummam:sync:status', event => { assertTrustedRenderer(event); return syncService.status(); });
+  ipcMain.handle('soummam:sync:create-code', event => { assertTrustedRenderer(event); return syncService.createPairingCode(); });
+  ipcMain.handle('soummam:sync:pair', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.remoteUrl !== 'string' || typeof args.code !== 'string' || args.remoteUrl.length > 300 || args.code.length > 100) throw new TypeError('Invalid pairing request');
+    return syncService.pairWithPeer(args);
+  });
+  ipcMain.handle('soummam:sync:now', event => { assertTrustedRenderer(event); return syncService.syncNow(); });
   ipcMain.handle('soummam:storage:all', event => { assertTrustedRenderer(event); return database.storage.all(); });
   ipcMain.handle('soummam:storage:seed-if-empty', (event, entries) => {
     assertTrustedRenderer(event);
@@ -248,5 +263,5 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
-app.on('before-quit', () => { if (database) database.close(); });
+app.on('before-quit', () => { if (syncTimer) clearInterval(syncTimer); if (syncService) syncService.close(); if (database) database.close(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
