@@ -679,3 +679,56 @@ test('Only Administration can inspect synchronized customer returns', t => {
   assert.throws(()=>store.inventory.inspectCustomerReturn({}),/Only Administration/);
   assert.throws(()=>store.inventory.customerReturnInspections(10),/only on Administration/);
 });
+
+
+test('supplier payments are stored in immutable SQLite ledger with invoice balance and idempotency checks', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-supplier-payments-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  store.inventory.suppliers.save([{id:'SUP-1',name:'Supplier One'}]);
+  store.storage.set('soummam-purchase-invoices-v1',JSON.stringify([
+    {id:'PUR-1',number:'FA-SUP-001',supplierId:'SUP-1',status:'Réceptionnée',total:100}
+  ]));
+  const first=store.inventory.supplierPayments.record({
+    requestId:'PAY-REQ-1',supplierId:'SUP-1',invoiceId:'PUR-1',amount:60,
+    date:'2026-12-08',method:'Virement',reference:'TR-001'
+  });
+  assert.equal(first.alreadyRecorded,false);
+  assert.equal(first.payments.length,1);
+  assert.equal(first.payments[0].amount,60);
+  const retry=store.inventory.supplierPayments.record({
+    requestId:'PAY-REQ-1',supplierId:'SUP-1',invoiceId:'PUR-1',amount:99,
+    date:'2026-12-08',method:'Virement',reference:'TR-001'
+  });
+  assert.equal(retry.alreadyRecorded,true);
+  assert.equal(retry.payments.length,1);
+  assert.throws(()=>store.inventory.supplierPayments.record({
+    requestId:'PAY-REQ-2',supplierId:'SUP-1',invoiceId:'PUR-1',amount:40.01,
+    date:'2026-12-08',method:'Virement'
+  }),/exceeds the outstanding/);
+  const second=store.inventory.supplierPayments.record({
+    requestId:'PAY-REQ-2',supplierId:'SUP-1',invoiceId:'PUR-1',amount:40,
+    date:'2026-12-08',method:'Chèque',reference:'CH-002'
+  });
+  assert.equal(second.payments.length,2);
+  assert.equal(second.payments.reduce((sum,row)=>sum+row.amount,0),100);
+  assert.throws(()=>store.db.prepare("UPDATE supplier_payment_entries SET amount_minor=1").run(),/immutable/);
+  assert.throws(()=>store.db.prepare("DELETE FROM supplier_payment_entries").run(),/immutable/);
+  assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='supplier_payment.recorded'").get().n,2);
+});
+
+test('legacy supplier payments migrate once and remain restricted to Administration', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-supplier-payments-legacy-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  const legacy=[{id:'OLD-PAY-1',supplierId:'SUP-OLD',supplierName:'Old Supplier',invoiceId:'OLD-INV',invoiceNumber:'OLD-001',amount:12.5,date:'2026-11-30',method:'Espèces',reference:'OLD-REF'}];
+  store.storage.set('soummam-supplier-payments-v1',JSON.stringify(legacy));
+  assert.deepEqual(store.inventory.supplierPayments.migrateLegacy(),{migrated:true,imported:1,sourceCount:1,legacyPreserved:true});
+  assert.equal(store.inventory.supplierPayments.list()[0].amount,12.5);
+  assert.deepEqual(store.inventory.supplierPayments.migrateLegacy(),{migrated:false,alreadyMigrated:true,imported:0});
+  store.setWorkstationRole('sales');
+  assert.throws(()=>store.inventory.supplierPayments.list(),/only on Administration/);
+  assert.throws(()=>store.inventory.supplierPayments.record({}),/Only Administration/);
+});
