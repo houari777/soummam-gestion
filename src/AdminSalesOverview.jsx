@@ -50,7 +50,7 @@ export default function AdminSalesOverview({ language = 'ar' }) {
   const beginInspection = row => {
     setInspectionReturn(row);
     setInspectionDraft((row.lines||[]).map((line,index)=>({
-      lineIndex:Number.isInteger(Number(line.lineIndex))?Number(line.lineIndex):index,
+      lineIndex:index,invoiceLineIndex:Number.isInteger(Number(line.lineIndex))?Number(line.lineIndex):index,
       code:String(line.code||''),name:String(line.name||''),
       returnedQuantity:Number(line.quantity)||0,
       acceptedQuantity:Number(line.quantity)||0,rejectedQuantity:0,
@@ -68,7 +68,7 @@ export default function AdminSalesOverview({ language = 'ar' }) {
         Math.abs(accepted+rejected-line.returnedQuantity)>1e-8){
         setInspectionNotice(tx('Accepted + rejected quantities must equal the returned quantity for every item.','يجب أن يساوي مجموع المقبول والمرفوض كمية كل مادة مرتجعة.'));return;
       }
-      if(accepted>0&&(!Number.isSafeInteger(Number(line.unitCostMinor))||Number(line.unitCostMinor)<0)){
+      if(accepted>0&&(String(line.unitCostMinor??'').trim()===''||!Number.isSafeInteger(Number(line.unitCostMinor))||Number(line.unitCostMinor)<0)){
         setInspectionNotice(tx('Enter the unit purchase cost in centimes for every accepted item.','أدخل تكلفة الوحدة بالسنتيم لكل مادة مقبولة.'));return;
       }
     }
