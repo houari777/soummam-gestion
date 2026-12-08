@@ -50,6 +50,20 @@ Dans le menu **Fichier** :
 
 Copiez régulièrement les sauvegardes vers un disque externe. Une sauvegarde sur le même ordinateur ne protège pas contre une panne du disque.
 
+## Liaison réseau locale entre les deux postes
+
+1. Installez Administration et Ventes sur deux ordinateurs connectés au même réseau local privé.
+2. Dans le pare-feu Windows, autorisez le port TCP **43821** sur le profil **Privé** uniquement. N'ajoutez aucune redirection de port sur le routeur et n'exposez pas ce service à Internet.
+3. Ouvrez **Mise en réseau / Synchronisation LAN** sur le poste Administration et générez un code de jumelage.
+4. Sur le poste Ventes, ouvrez le même module, saisissez l'adresse LAN affichée par Administration (par exemple `http://192.168.1.20:43821`) et le code, puis associez les appareils.
+5. Répétez le contrôle dans le centre de synchronisation des deux postes. Les échanges sont ensuite tentés automatiquement environ toutes les 20 secondes ; le bouton **Synchroniser maintenant** permet de lancer un échange manuel.
+
+Le poste Administration transmet au poste Ventes le catalogue commercial (sans prix d'achat ni fournisseur) et une projection des quantités disponibles. Le poste Ventes transmet à Administration des instantanés de clients, commandes, factures, paiements et retours. Le prix de vente doit être renseigné et validé sur le poste Administration.
+
+Si l'adresse IP privée du poste change, redémarrez son application pour réinitialiser l'écoute réseau. Les deux bases SQLite restent séparées.
+
+**Limite importante :** la synchronisation actuelle transporte des instantanés de clés de stockage. Elle ne remplace pas encore la synchronisation transactionnelle normalisée ni un test réel sur deux ordinateurs. Les conflits et erreurs de séquence doivent être examinés ; ne l'utilisez pas encore pour des opérations commerciales critiques.
+
 ## État des fonctionnalités et limites
 
 - Interface React + Vite intégrée dans Electron, avec thème visuel Neon unifié.
