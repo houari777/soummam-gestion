@@ -187,6 +187,13 @@ app.whenReady().then(() => {
   database = openDatabase(app.getPath('userData'));
   ipcMain.handle('soummam:database-status', () => database.getStatus());
   ipcMain.handle('soummam:storage:all', () => database.storage.all());
+  ipcMain.handle('soummam:storage:seed-if-empty', (_event, entries) => {
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries) || Object.keys(entries).length > 5000) throw new TypeError('Invalid legacy storage snapshot');
+    for (const [key, value] of Object.entries(entries)) {
+      if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid legacy storage entry');
+    }
+    return database.storage.seedIfEmpty(entries);
+  });
   ipcMain.handle('soummam:storage:set', (_event, key, value) => {
     if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid local storage entry');
     database.storage.set(key, value);
