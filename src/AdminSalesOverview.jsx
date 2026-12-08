@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import { BarChart3, FileText, Users, Wallet } from 'lucide-react';
+import { BarChart3, FileText, Users, Wallet, ClipboardCheck } from 'lucide-react';
 
 const read = key => {
   try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; }
@@ -17,6 +17,11 @@ export default function AdminSalesOverview({ language = 'ar' }) {
   const [payments, setPayments] = useState(() => read('soummam-replica-sales-payments-v1'));
   const [returns, setReturns] = useState(() => read('soummam-replica-sales-returns-v1'));
   const [creditNotes, setCreditNotes] = useState(() => read('soummam-replica-sales-credit-notes-v1'));
+  const [inspections, setInspections] = useState([]);
+  const [inspectionReturn, setInspectionReturn] = useState(null);
+  const [inspectionDraft, setInspectionDraft] = useState([]);
+  const [inspectionNotice, setInspectionNotice] = useState('');
+  const [inspectionBusy, setInspectionBusy] = useState(false);
 
   useEffect(() => {
     const unsubscribe = window.soummamDesktop?.sync?.onProjectionUpdated?.(({ targetKey, value }) => {
@@ -33,6 +38,55 @@ export default function AdminSalesOverview({ language = 'ar' }) {
     });
     return () => unsubscribe?.();
   }, []);
+
+  useEffect(() => {
+    let active=true;
+    window.soummamDesktop?.inventory?.customerReturnInspections?.(500)
+      .then(rows=>{if(active&&Array.isArray(rows))setInspections(rows);})
+      .catch(error=>console.error('[SOUMMAM] Customer return inspection history unavailable:',error));
+    return ()=>{active=false;};
+  }, []);
+
+  const beginInspection = row => {
+    setInspectionReturn(row);
+    setInspectionDraft((row.lines||[]).map((line,index)=>({
+      lineIndex:Number.isInteger(Number(line.lineIndex))?Number(line.lineIndex):index,
+      code:String(line.code||''),name:String(line.name||''),
+      returnedQuantity:Number(line.quantity)||0,
+      acceptedQuantity:Number(line.quantity)||0,rejectedQuantity:0,
+      unitCostMinor:'',lotNumber:'CR-'+String(row.number||row.id).replace(/[^A-Za-z0-9-]/g,'-')+'-'+index,
+      expiryDate:''
+    })));
+    setInspectionNotice('');
+  };
+  const updateInspectionLine = (index,field,value) => setInspectionDraft(current=>current.map((line,i)=>i===index?{...line,[field]:value}:line));
+  const submitInspection = async () => {
+    if(!inspectionReturn||!window.soummamDesktop?.inventory?.inspectCustomerReturn)return;
+    for(const line of inspectionDraft){
+      const accepted=Number(line.acceptedQuantity),rejected=Number(line.rejectedQuantity);
+      if(!Number.isFinite(accepted)||!Number.isFinite(rejected)||accepted<0||rejected<0||
+        Math.abs(accepted+rejected-line.returnedQuantity)>1e-8){
+        setInspectionNotice(tx('Accepted + rejected quantities must equal the returned quantity for every item.','يجب أن يساوي مجموع المقبول والمرفوض كمية كل مادة مرتجعة.'));return;
+      }
+      if(accepted>0&&(!Number.isSafeInteger(Number(line.unitCostMinor))||Number(line.unitCostMinor)<0)){
+        setInspectionNotice(tx('Enter the unit purchase cost in centimes for every accepted item.','أدخل تكلفة الوحدة بالسنتيم لكل مادة مقبولة.'));return;
+      }
+    }
+    setInspectionBusy(true);setInspectionNotice('');
+    try{
+      const result=await window.soummamDesktop.inventory.inspectCustomerReturn({
+        returnId:String(inspectionReturn.id),returnNumber:String(inspectionReturn.number),
+        documentDate:new Date().toISOString().slice(0,10),notes:'Physical inspection of customer return',
+        lines:inspectionDraft.map(line=>({...line,acceptedQuantity:Number(line.acceptedQuantity),rejectedQuantity:Number(line.rejectedQuantity),unitCostMinor:Number(line.unitCostMinor||0)}))
+      });
+      const rows=await window.soummamDesktop.inventory.customerReturnInspections(500);
+      setInspections(rows);
+      setInspectionNotice(result.alreadyInspected?tx('This return was already inspected; no stock was added again.','سبق فحص هذا الإرجاع ولم تتم إضافة المخزون مرة أخرى.'):
+        tx('Inspection saved. Accepted quantities entered the Administration inventory; rejected quantities were recorded without stock entry.','تم حفظ الفحص. أُدخلت الكميات المقبولة إلى مخزون الإدارة وسُجلت المرفوضة دون إضافتها للمخزون.'));
+      setInspectionReturn(null);setInspectionDraft([]);
+    }catch(error){setInspectionNotice(tx('Could not save inspection: ','تعذر حفظ الفحص: ')+String(error?.message||error));}
+    finally{setInspectionBusy(false);}
+  };
 
   const billed = invoices.reduce((sum, invoice) => sum + Number(invoice.total || 0), 0);
   const collected = payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
@@ -59,14 +113,30 @@ export default function AdminSalesOverview({ language = 'ar' }) {
       <section className="purchase-panel">
         <div className="purchase-list-head"><h3>{tx('Retours clients à contrôler','مرتجعات الزبائن للمراجعة والفحص')}</h3><span>{returns.length} {tx('retours','إرجاع')}</span></div>
         {!returns.length ? <p className="purchase-empty">{tx('Aucun retour client synchronisé.','لا توجد مرتجعات زبائن متزامنة بعد.')}</p> :
-          <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('N° retour','رقم الإرجاع')}</th><th>{tx('Date','التاريخ')}</th><th>{tx('Client','الزبون')}</th><th>{tx('Facture','الفاتورة')}</th><th>{tx('Articles','المواد')}</th><th>{tx('Avoir','إشعار دائن')}</th><th>{tx('Contrôle stock','حالة المخزون')}</th></tr></thead><tbody>
+          <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('N° retour','رقم الإرجاع')}</th><th>{tx('Date','التاريخ')}</th><th>{tx('Client','الزبون')}</th><th>{tx('Facture','الفاتورة')}</th><th>{tx('Articles','المواد')}</th><th>{tx('Avoir','إشعار دائن')}</th><th>{tx('Contrôle stock','حالة المخزون')}</th><th>{tx('Action','الإجراء')}</th></tr></thead><tbody>
             {[...returns].sort((a,b)=>String(b.createdAt||b.date||'').localeCompare(String(a.createdAt||a.date||''))).slice(0,30).map(row=>{
               const client=customers.find(item=>String(item.id)===String(row.customerId));
               const credit=creditNotes.find(item=>String(item.returnId)===String(row.id));
-              return <tr key={row.id}><td><b>{row.number||'—'}</b></td><td>{row.date||'—'}</td><td>{client?.name||row.customerId||'—'}</td><td>{row.invoiceNumber||'—'}</td><td>{(row.lines||[]).map(line=>line.name+' × '+line.quantity).join('، ')}</td><td>{credit?money(credit.total):'—'}</td><td>{tx('Inspection pending','بانتظار الفحص')}</td></tr>;
+              const inspection=inspections.find(item=>String(item.returnId)===String(row.id));
+              return <tr key={row.id}><td><b>{row.number||'—'}</b></td><td>{row.date||'—'}</td><td>{client?.name||row.customerId||'—'}</td><td>{row.invoiceNumber||'—'}</td><td>{(row.lines||[]).map(line=>line.name+' × '+line.quantity).join('، ')}</td><td>{credit?money(credit.total):'—'}</td><td>{inspection?tx('Inspected','تم الفحص')+' · '+inspection.acceptedQuantity+'/'+(inspection.acceptedQuantity+inspection.rejectedQuantity):tx('Pending','بانتظار الفحص')}</td><td>{inspection?<span>{tx('Completed','مكتمل')}</span>:<button type="button" className="purchase-button" onClick={()=>beginInspection(row)}><ClipboardCheck size={15}/>{tx('Inspect','فحص')}</button>}</td></tr>;
             })}
           </tbody></table></div>}
       </section>
+      {inspectionReturn&&<section className="purchase-panel">
+        <div className="purchase-list-head"><h3>{tx('Physical inspection','الفحص الفعلي للمرتجع')} · {inspectionReturn.number}</h3><button type="button" className="purchase-button" onClick={()=>{setInspectionReturn(null);setInspectionDraft([]);}}>{tx('Cancel','إلغاء')}</button></div>
+        <p className="purchase-footnote">{tx('For each line, accepted + rejected must equal the returned quantity. Accepted goods create a receipt lot; rejected goods are recorded but never added to stock. Enter unit cost in centimes.','لكل مادة يجب أن يساوي المقبول + المرفوض الكمية المرتجعة. المواد المقبولة تنشئ دفعة استلام، والمرفوضة تسجل دون دخول المخزون. أدخل تكلفة الوحدة بالسنتيم.')}</p>
+        <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Item','المادة')}</th><th>{tx('Returned','المرتجع')}</th><th>{tx('Accepted','المقبول')}</th><th>{tx('Rejected','المرفوض')}</th><th>{tx('Unit cost (centimes)','التكلفة (سنتيم)')}</th><th>{tx('Lot','رقم الدفعة')}</th><th>{tx('Expiry','الصلاحية')}</th></tr></thead><tbody>
+        {inspectionDraft.map((line,index)=><tr key={line.lineIndex}><td><b>{line.name}</b><small>{line.code}</small></td><td>{line.returnedQuantity}</td>
+          <td><input aria-label="Accepted quantity" type="number" min="0" max={line.returnedQuantity} step="0.001" value={line.acceptedQuantity} onChange={e=>updateInspectionLine(index,'acceptedQuantity',e.target.value)} style={{width:86}}/></td>
+          <td><input aria-label="Rejected quantity" type="number" min="0" max={line.returnedQuantity} step="0.001" value={line.rejectedQuantity} onChange={e=>updateInspectionLine(index,'rejectedQuantity',e.target.value)} style={{width:86}}/></td>
+          <td><input aria-label="Unit cost in centimes" type="number" min="0" step="1" value={line.unitCostMinor} onChange={e=>updateInspectionLine(index,'unitCostMinor',e.target.value)} style={{width:110}}/></td>
+          <td><input aria-label="Lot number" type="text" value={line.lotNumber} onChange={e=>updateInspectionLine(index,'lotNumber',e.target.value)} style={{width:140}}/></td>
+          <td><input aria-label="Expiry date" type="date" value={line.expiryDate} onChange={e=>updateInspectionLine(index,'expiryDate',e.target.value)} /></td>
+        </tr>)}
+        </tbody></table></div>
+        <div className="purchase-actions"><button type="button" className="purchase-button primary" disabled={inspectionBusy} onClick={submitInspection}>{inspectionBusy?tx('Saving…','جارٍ الحفظ…'):tx('Confirm inspection','اعتماد الفحص وإدخال المقبول')}</button></div>
+      </section>}
+      {inspectionNotice&&<div className="purchase-notice">{inspectionNotice}</div>}
       <p className="purchase-footnote">{tx('Cette page ne permet pas de modifier une facture, un paiement ou un retour. Les retours reçus ne réintègrent pas le stock avant contrôle physique et validation sur le poste Administration.', 'هذه الصفحة لا تسمح بتعديل الفواتير أو التحصيلات أو المرتجعات. لا تعود المنتجات إلى المخزون قبل فحصها فعلياً واعتمادها من جهاز الإدارة.')}</p>
     </div>
   </LanguageBoundary>;
