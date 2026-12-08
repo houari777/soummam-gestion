@@ -17,6 +17,7 @@ export default function AdminSalesOverview({ language = 'ar' }) {
   const [payments, setPayments] = useState(() => read('soummam-replica-sales-payments-v1'));
   const [returns, setReturns] = useState(() => read('soummam-replica-sales-returns-v1'));
   const [creditNotes, setCreditNotes] = useState(() => read('soummam-replica-sales-credit-notes-v1'));
+  const [creditApplications, setCreditApplications] = useState(() => read('soummam-replica-sales-credit-applications-v1'));
   const [inspections, setInspections] = useState([]);
   const [inspectionReturn, setInspectionReturn] = useState(null);
   const [inspectionDraft, setInspectionDraft] = useState([]);
@@ -34,6 +35,7 @@ export default function AdminSalesOverview({ language = 'ar' }) {
         if (targetKey === 'soummam-replica-sales-payments-v1') setPayments(parsed);
         if (targetKey === 'soummam-replica-sales-returns-v1') setReturns(parsed);
         if (targetKey === 'soummam-replica-sales-credit-notes-v1') setCreditNotes(parsed);
+        if (targetKey === 'soummam-replica-sales-credit-applications-v1') setCreditApplications(parsed);
       } catch (error) { console.error('[SOUMMAM] Invalid sales management projection:', error); }
     });
     return () => unsubscribe?.();
@@ -109,6 +111,13 @@ export default function AdminSalesOverview({ language = 'ar' }) {
       <section className="billing-kpis">
         <div><small>{tx('Retours clients reçus','مرتجعات الزبائن المستلمة')}</small><b>{returns.length}</b><FileText size={18}/></div>
         <div><small>{tx('Total des avoirs','إجمالي إشعارات الدائن')}</small><b>{money(creditNotes.reduce((sum,row)=>sum+Number(row.total||0),0))}</b><Wallet size={18}/></div>
+      </section>
+      <section className="purchase-panel">
+        <div className="purchase-list-head"><h3>{tx('Customer credit allocations','تسويات إشعارات الدائن')}</h3><span>{creditApplications.length} {tx('allocations','تسوية')}</span></div>
+        {!creditApplications.length?<p className="purchase-empty">{tx('No credit allocations received.','لم تصل تسويات أرصدة دائنة بعد.')}</p>:
+          <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Date','التاريخ')}</th><th>{tx('Customer','الزبون')}</th><th>{tx('Credit note','إشعار الدائن')}</th><th>{tx('Target invoice','الفاتورة المستفيدة')}</th><th>{tx('Amount','المبلغ')}</th><th>{tx('Reference','المرجع')}</th></tr></thead><tbody>
+            {[...creditApplications].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,50).map(row=><tr key={row.id}><td>{row.date||'—'}</td><td>{customers.find(c=>String(c.id)===String(row.customerId))?.name||row.customerId||'—'}</td><td>{row.creditNumber||'—'}</td><td>{row.targetInvoiceNumber||'—'}</td><td><b>{money(row.amount)}</b></td><td>{row.reference||'—'}</td></tr>)}
+          </tbody></table></div>}
       </section>
       <section className="purchase-panel">
         <div className="purchase-list-head"><h3>{tx('Retours clients à contrôler','مرتجعات الزبائن للمراجعة والفحص')}</h3><span>{returns.length} {tx('retours','إرجاع')}</span></div>
