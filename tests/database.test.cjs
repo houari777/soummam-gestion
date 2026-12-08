@@ -24,16 +24,18 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   assert.equal(status.openConflicts, 0);
 
   const tables = store.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name);
-  for (const table of ['app_meta','audit_log','sync_outbox','sync_inbox','sync_peers','sync_conflicts']) {
+  for (const table of ['app_kv_store','app_meta','audit_log','sync_outbox','sync_inbox','sync_peers','sync_conflicts']) {
     assert.ok(tables.includes(table), 'missing table: ' + table);
   }
 });
 
 test('outbox prevents duplicate origin sequence numbers', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-db-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const store = openDatabase(dir);
-  t.after(() => store.close());
+  t.after(() => {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 
   const insert = store.db.prepare(`
     INSERT INTO sync_outbox(
