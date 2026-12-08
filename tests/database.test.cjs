@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 5);
+  assert.equal(status.schemaVersion, 6);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -409,4 +409,39 @@ test('inventory write operations are restricted to the Administration workstatio
   assert.throws(() => store.inventory.receive({ documentNumber: 'R', lines: [] }), /Only Administration/);
   assert.throws(() => store.inventory.issue({ documentNumber: 'I', lines: [] }), /Only Administration/);
   assert.throws(() => store.inventory.adjustStock({ documentNumber: 'C', code: 'X', physicalQuantity: 0 }), /Only Administration/);
+});
+
+
+test('normalized product catalogue migrates legacy prices and preserves private commercial fields', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-catalogue-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  const legacy=[{id:'P-1',code:'A1',barcode:'123',name:'Product A',format:'1L',pack:'12',unit:'Carton',referencePrice:120,salePrice:150,lastPrice:80,supplier:'Supplier Private'}];
+  store.storage.set('soummam-nomenclature-v1',JSON.stringify(legacy));
+  assert.deepEqual(store.inventory.migrateLegacyCatalog(),{migrated:true,imported:1,sourceCount:1,legacyPreserved:true});
+  assert.deepEqual(store.inventory.migrateLegacyCatalog(),{migrated:false,alreadyMigrated:true,imported:0});
+  const item=store.inventory.catalogItems()[0];
+  assert.equal(item.code,'A1'); assert.equal(item.referencePriceMinor,12000);
+  assert.equal(item.salePriceMinor,15000); assert.equal(item.lastPurchasePriceMinor,8000);
+  assert.equal(item.supplier,'Supplier Private');
+  const saved=store.inventory.saveCatalog([{...legacy[0],salePrice:160}]);
+  assert.equal(saved[0].salePriceMinor,16000);
+  const event=store.sync.pending().at(-1);
+  const projected=JSON.parse(event.payload.value)[0];
+  assert.equal(projected.salePrice,160);
+  assert.equal('referencePrice' in projected,false);
+  assert.equal('lastPrice' in projected,false);
+  assert.equal('supplier' in projected,false);
+});
+
+test('product catalogue writes are restricted to Administration and reject duplicate codes', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-catalogue-role-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  assert.throws(()=>store.inventory.saveCatalog([{code:'A',name:'Item'}]),/Only Administration/);
+  store.setWorkstationRole('admin');
+  assert.throws(()=>store.inventory.saveCatalog([{code:'A',name:'One'},{code:'a',name:'Two'}]),/Duplicate product code/);
+  assert.equal(store.inventory.catalogItems().length,0);
 });
