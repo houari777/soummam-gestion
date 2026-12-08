@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, dialog } from 'electron';
+import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
@@ -10,6 +10,12 @@ let database;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow;
+
+function assertTrustedRenderer(event) {
+  const url = event.senderFrame?.url || event.sender.getURL();
+  const trusted = app.isPackaged ? url.startsWith('file://') : /^http:\/\/127\.0\.0\.1:5173\//.test(url);
+  if (!trusted) throw new Error('Untrusted renderer origin');
+}
 
 async function backupData() {
   if (!mainWindow) return;
@@ -140,6 +146,14 @@ function createWindow() {
       sandbox: true
     }
   });
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/(web\.whatsapp\.com|wa\.me)\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const trusted = app.isPackaged ? url.startsWith('file://') : /^http:\/\/127\.0\.0\.1:5173\//.test(url);
+    if (!trusted) event.preventDefault();
+  });
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
     console.error('[Soummam] did-fail-load:', { errorCode, errorDescription, validatedURL });
@@ -152,7 +166,6 @@ function createWindow() {
   });
   mainWindow.webContents.once('did-finish-load', () => {
     createAutomaticBackup();
-    if (app.isPackaged) mainWindow.webContents.openDevTools({ mode: 'detach' });
   });
   if (!app.isPackaged && process.env.VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
@@ -167,16 +180,18 @@ function createWindow() {
 app.whenReady().then(() => {
   app.setAppUserModelId('dz.houari.soummamgestion');
   database = openDatabase(app.getPath('userData'));
-  ipcMain.handle('soummam:database-status', () => database.getStatus());
-  ipcMain.handle('soummam:storage:all', () => database.storage.all());
-  ipcMain.handle('soummam:storage:seed-if-empty', (_event, entries) => {
+  ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
+  ipcMain.handle('soummam:storage:all', event => { assertTrustedRenderer(event); return database.storage.all(); });
+  ipcMain.handle('soummam:storage:seed-if-empty', (event, entries) => {
+    assertTrustedRenderer(event);
     if (!entries || typeof entries !== 'object' || Array.isArray(entries) || Object.keys(entries).length > 5000) throw new TypeError('Invalid legacy storage snapshot');
     for (const [key, value] of Object.entries(entries)) {
       if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid legacy storage entry');
     }
     return database.storage.seedIfEmpty(entries);
   });
-  ipcMain.handle('soummam:storage:replace-all', (_event, entries) => {
+  ipcMain.handle('soummam:storage:replace-all', (event, entries) => {
+    assertTrustedRenderer(event);
     if (!entries || typeof entries !== 'object' || Array.isArray(entries) || Object.keys(entries).length > 5000) throw new TypeError('Invalid storage snapshot');
     for (const [key, value] of Object.entries(entries)) {
       if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid storage entry');
@@ -184,18 +199,20 @@ app.whenReady().then(() => {
     database.storage.replaceAll(entries);
     return true;
   });
-  ipcMain.handle('soummam:storage:set', (_event, key, value) => {
+  ipcMain.handle('soummam:storage:set', (event, key, value) => {
+    assertTrustedRenderer(event);
     if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid local storage entry');
     database.storage.set(key, value);
     return true;
   });
-  ipcMain.handle('soummam:storage:remove', (_event, key) => {
+  ipcMain.handle('soummam:storage:remove', (event, key) => {
+    assertTrustedRenderer(event);
     if (typeof key !== 'string' || !key || key.length > 240) throw new TypeError('Invalid local storage key');
     database.storage.remove(key);
     return true;
   });
-  ipcMain.handle('soummam:storage:clear', () => { database.storage.clear(); return true; });
-  ipcMain.handle('soummam:workstation:set-role', (_event, role) => database.setWorkstationRole(role));
+  ipcMain.handle('soummam:storage:clear', event => { assertTrustedRenderer(event); database.storage.clear(); return true; });
+  ipcMain.handle('soummam:workstation:set-role', (event, role) => { assertTrustedRenderer(event); return database.setWorkstationRole(role); });
   installMenu();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
