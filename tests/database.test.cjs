@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 6);
+  assert.equal(status.schemaVersion, 7);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -474,4 +474,37 @@ test('supplier receipt updates private last purchase cost without leaking it to 
   assert.equal('lastPrice' in publicProduct,false);
   assert.equal('supplier' in publicProduct,false);
   assert.equal('lastPurchasePriceMinor' in publicProduct,false);
+});
+
+
+test('supplier records migrate from legacy storage once and remain private to Administration', t => {
+  const adminDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-suppliers-admin-'));
+  const salesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-suppliers-sales-'));
+  const admin = openDatabase(adminDir);
+  const sales = openDatabase(salesDir);
+  t.after(() => { admin.close(); sales.close(); fs.rmSync(adminDir,{recursive:true,force:true}); fs.rmSync(salesDir,{recursive:true,force:true}); });
+  admin.setWorkstationRole('admin');
+  sales.setWorkstationRole('sales');
+  const legacy = [{id:101,name:'Fournisseur A',phone:'0550000000',address:'Bechar',taxId:'NIF-1'}];
+  const raw = JSON.stringify(legacy);
+  admin.storage.set('soummam-suppliers-v1', raw);
+  assert.deepEqual(admin.inventory.suppliers.migrateLegacy(), {migrated:true,imported:1,sourceCount:1,legacyPreserved:true});
+  assert.equal(admin.inventory.suppliers.list()[0].name, 'Fournisseur A');
+  assert.equal(admin.storage.all().find(x=>x.storage_key==='soummam-suppliers-v1').storage_value, raw);
+  assert.deepEqual(admin.inventory.suppliers.migrateLegacy(), {migrated:false,alreadyMigrated:true,imported:0});
+  assert.throws(() => sales.inventory.suppliers.list(), /only on Administration/);
+  assert.deepEqual(sales.inventory.suppliers.migrateLegacy(), {skipped:true,reason:'not-admin'});
+});
+
+test('supplier snapshot save validates names, updates rows and soft-deletes without erasing history', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-suppliers-save-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir,{recursive:true,force:true}); });
+  store.setWorkstationRole('admin');
+  assert.deepEqual(store.inventory.suppliers.save([{id:'s-1',name:'Supplier One',phone:'0555',taxId:'NIF'}]), {saved:1});
+  assert.equal(store.inventory.suppliers.list()[0].taxId, 'NIF');
+  assert.throws(() => store.inventory.suppliers.save([{id:'s-2',name:'  ' }]), /Supplier name is required/);
+  assert.throws(() => store.inventory.suppliers.save([{id:'s-2',name:'Duplicate'},{id:'s-3',name:'duplicate'}]), /Duplicate supplier name/);
+  assert.deepEqual(store.inventory.suppliers.save([]), {saved:0});
+  assert.equal(store.inventory.suppliers.list()[0].active, 0);
 });
