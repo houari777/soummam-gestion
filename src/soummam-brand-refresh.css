@@ -1,0 +1,148 @@
+/* SOUMMAM Dairy Brand Refresh — approved visual direction */
+:root{
+  --dairy-ink:#173d57;
+  --dairy-blue:#087fbd;
+  --dairy-blue-deep:#075c9c;
+  --dairy-sky:#eaf7ff;
+  --dairy-line:#cfe5f0;
+  --dairy-green:#27934f;
+  --dairy-amber:#ef9b19;
+  --dairy-purple:#7951bf;
+  --dairy-shadow:0 9px 26px rgba(25,91,128,.10);
+}
+html,body{font-family:'Tajawal','Segoe UI',sans-serif!important;background:#f1f8fc!important;color:var(--dairy-ink)!important}
+body{background:radial-gradient(ellipse at 80% 0%,#dff4ff 0,transparent 34%),linear-gradient(180deg,#f8fcff,#edf6fb)!important}
+.app-shell{background:transparent!important}
+.sidebar{
+  width:286px!important;padding:20px 15px 16px!important;
+  background:linear-gradient(180deg,#fff 0%,#f2f9fd 100%)!important;
+  border-inline-end:1px solid #cfe4ef!important;box-shadow:7px 0 24px rgba(20,88,125,.08)!important
+}
+.brand{padding:8px 9px 20px!important;gap:12px!important}
+.brand-mark{width:52px!important;height:52px!important;border-radius:16px!important;background:linear-gradient(145deg,#dff7ff,#b8e9f5)!important;color:#087eb0!important;border:1px solid #a9dce9!important;box-shadow:0 5px 15px #1486ae1c!important}
+.brand-copy strong{font-size:19px!important;letter-spacing:.08em!important;color:#086ba3!important}
+.brand-copy span{font-size:11px!important;line-height:1.5!important;color:#587c90!important;letter-spacing:0!important}
+.workspace-label{font-size:12px!important;font-weight:800!important;color:#5d8093!important;padding:8px 10px!important}
+.workspace-switch{gap:7px!important;padding:5px!important;border-radius:13px!important;background:#eaf5fa!important}
+.workspace-option{font-size:14px!important;min-height:46px!important;border-radius:10px!important}
+.module-search{height:43px!important;border-radius:11px!important;background:#fff!important;border-color:#cfe3ed!important}
+.module-search input{font-size:14px!important}
+.nav-list{gap:5px!important;padding:4px 0!important}
+.nav-item{min-height:46px!important;padding:10px 13px!important;border-radius:10px!important;font-size:15px!important;font-weight:650!important}
+.nav-item svg{width:20px!important;height:20px!important;flex:none}
+.nav-item.active{background:linear-gradient(100deg,#dff3fb,#f2faff)!important;border:1px solid #b9e0ef!important;box-shadow:inset 4px 0 0 #0b8fc2,0 3px 10px #087eae12!important}
+.sidebar-bottom{padding-top:12px!important}
+.offline-indicator{font-size:13px!important;font-weight:700!important}
+.language-switch{border-radius:10px!important;padding:4px!important}
+.language-switch button{font-size:13px!important;min-height:34px!important}
+.version{font-size:10px!important}
+.main-area{min-width:0!important}
+.topbar{
+  min-height:78px!important;height:auto!important;padding:12px 30px!important;
+  background:linear-gradient(105deg,#eaf8ff 0%,#fff 36%,#e7f5ff 100%)!important;
+  border-bottom:1px solid #cfe5f0!important;box-shadow:0 4px 16px rgba(24,90,125,.06)!important
+}
+.breadcrumb{font-size:14px!important;font-weight:750!important;color:#145579!important}
+.topbar-right{gap:13px!important}
+.local-chip{font-size:12px!important;padding:9px 13px!important;border-radius:99px!important}
+.avatar{width:39px!important;height:39px!important;background:linear-gradient(145deg,#dff4fc,#bde6f1)!important;color:#086c9e!important;font-size:15px!important;border:1px solid #b8deeb!important}
+.page-content{max-width:1720px!important;padding:25px 30px 24px!important}
+.page-heading{margin-bottom:20px!important;align-items:center!important}
+.page-heading h1{font-size:clamp(27px,2.3vw,36px)!important;color:#12496d!important;letter-spacing:0!important}
+.page-heading p{font-size:15px!important;line-height:1.7!important}
+.eyebrow{font-size:12px!important;font-weight:850!important;color:#1684ad!important;letter-spacing:.08em!important}
+.date-pill{font-size:13px!important;padding:11px 15px!important;border-radius:11px!important}
+.welcome-card{
+  min-height:300px!important;padding:34px 38px!important;border-radius:20px!important;
+  background:linear-gradient(105deg,rgba(232,248,255,.98),rgba(255,255,255,.92) 55%,rgba(222,244,252,.96))!important;
+  border:1px solid #c7e5f1!important;box-shadow:var(--dairy-shadow)!important
+}
+.welcome-copy h2{font-size:clamp(28px,2.5vw,39px)!important;color:#075b9b!important;line-height:1.35!important}
+.welcome-copy h2 em{color:#0a82bd!important}
+.welcome-copy p{font-size:16px!important;line-height:1.85!important;color:#476f85!important}
+.welcome-tag{font-size:13px!important;padding:8px 12px!important;border-radius:99px!important}
+.welcome-art{width:46%!important;right:3%!important;background:url('/assets/dairy-products-hero.svg') center/contain no-repeat!important;animation:dairyFloat 7s ease-in-out infinite}
+.welcome-art .art-ring,.welcome-art .art-box{display:none!important}
+.art-pill{font-size:13px!important;padding:10px 13px!important;border-radius:11px!important}
+.primary-btn{font-size:15px!important;min-height:48px!important;padding:12px 19px!important;border-radius:10px!important;background:linear-gradient(135deg,#0799c8,#086aa8)!important;box-shadow:0 7px 16px #087eae2b!important}
+.section-heading{margin:25px 0 14px!important}
+.section-heading h3,.panel-heading h3{font-size:19px!important;color:#164a68!important}
+.section-heading p,.panel-heading p{font-size:14px!important}
+.stats-grid{gap:15px!important}
+.stat-card{min-height:138px!important;padding:18px 19px!important;border-radius:15px!important;box-shadow:var(--dairy-shadow)!important}
+.stat-icon{width:42px!important;height:42px!important;border-radius:12px!important}
+.stat-label{font-size:14px!important;font-weight:700!important}
+.stat-value{font-size:clamp(24px,2vw,31px)!important;font-weight:900!important;color:#164d6d!important}
+.stat-note{font-size:13px!important}
+.lower-grid{gap:15px!important;margin-top:17px!important}
+.panel{padding:20px!important;border-radius:15px!important;box-shadow:var(--dairy-shadow)!important}
+.quick-grid{gap:10px!important}
+.quick-action{min-height:52px!important;padding:12px!important;border-radius:11px!important;font-size:14px!important}
+.quick-action span{width:36px!important;height:36px!important;border-radius:10px!important}
+.integrity-row{padding:12px 0!important}
+.integrity-row b{font-size:14px!important}.integrity-row small{font-size:12px!important;line-height:1.6!important}
+footer{font-size:12px!important;padding:23px 0 8px!important}
+.module-placeholder{border-radius:16px!important}
+.module-language-boundary{font-size:15px!important;color:#214b62!important}
+.module-language-boundary [class$="-wrap"]{gap:15px!important}
+.module-language-boundary [class*="-toolbar"],.module-language-boundary [class*="-head"]{gap:12px!important}
+.module-language-boundary [class*="-panel"],.module-language-boundary [class*="-card"],.module-language-boundary [class*="-form"],.module-language-boundary [class*="-intro"]{
+  border-radius:14px!important;box-shadow:0 5px 18px rgba(27,87,115,.065)!important
+}
+.module-language-boundary button,.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{
+  font-family:inherit!important;font-size:14px!important;min-height:42px!important;border-radius:9px!important
+}
+.module-language-boundary button{font-weight:650!important}
+.module-language-boundary table{font-size:14px!important;border-collapse:separate!important;border-spacing:0!important}
+.module-language-boundary th{font-size:13px!important;font-weight:850!important;padding:13px 12px!important;background:#eaf6fb!important;color:#245c78!important}
+.module-language-boundary td{font-size:14px!important;padding:12px!important;line-height:1.55!important}
+.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{border:1px solid #c7dce7!important;color:#214b62!important;background:#fff!important}
+.module-language-boundary input:focus,.module-language-boundary select:focus,.module-language-boundary textarea:focus{outline:3px solid #8bd4e8!important;outline-offset:1px!important;border-color:#188eb7!important}
+.module-language-boundary [class*="-primary"],.module-language-boundary [class$="-primary"],.module-language-boundary button.primary,.module-language-boundary .purchase-primary,.module-language-boundary .nom-btn.primary{
+  background:linear-gradient(135deg,#139bc5,#0874ad)!important;color:#fff!important;border:1px solid #0d83b5!important;box-shadow:0 4px 12px #0b83b51c!important
+}
+.module-language-boundary [class*="-secondary"],.module-language-boundary button.secondary,.module-language-boundary .purchase-secondary,.module-language-boundary .nom-btn.light{
+  background:#eff9fd!important;color:#0875a4!important;border:1px solid #c6e5f0!important
+}
+.module-language-boundary [class*="-tabs"]{background:#eaf5fa!important;border:1px solid #d5e9f1!important;border-radius:11px!important;padding:5px!important}
+.module-language-boundary [class*="-tabs"] button{min-height:42px!important;border-radius:9px!important}
+.module-language-boundary [class*="-tabs"] .active,.module-language-boundary [class*="-tabs"] .chosen{background:#fff!important;color:#0878a8!important;box-shadow:0 2px 8px #0b70951a!important}
+.module-language-boundary [class*="-table"],.module-language-boundary [class*="-table-scroll"]{border:1px solid #d7e7ef!important;border-radius:13px!important;overflow:auto!important;background:#fff!important}
+.module-language-boundary tbody tr:nth-child(even){background:#f7fbfd!important}
+.module-language-boundary tbody tr:hover{background:#edf8fc!important}
+.module-language-boundary [class*="-summary"]>div,.module-language-boundary [class*="-stats"]>div,.module-language-boundary [class*="-kpis"]>div{border-radius:12px!important;padding:14px!important}
+.salesdash-wrap:before{
+  content:"منتجات ألبان عالية الجودة  •  صومام معكم دائماً";
+  display:flex;align-items:flex-start;justify-content:flex-start;
+  min-height:170px;margin:0 0 18px;padding:24px 28px;
+  border:1px solid #cbe7f1;border-radius:18px;
+  background:linear-gradient(90deg,rgba(226,246,255,.97),rgba(255,255,255,.28)),url('/assets/dairy-products-hero.svg') center/cover no-repeat;
+  color:#075b9b;font-size:clamp(22px,2.3vw,32px);font-weight:900;
+  text-shadow:0 1px #fff;box-shadow:var(--dairy-shadow)
+}
+.salesdash-head{padding:15px 18px!important;background:#fff!important;border:1px solid #d8eaf1!important;border-radius:13px!important}
+.salesdash-kpis{gap:13px!important}
+.salesdash-kpis article{border-radius:14px!important;border:1px solid #d6e8f0!important;box-shadow:var(--dairy-shadow)!important;padding:17px!important;background:linear-gradient(145deg,#fff,#f1f9fc)!important}
+.salesdash-kpis article:nth-child(4n+1){border-top:4px solid #27934f!important}
+.salesdash-kpis article:nth-child(4n+2){border-top:4px solid #1598c7!important}
+.salesdash-kpis article:nth-child(4n+3){border-top:4px solid #ef9b19!important}
+.salesdash-kpis article:nth-child(4n){border-top:4px solid #7951bf!important}
+.salesdash-kpis article b{font-size:25px!important;color:#174d6d!important}
+.salesdash-kpis article small,.salesdash-kpis article em{font-size:13px!important}
+@keyframes dairyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+@media(max-width:1050px){.sidebar{width:260px!important}.page-content{padding:22px 20px!important}.welcome-card{min-height:250px!important}}
+@media(max-width:700px){
+  .sidebar{width:285px!important}
+  .page-content{padding:18px 13px!important}
+  .topbar{padding:10px 13px!important;min-height:62px!important}
+  .page-heading{align-items:flex-start!important;gap:10px!important}
+  .page-heading h1{font-size:25px!important}
+  .welcome-card{padding:22px!important;min-height:250px!important}
+  .welcome-art{opacity:.28!important;width:60%!important;right:-8%!important}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  .stat-card{padding:13px!important;min-height:125px!important}
+  .stat-value{font-size:22px!important}
+  .salesdash-wrap:before{min-height:130px;padding:17px;font-size:20px!important;background-position:center!important}
+  .salesdash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
