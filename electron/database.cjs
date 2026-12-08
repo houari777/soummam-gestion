@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -213,6 +213,30 @@ function openDatabase(userDataPath) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS inventory_supplier_returns (
+      return_id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL UNIQUE REFERENCES inventory_documents(document_id),
+      invoice_number TEXT NOT NULL,
+      supplier_id TEXT,
+      supplier_name TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      external_document TEXT NOT NULL,
+      total_minor INTEGER NOT NULL CHECK(total_minor >= 0),
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS inventory_supplier_return_lines (
+      return_line_id TEXT PRIMARY KEY,
+      return_id TEXT NOT NULL REFERENCES inventory_supplier_returns(return_id),
+      lot_id TEXT NOT NULL REFERENCES inventory_lots(lot_id),
+      item_id TEXT NOT NULL REFERENCES inventory_items(item_id),
+      code_snapshot TEXT NOT NULL,
+      name_snapshot TEXT NOT NULL,
+      lot_snapshot TEXT NOT NULL,
+      expiry_snapshot TEXT,
+      quantity REAL NOT NULL CHECK(quantity > 0),
+      unit_cost_minor INTEGER NOT NULL CHECK(unit_cost_minor >= 0)
+    );
+    CREATE INDEX IF NOT EXISTS idx_supplier_returns_created ON inventory_supplier_returns(created_at);
     CREATE TABLE IF NOT EXISTS inventory_stocktakes (
       stocktake_id TEXT PRIMARY KEY,
       document_id TEXT NOT NULL UNIQUE REFERENCES inventory_documents(document_id),
@@ -477,6 +501,50 @@ function openDatabase(userDataPath) {
         return { documentId, documentNumber, allocations };
       });
       return create();
+    },
+    returnToSupplier: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), invoiceNumber, supplierId = null, supplierName, reason = '', externalDocument, notes = '', actorId = null, lines }) => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can return stock to suppliers');
+      const docNo=String(documentNumber||'').trim();
+      const supplier=String(supplierName||'').trim();
+      const invoice=String(invoiceNumber||'').trim();
+      const external=String(externalDocument||'').trim();
+      if(!docNo||!supplier||!invoice||!external||!Array.isArray(lines)||!lines.length||lines.length>500) throw new TypeError('Return number, invoice, supplier, external document and lines are required');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const existing=db.prepare("SELECT document_id FROM inventory_documents WHERE document_type='RETURN' AND document_number=?").get(docNo);
+        if(existing) return {documentId:existing.document_id,documentNumber:docNo,alreadyReturned:true};
+        const normalized=lines.map(line=>({lotId:String(line.lotId||''),quantity:Number(line.quantity)}));
+        if(normalized.some(x=>!x.lotId||!Number.isFinite(x.quantity)||x.quantity<=0)) throw new TypeError('Invalid supplier return allocation');
+        const duplicateLots=new Set();
+        for(const line of normalized){if(duplicateLots.has(line.lotId)) throw new Error('Duplicate lot in supplier return');duplicateLots.add(line.lotId);}
+        const documentId=crypto.randomUUID(),returnId=crypto.randomUUID();
+        db.prepare("INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at) VALUES(?,'RETURN',?,?,?,?,?,?)")
+          .run(documentId,docNo,String(documentDate),supplier,String(reason)+' · '+String(notes),actorId,now);
+        const header=db.prepare('INSERT INTO inventory_supplier_returns(return_id,document_id,invoice_number,supplier_id,supplier_name,reason,external_document,total_minor,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
+        const lineInsert=db.prepare('INSERT INTO inventory_supplier_return_lines(return_line_id,return_id,lot_id,item_id,code_snapshot,name_snapshot,lot_snapshot,expiry_snapshot,quantity,unit_cost_minor) VALUES(?,?,?,?,?,?,?,?,?,?)');
+        let totalMinor=0;const allocations=[];
+        for(const line of normalized){
+          const lot=db.prepare(`SELECT l.lot_id,l.item_id,l.lot_number,l.expiry_date,l.remaining_quantity,l.unit_cost_minor,i.code,i.name
+            FROM inventory_lots l JOIN inventory_items i ON i.item_id=l.item_id WHERE l.lot_id=?`).get(line.lotId);
+          if(!lot) throw new Error('Unknown inventory lot '+line.lotId);
+          if(line.quantity>lot.remaining_quantity+1e-9) throw new Error('Return quantity exceeds remaining stock for '+lot.code+' / '+lot.lot_number);
+          db.prepare('UPDATE inventory_lots SET remaining_quantity=remaining_quantity-? WHERE lot_id=?').run(line.quantity,lot.lot_id);
+          db.prepare("INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id) VALUES(?,?,?,?,'RETURN',?,?,?,?)")
+            .run(crypto.randomUUID(),documentId,lot.lot_id,lot.item_id,line.quantity,lot.unit_cost_minor,now,actorId);
+          lineInsert.run(crypto.randomUUID(),returnId,lot.lot_id,lot.item_id,lot.code,lot.name,lot.lot_number,lot.expiry_date,line.quantity,lot.unit_cost_minor);
+          totalMinor+=Math.round(line.quantity*lot.unit_cost_minor);
+          allocations.push({lotId:lot.lot_id,code:lot.code,lotNumber:lot.lot_number,quantity:line.quantity,unitCostMinor:lot.unit_cost_minor});
+        }
+        header.run(returnId,documentId,invoice,String(supplierId||''),supplier,String(reason),external,totalMinor,now);
+        insertAudit.run(crypto.randomUUID(),actorId,'inventory.supplier_return.created','inventory_document',documentId,JSON.stringify({documentNumber:docNo,invoiceNumber:invoice,supplierName:supplier,externalDocument:external,allocations,totalMinor}),now);
+        return {documentId,returnId,documentNumber:docNo,totalMinor,allocations};
+      })();
+    },
+    supplierReturns: (limit=200) => {
+      if(getMeta.get('workstation_role')?.value!=='admin') throw new Error('Supplier return records are available only on Administration');
+      return db.prepare(`SELECT r.return_id AS id,d.document_number AS number,d.document_date AS date,r.invoice_number AS invoiceNumber,r.supplier_id AS supplierId,r.supplier_name AS supplierName,r.reason,r.external_document AS externalDocument,r.total_minor AS totalMinor,r.created_at AS createdAt,
+        (SELECT json_group_array(json_object('lotId',l.lot_id,'code',l.code_snapshot,'name',l.name_snapshot,'lot',l.lot_snapshot,'expiry',l.expiry_snapshot,'quantity',l.quantity,'unitCostMinor',l.unit_cost_minor)) FROM inventory_supplier_return_lines l WHERE l.return_id=r.return_id) AS linesJson
+        FROM inventory_supplier_returns r JOIN inventory_documents d ON d.document_id=r.document_id ORDER BY r.created_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200))).map(row=>({...row,total:Number(row.totalMinor||0)/100,allocations:JSON.parse(row.linesJson||'[]').map(x=>({...x,unitPrice:Number(x.unitCostMinor||0)/100})),status:'Enregistré'}));
     },
     adjustStock: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), code, physicalQuantity, reason = '', notes = '', actorId = null }) => {
       if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can adjust stock');
