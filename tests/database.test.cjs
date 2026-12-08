@@ -459,6 +459,12 @@ test('supplier receipt updates private last purchase cost without leaking it to 
   const product=store.inventory.catalogItems()[0];
   assert.equal(product.lastPurchasePriceMinor,8250);
   assert.equal(product.supplier,'New Supplier');
+  const lot=store.inventory.lots()[0];
+  assert.equal(lot.code,'MILK');
+  assert.equal(lot.quantity,4);
+  assert.equal(lot.remaining,4);
+  assert.equal(lot.unitPrice,82.5);
+  assert.equal(lot.supplier,'New Supplier');
   const latest=store.sync.pending().at(-1);
   const publicProduct=JSON.parse(latest.payload.value)[0];
   assert.equal(publicProduct.salePrice,130);
