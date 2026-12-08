@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, CheckCircle2, Copy, Link2, LoaderCircle, Network, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Link2, LoaderCircle, Network, RefreshCw, RotateCcw, ShieldCheck, Unplug, XCircle } from 'lucide-react';
 
 const emptyStatus = { listening: false, baseUrl: null, port: 43821, peers: [], pendingEvents: 0, openConflicts: 0 };
 
@@ -8,6 +8,7 @@ export default function SyncCenter({ language = 'ar' }) {
   const tx = (fr, arabic) => ar ? arabic : fr;
   const desktop = window.soummamDesktop;
   const [status, setStatus] = useState(emptyStatus);
+  const [conflicts, setConflicts] = useState([]);
   const [code, setCode] = useState(null);
   const [remoteUrl, setRemoteUrl] = useState('');
   const [remoteCode, setRemoteCode] = useState('');
@@ -16,8 +17,11 @@ export default function SyncCenter({ language = 'ar' }) {
 
   const refresh = useCallback(async () => {
     if (!desktop?.sync) return;
-    try { setStatus(await desktop.sync.status()); }
-    catch (error) { setNotice(String(error.message || error)); }
+    try {
+      const [nextStatus, nextConflicts] = await Promise.all([desktop.sync.status(), desktop.sync.conflicts()]);
+      setStatus(nextStatus);
+      setConflicts(Array.isArray(nextConflicts) ? nextConflicts : []);
+    } catch (error) { setNotice(String(error.message || error)); }
   }, [desktop]);
 
   useEffect(() => {
@@ -52,6 +56,19 @@ export default function SyncCenter({ language = 'ar' }) {
       setNotice(result.errors?.length
         ? result.errors.join(' · ')
         : tx('Synchronisation terminée. Événements confirmés : ' + result.acknowledged, 'اكتملت المزامنة. الأحداث المؤكدة: ' + result.acknowledged));
+      await refresh();
+    } catch (error) { setNotice(String(error.message || error)); }
+    finally { setBusy(false); }
+  };
+
+  const reviewConflict = async (conflictId, action) => {
+    setBusy(true); setNotice('');
+    try {
+      const changed = await desktop.sync.resolveConflict(conflictId, action);
+      if (!changed) throw new Error(tx('Cet élément a déjà été traité ou n’est plus disponible.', 'تمت معالجة هذا العنصر مسبقاً أو لم يعد متاحاً.'));
+      setNotice(action === 'retry'
+        ? tx('Événement remis en attente. La prochaine synchronisation le renverra.', 'أعيد الحدث إلى قائمة الانتظار وستتم إعادة إرساله في المزامنة القادمة.')
+        : tx('Événement écarté. Il ne sera plus envoyé.', 'تم استبعاد الحدث ولن يعاد إرساله.'));
       await refresh();
     } catch (error) { setNotice(String(error.message || error)); }
     finally { setBusy(false); }
@@ -96,6 +113,22 @@ export default function SyncCenter({ language = 'ar' }) {
       </div>
       {status.peers?.length ? <div className="sync-peer-list">{status.peers.map(peer=><div className="sync-peer" key={peer.peer_id}><span className="sync-peer-icon"><Activity size={17}/></span><div><b>{peer.display_name}</b><small>{peer.remote_url} · {peer.last_seen_at || tx('Jamais connecté', 'لم يتصل بعد')}</small></div><span className={peer.status==='paired'?'sync-state online':'sync-state offline'}>{peer.status}</span></div>)}</div> : <p className="sync-empty"><Unplug size={17}/>{tx('Aucun poste associé pour le moment.', 'لا يوجد جهاز مرتبط حالياً.')}</p>}
       {notice && <div className="sync-notice" role="status">{notice}</div>}
+    </section>
+    <section className="sync-panel sync-conflicts">
+      <div className="sync-panel-head"><div><span className="sync-step">04</span><h3>{tx('Événements à examiner', 'الأحداث التي تحتاج إلى مراجعة')}</h3></div><span className="sync-state offline">{conflicts.length}</span></div>
+      {!conflicts.length ? <p className="sync-empty"><CheckCircle2 size={17}/>{tx('Aucun événement en attente de révision.', 'لا توجد أحداث تنتظر المراجعة.')}</p> :
+        <div className="sync-conflict-list">{conflicts.map(conflict=><article className="sync-conflict" key={conflict.conflictId}>
+          <div className="sync-conflict-icon"><AlertTriangle size={18}/></div>
+          <div className="sync-conflict-body">
+            <b>{conflict.aggregateType} · {conflict.aggregateId}</b>
+            <p>{conflict.reason}</p>
+            <small>{conflict.createdAt ? new Date(conflict.createdAt).toLocaleString() : ''} · {conflict.eventId}</small>
+            <div className="sync-conflict-actions">
+              <button className="sync-primary" disabled={busy} onClick={()=>reviewConflict(conflict.conflictId,'retry')}><RotateCcw size={15}/>{tx('Réessayer', 'إعادة المحاولة')}</button>
+              <button className="sync-secondary" disabled={busy} onClick={()=>reviewConflict(conflict.conflictId,'dismiss')}><XCircle size={15}/>{tx('Écarter', 'استبعاد')}</button>
+            </div>
+          </div>
+        </article>)}</div>}
     </section>
     <p className="sync-warning">{tx('La synchronisation utilise HTTP sur le réseau privé et un secret aléatoire stocké via le stockage sécurisé de Windows. N’exposez jamais le port 43821 à Internet. Les conflits et la validation métier avancée restent à finaliser avant toute utilisation commerciale.', 'تستخدم المزامنة اتصال HTTP داخل الشبكة الخاصة ومفتاحاً عشوائياً محفوظاً عبر التخزين الآمن في Windows. لا تفتح المنفذ 43821 على الإنترنت. ما زالت مراجعة التعارضات والتحقق التجاري المتقدم مطلوبين قبل الاستعمال التجاري.')}</p>
   </div>;
