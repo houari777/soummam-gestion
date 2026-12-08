@@ -606,7 +606,7 @@ test('Administration inspection returns accepted goods to inventory and records 
   store.setWorkstationRole('admin');
   store.inventory.upsertItem({code:'ITEM-1',name:'Returned item',unit:'Bottle'});
   store.storage.set('soummam-replica-sales-returns-v1',JSON.stringify([{id:'ret-1',number:'RET-001',lines:[
-    {lineIndex:0,code:'ITEM-1',name:'Returned item',quantity:3,condition:'Damaged'}
+    {lineIndex:3,code:'ITEM-1',name:'Returned item',quantity:3,condition:'Damaged'}
   ]}]));
   const result=store.inventory.inspectCustomerReturn({returnId:'ret-1',returnNumber:'RET-001',documentDate:'2026-12-08',
     lines:[{lineIndex:0,acceptedQuantity:2,rejectedQuantity:1,unitCostMinor:1250,lotNumber:'CR-RET-001-0',expiryDate:'2027-12-31'}]});
