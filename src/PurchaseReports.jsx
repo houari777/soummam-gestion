@@ -15,6 +15,7 @@ export default function PurchaseReports({ language = 'ar' }) {
   const [lots] = useState(() => read('soummam-stock-lots-v1'));
   const [movements] = useState(() => read('soummam-stock-movements-v1'));
   const [products] = useState(() => read('soummam-nomenclature-v1'));
+  const [suppliers] = useState(() => read('soummam-suppliers-v1'));
   const today = new Date();
   const todayKey = today.toISOString().slice(0, 10);
   const soonKey = new Date(today.getTime() + 30 * 86400000).toISOString().slice(0, 10);
@@ -31,7 +32,7 @@ export default function PurchaseReports({ language = 'ar' }) {
   const supplierTotals = useMemo(() => {
     const map = new Map();
     for (const invoice of invoices) {
-      const name = invoice.supplier || invoice.supplierName || 'Fournisseur non renseigné';
+      const name = suppliers.find(x => String(x.id) === String(invoice.supplierId))?.name || invoice.supplier || invoice.supplierName || 'Fournisseur non renseigné';
       const row = map.get(name) || { name, count: 0, total: 0, received: 0 };
       row.count += 1;
       row.total += Number(invoice.total || 0);
@@ -39,7 +40,7 @@ export default function PurchaseReports({ language = 'ar' }) {
       map.set(name, row);
     }
     return [...map.values()].sort((a, b) => b.total - a.total);
-  }, [invoices]);
+  }, [invoices, suppliers]);
 
   const exportCsv = () => {
     const rows = [['Fournisseur', 'Factures', 'Total DA', 'Réceptionné DA'], ...supplierTotals.map(x => [x.name, x.count, x.total, x.received])];
