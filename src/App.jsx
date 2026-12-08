@@ -14,6 +14,7 @@ import DeliveryRoutes from './DeliveryRoutes.jsx';
 import SalesReports from './SalesReports.jsx';
 import Contacts from './Contacts.jsx';
 import PurchaseReports from './PurchaseReports.jsx';
+import CounterSales from './CounterSales.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
@@ -116,6 +117,7 @@ export default function App() {
     purchaseReports:<PurchaseReports language={language}/>,
     suppliers:<Contacts kind="suppliers" language={language}/>,
     customers:<Contacts kind="customers" language={language}/>,
+    counterSales:<CounterSales language={language}/>,
     nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
     supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
     receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
