@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {ClipboardCheck,PlusCircle,MinusCircle,Save,Download,AlertTriangle,History} from 'lucide-react';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
@@ -14,16 +14,32 @@ export default function Stocktake({language='ar'}){
  const [reason,setReason]=useState('Écart inventaire physique');
  const [notes,setNotes]=useState('');
  const [notice,setNotice]=useState('Effectuez un comptage physique, comparez-le au stock théorique puis validez un écart documenté.');
- const products=useMemo(()=>[...new Map(lots.map(l=>[String(l.code),{code:String(l.code),name:l.name||String(l.code),unit:l.unit||'Carton'}])).values()], [lots]);
+ const [dbBalances,setDbBalances]=useState(null);
+ const [dbCounts,setDbCounts]=useState(null);
+ const desktopInventory=window.soummamDesktop?.inventory;
+ const refreshDatabase=async()=>{if(!desktopInventory)return;try{await desktopInventory.migrateLegacyLots();const [b,c]=await Promise.all([desktopInventory.balances(),desktopInventory.stocktakes(300)]);setDbBalances(b);setDbCounts(c)}catch(error){setNotice('تعذر تحميل بيانات SQLite: '+String(error?.message||error))}};
+ useEffect(()=>{refreshDatabase()},[]);
+ const products=useMemo(()=>dbBalances?[...dbBalances.map(l=>({code:String(l.code),name:l.name||String(l.code),unit:l.unit||'Carton'}))]:[...new Map(lots.map(l=>[String(l.code),{code:String(l.code),name:l.name||String(l.code),unit:l.unit||'Carton'}])).values()], [lots,dbBalances]);
  const selected=products.find(p=>p.code===code);
- const book=lots.filter(l=>String(l.code)===code).reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
+ const book=dbBalances?Number(dbBalances.find(l=>String(l.code)===code)?.available||0):lots.filter(l=>String(l.code)===code).reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
  const physicalValue=Number(physical);
  const delta=physical===''?null:physicalValue-book;
  const persist=(key,value,setter)=>{try{localStorage.setItem(key,JSON.stringify(value));setter(value);return true}catch{setNotice('تعذر الحفظ. تحقق من مساحة التخزين في المتصفح.');return false}};
- const validate=()=>{
+ const validate=async()=>{
   if(!selected||physical===''||!Number.isFinite(physicalValue)||physicalValue<0){setNotice('اختر منتجاً وأدخل كمية فعلية صحيحة (صفر أو أكثر).');return}
   if(!Number.isFinite(delta)||delta===0){setNotice('لا يوجد فرق لتسويته. لم يتم إنشاء حركة.');return}
   const id=Date.now(),doc='INV-'+String(id).slice(-8);
+  if(desktopInventory){
+   try{
+    await desktopInventory.migrateLegacyLots();
+    await desktopInventory.upsertItem({code:code,name:selected.name,unit:selected.unit});
+    const result=await desktopInventory.adjustStock({documentNumber:doc,documentDate:date,code,physicalQuantity:physicalValue,reason,notes});
+    await refreshDatabase();
+    setPhysical('');setNotes('');
+    setNotice(result.alreadyApplied?'هذا المحضر سبق تسجيله.':'تم اعتماد محضر الجرد '+doc+' وتسوية الفرق في سجل SQLite غير القابل للتعديل.');
+   }catch(error){setNotice('فشلت تسوية الجرد ولم تُعتمد: '+String(error?.message||error))}
+   return;
+  }
   let nextLots=[...lots],allocations=[];
   if(delta<0){
    let remaining=Math.abs(delta);
@@ -69,7 +85,7 @@ export default function Stocktake({language='ar'}){
    <button className="purchase-primary" disabled={!selected||physical===''||!Number.isFinite(physicalValue)||physicalValue<0||delta===0} onClick={validate}><Save size={14}/> تأكيد محضر الجرد وتسوية المخزون</button>
   </section>
   <section className="purchase-panel"><div className="purchase-list-head"><h3><History size={17}/> سجل محاضر الجرد</h3><button className="billing-action" onClick={exportCsv}><Download size={13}/> Export CSV</button></div>
-   {!counts.length?<p className="purchase-empty">لا توجد محاضر جرد مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المحضر</th><th>التاريخ</th><th>المنتج</th><th>نظري</th><th>فعلي</th><th>الفرق</th><th>السبب</th></tr></thead><tbody>{counts.map(c=><tr key={c.id}><td><b>{c.document}</b></td><td>{c.date}</td><td>{c.name}<small>{c.code}</small></td><td>{qty(c.bookQuantity)}</td><td>{qty(c.physicalQuantity)}</td><td><b>{c.difference>0?'+':''}{qty(c.difference)}</b></td><td>{c.reason}</td></tr>)}</tbody></table></div>}
+   {!(dbCounts||counts).length?<p className="purchase-empty">لا توجد محاضر جرد مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المحضر</th><th>التاريخ</th><th>المنتج</th><th>نظري</th><th>فعلي</th><th>الفرق</th><th>السبب</th></tr></thead><tbody>{(dbCounts||counts).map(c=><tr key={c.id}><td><b>{c.document}</b></td><td>{c.date}</td><td>{c.name}<small>{c.code}</small></td><td>{qty(c.bookQuantity)}</td><td>{qty(c.physicalQuantity)}</td><td><b>{c.difference>0?'+':''}{qty(c.difference)}</b></td><td>{c.reason}</td></tr>)}</tbody></table></div>}
   </section>
   <p className="purchase-footnote">كل تسوية تنشئ حركة مخزنية مرتبطة برقم محضر. الفرق السالب يخصم من الدفعات وفق FEFO، والفرق الموجب ينشئ دفعة تعديل منفصلة دون سعر شراء (0) حتى لا يوهم النظام بوجود تكلفة مؤكدة. يلزم اعتماد المحضر وتوقيعه ورقياً وفق إجراءات المؤسسة.</p>
  </div></LanguageBoundary>;
