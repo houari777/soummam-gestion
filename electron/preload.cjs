@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     adjustStock: args => ipcRenderer.invoke('soummam:inventory:adjust-stock', args),
     returnToSupplier: args => ipcRenderer.invoke('soummam:inventory:return-supplier', args),
     supplierReturns: limit => ipcRenderer.invoke('soummam:inventory:supplier-returns', limit),
+    inspectCustomerReturn: args => ipcRenderer.invoke('soummam:inventory:inspect-customer-return', args),
+    customerReturnInspections: limit => ipcRenderer.invoke('soummam:inventory:customer-return-inspections', limit),
     stocktakes: limit => ipcRenderer.invoke('soummam:inventory:stocktakes', limit)
   }),
   storage: Object.freeze({
