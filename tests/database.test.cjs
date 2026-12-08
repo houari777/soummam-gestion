@@ -78,3 +78,29 @@ test('workstation role accepts only admin or sales', t => {
   assert.equal(store.getStatus().workstationRole, 'sales');
   assert.throws(() => store.setWorkstationRole('shared'), /Invalid workstation role/);
 });
+
+test('Admin and Sales installations keep separate local databases', t => {
+  const adminDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-admin-'));
+  const salesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-sales-'));
+  const admin = openDatabase(adminDir);
+  const sales = openDatabase(salesDir);
+  t.after(() => {
+    admin.close();
+    sales.close();
+    fs.rmSync(adminDir, { recursive: true, force: true });
+    fs.rmSync(salesDir, { recursive: true, force: true });
+  });
+
+  admin.setWorkstationRole('admin');
+  sales.setWorkstationRole('sales');
+  admin.storage.set('soummam-test', 'admin-only');
+  sales.storage.set('soummam-test', 'sales-only');
+
+  const adminId = admin.db.prepare("SELECT value FROM app_meta WHERE key='database_id'").get().value;
+  const salesId = sales.db.prepare("SELECT value FROM app_meta WHERE key='database_id'").get().value;
+  assert.notEqual(adminId, salesId);
+  assert.equal(admin.storage.all()[0].storage_value, 'admin-only');
+  assert.equal(sales.storage.all()[0].storage_value, 'sales-only');
+  assert.equal(admin.getStatus().workstationRole, 'admin');
+  assert.equal(sales.getStatus().workstationRole, 'sales');
+});
