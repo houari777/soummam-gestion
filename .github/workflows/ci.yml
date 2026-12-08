@@ -4,13 +4,12 @@ on:
   push:
     branches:
       - main
-      - "feature/**"
   pull_request:
     branches:
       - main
 
 concurrency:
-  group: soummam-ci-${{ github.ref }}
+  group: soummam-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
