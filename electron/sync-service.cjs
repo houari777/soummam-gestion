@@ -271,7 +271,8 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
       baseUrl: baseUrl(),
       port: PORT,
       peers: database.sync.peers(),
-      pendingEvents: database.getStatus().pendingEvents
+      pendingEvents: database.getStatus().pendingEvents,
+      openConflicts: database.getStatus().openConflicts
     };
   }
 
