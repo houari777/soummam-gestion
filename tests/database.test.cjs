@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 4);
+  assert.equal(status.schemaVersion, 5);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -369,6 +369,37 @@ test('inventory issue rejects insufficient stock without partial deductions or d
   assert.equal(store.db.prepare("SELECT COUNT(*) AS count FROM inventory_documents WHERE document_number='ISS-ROLLBACK'").get().count, 0);
 });
 
+test('physical stocktake adjustments are atomic, idempotent and recorded in immutable ledger', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-stocktake-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({ code: 'COUNT-ITEM', name: 'Count Item' });
+  store.inventory.receive({ documentNumber: 'COUNT-REC', documentDate: '2026-12-01', lines: [
+    { code: 'COUNT-ITEM', lotNumber: 'EARLY', expiryDate: '2027-01-01', quantity: 5, unitCostMinor: 1000 },
+    { code: 'COUNT-ITEM', lotNumber: 'LATE', expiryDate: '2027-06-01', quantity: 5, unitCostMinor: 1200 }
+  ]});
+  const shortage = store.inventory.adjustStock({ documentNumber: 'COUNT-001', documentDate: '2026-12-08', code: 'COUNT-ITEM', physicalQuantity: 7, reason: 'Physical count', notes: 'two missing' });
+  assert.equal(shortage.bookQuantity, 10);
+  assert.equal(shortage.physicalQuantity, 7);
+  assert.equal(shortage.difference, -3);
+  assert.equal(store.inventory.balances()[0].available, 7);
+  assert.deepEqual(store.inventory.stocktakes()[0], {
+    id: store.inventory.stocktakes()[0].id, document: 'COUNT-001', code: 'COUNT-ITEM', name: 'Count Item',
+    bookQuantity: 10, physicalQuantity: 7, difference: -3, reason: 'Physical count', notes: 'two missing', date: '2026-12-08'
+  });
+  const retry = store.inventory.adjustStock({ documentNumber: 'COUNT-001', code: 'COUNT-ITEM', physicalQuantity: 99 });
+  assert.equal(retry.alreadyApplied, true);
+  assert.equal(store.inventory.balances()[0].available, 7);
+  const surplus = store.inventory.adjustStock({ documentNumber: 'COUNT-002', documentDate: '2026-12-08', code: 'COUNT-ITEM', physicalQuantity: 9, reason: 'Count surplus' });
+  assert.equal(surplus.difference, 2);
+  assert.equal(store.inventory.balances()[0].available, 9);
+  assert.equal(store.inventory.movements().filter(x => x.movementType === 'ADJUSTMENT_OUT').length, 1);
+  assert.equal(store.inventory.movements().filter(x => x.movementType === 'ADJUSTMENT_IN').length, 1);
+  const movement = store.db.prepare("SELECT movement_id FROM inventory_movements WHERE movement_type='ADJUSTMENT_OUT'").get();
+  assert.throws(() => store.db.prepare('DELETE FROM inventory_movements WHERE movement_id=?').run(movement.movement_id), /Inventory movements are immutable/);
+});
+
 test('inventory write operations are restricted to the Administration workstation', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-inventory-role-'));
   const store = openDatabase(dir);
@@ -377,4 +408,5 @@ test('inventory write operations are restricted to the Administration workstatio
   assert.throws(() => store.inventory.upsertItem({ code: 'X', name: 'Item' }), /Administration workstation/);
   assert.throws(() => store.inventory.receive({ documentNumber: 'R', lines: [] }), /Only Administration/);
   assert.throws(() => store.inventory.issue({ documentNumber: 'I', lines: [] }), /Only Administration/);
+  assert.throws(() => store.inventory.adjustStock({ documentNumber: 'C', code: 'X', physicalQuantity: 0 }), /Only Administration/);
 });
