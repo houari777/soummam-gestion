@@ -441,6 +441,9 @@ test('product catalogue writes are restricted to Administration and reject dupli
   t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
   store.setWorkstationRole('sales');
   assert.throws(()=>store.inventory.saveCatalog([{code:'A',name:'Item'}]),/Only Administration/);
+  assert.throws(()=>store.inventory.catalogItems(),/only on Administration/);
+  assert.throws(()=>store.inventory.lots(),/only on Administration/);
+  assert.throws(()=>store.inventory.movements(),/only on Administration/);
   store.setWorkstationRole('admin');
   assert.throws(()=>store.inventory.saveCatalog([{code:'A',name:'One'},{code:'a',name:'Two'}]),/Duplicate product code/);
   assert.equal(store.inventory.catalogItems().length,0);
