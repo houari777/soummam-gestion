@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     }
   }),
   inventory: Object.freeze({
+    migrateLegacyLots: () => ipcRenderer.invoke('soummam:inventory:migrate-legacy-lots'),
     balances: () => ipcRenderer.invoke('soummam:inventory:balances'),
     movements: limit => ipcRenderer.invoke('soummam:inventory:movements', limit),
     upsertItem: args => ipcRenderer.invoke('soummam:inventory:upsert-item', args),
