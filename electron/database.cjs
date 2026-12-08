@@ -432,6 +432,7 @@ function openDatabase(userDataPath) {
 
   return {
     db,
+    inventory,
     close: () => db.close(),
     storage: {
       all: () => readAllStorage.all(),
