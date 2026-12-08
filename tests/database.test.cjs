@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 1);
+  assert.equal(status.schemaVersion, 2);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -127,4 +127,88 @@ test('restore replacement is atomic and removes keys absent from the backup', t 
   store.storage.set('old-key', 'old');
   store.storage.replaceAll({ 'restored-key': 'restored' });
   assert.deepEqual(store.storage.all().map(x => [x.storage_key, x.storage_value]), [['restored-key', 'restored']]);
+});
+
+
+test('Admin outbox publishes a safe catalogue projection without purchase prices', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-outbox-catalogue-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  store.storage.set('soummam-nomenclature-v1', JSON.stringify([{
+    id: 1, code: 'A1', barcode: '123', name: 'Produit', unit: 'Carton',
+    referencePrice: 120, lastPrice: 80, supplier: 'Supplier Secret'
+  }]));
+  const [event] = store.sync.pending();
+  assert.equal(event.aggregateType, 'soummam-nomenclature-v1');
+  assert.equal(event.payload.targetKey, 'soummam-shared-catalog-v1');
+  const product = JSON.parse(event.payload.value)[0];
+  assert.equal(product.name, 'Produit');
+  assert.equal('referencePrice' in product, false);
+  assert.equal('lastPrice' in product, false);
+  assert.equal('supplier' in product, false);
+  assert.equal(store.getStatus().pendingEvents, 1);
+});
+
+test('Admin stock outbox publishes quantities only and excludes purchase costs', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-outbox-stock-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  store.storage.set('soummam-stock-lots-v1', JSON.stringify([
+    { code: 'A1', remaining: 5, unitPrice: 70 },
+    { code: 'A1', remaining: 3, unitPrice: 90 },
+    { code: 'B2', remaining: 0, unitPrice: 10 }
+  ]));
+  const event = store.sync.pending()[0];
+  assert.equal(event.payload.targetKey, 'soummam-shared-stock-v1');
+  assert.deepEqual(JSON.parse(event.payload.value), [{ code: 'A1', available: 8 }]);
+});
+
+test('Sales snapshots replicate only to the Admin management projection', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-sales-outbox-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-sales-invoices-v1', JSON.stringify([{ id: 'INV-1', total: 500 }]));
+  const event = store.sync.pending()[0];
+  assert.equal(event.payload.targetKey, 'soummam-replica-sales-invoices-v1');
+  assert.deepEqual(JSON.parse(event.payload.value), [{ id: 'INV-1', total: 500 }]);
+});
+
+test('Incoming projection is applied once, validates sequence and rejects unauthorized keys', t => {
+  const adminDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-sync-source-'));
+  const salesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-sync-target-'));
+  const admin = openDatabase(adminDir);
+  const sales = openDatabase(salesDir);
+  t.after(() => {
+    admin.close(); sales.close();
+    fs.rmSync(adminDir, { recursive: true, force: true });
+    fs.rmSync(salesDir, { recursive: true, force: true });
+  });
+  admin.setWorkstationRole('admin');
+  sales.setWorkstationRole('sales');
+  admin.storage.set('soummam-nomenclature-v1', JSON.stringify([{ id: 1, code: 'A1', name: 'Produit' }]));
+  const event = admin.sync.pending()[0];
+  const peerId = admin.sync.deviceId();
+  assert.deepEqual(sales.sync.applyIncomingEvent(event, peerId), { duplicate: false, status: 'applied' });
+  assert.deepEqual(JSON.parse(sales.storage.all().find(x => x.storage_key === 'soummam-shared-catalog-v1').storage_value), [
+    { id: 1, code: 'A1', barcode: '', name: 'Produit', format: '', pack: '', unit: 'Carton' }
+  ]);
+  assert.deepEqual(sales.sync.applyIncomingEvent(event, peerId), { duplicate: true, status: 'applied' });
+  assert.equal(sales.getStatus().pendingEvents, 0);
+  const unauthorized = { ...event, eventId: 'other-event', sequence: 2, payload: { targetKey: 'soummam-sales-invoices-v1', value: '[]' } };
+  const crypto = require('node:crypto');
+  unauthorized.payloadSha256 = crypto.createHash('sha256').update(JSON.stringify(unauthorized.payload)).digest('hex');
+  assert.throws(() => sales.sync.applyIncomingEvent(unauthorized, peerId), /not authorized/);
+});
+
+test('Syncable writes roll back when their projection cannot be validated', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-sync-rollback-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  assert.throws(() => store.storage.set('soummam-nomenclature-v1', '{broken'), /valid JSON/);
+  assert.equal(store.storage.all().length, 0);
+  assert.equal(store.getStatus().pendingEvents, 0);
 });
