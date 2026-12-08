@@ -12,6 +12,7 @@ import Surveillance from './Surveillance.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
 import DeliveryRoutes from './DeliveryRoutes.jsx';
 import SalesReports from './SalesReports.jsx';
+import Contacts from './Contacts.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
@@ -111,6 +112,8 @@ export default function App() {
   const changeWorkspace=value=>{if (BUILD_ROLE !== 'combined') return; setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);};
   const setModule=key=>{setActive(key);setSidebarOpen(false);};
   const moduleMap={
+    suppliers:<Contacts kind="suppliers" language={language}/>,
+    customers:<Contacts kind="customers" language={language}/>,
     nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
     supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
     receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
