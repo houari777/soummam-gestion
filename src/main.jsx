@@ -4,6 +4,62 @@ import App from './App.jsx';
 import './styles.css';
 import './neon.css';
 
-createRoot(document.getElementById('root')).render(
-  <React.StrictMode><App /></React.StrictMode>
-);
+async function initializeDesktopStorage() {
+  const desktop = window.soummamDesktop;
+  if (!desktop?.isDesktop || !desktop.storage) return;
+
+  const local = window.localStorage;
+  const legacy = {};
+  for (let i = 0; i < local.length; i += 1) {
+    const key = local.key(i);
+    if (key !== null) legacy[key] = local.getItem(key) ?? '';
+  }
+
+  let rows = await desktop.storage.all();
+  if (rows.length === 0 && Object.keys(legacy).length > 0) {
+    for (const [key, value] of Object.entries(legacy)) {
+      await desktop.storage.set(key, value);
+    }
+    rows = await desktop.storage.all();
+  }
+
+  const persisted = new Map(rows.map(row => [row.storage_key, row.storage_value]));
+  for (const key of Object.keys(legacy)) local.removeItem(key);
+  for (const [key, value] of persisted) local.setItem(key, value);
+
+  let writeQueue = Promise.resolve();
+  const enqueue = operation => {
+    writeQueue = writeQueue.then(operation).catch(error => {
+      console.error('[SOUMMAM] SQLite persistence failed:', error);
+    });
+  };
+  const nativeSetItem = Storage.prototype.setItem;
+  const nativeRemoveItem = Storage.prototype.removeItem;
+  const nativeClear = Storage.prototype.clear;
+
+  Storage.prototype.setItem = function(key, value) {
+    nativeSetItem.call(this, key, value);
+    if (this === local) enqueue(() => desktop.storage.set(String(key), String(value)));
+  };
+  Storage.prototype.removeItem = function(key) {
+    nativeRemoveItem.call(this, key);
+    if (this === local) enqueue(() => desktop.storage.remove(String(key)));
+  };
+  Storage.prototype.clear = function() {
+    nativeClear.call(this);
+    if (this === local) enqueue(() => desktop.storage.clear());
+  };
+
+  window.addEventListener('pagehide', () => {
+    // The ordered queue is drained during normal interaction; pagehide is a best-effort flush.
+    void writeQueue;
+  });
+}
+
+initializeDesktopStorage()
+  .catch(error => console.error('[SOUMMAM] Could not initialize SQLite storage:', error))
+  .finally(() => {
+    createRoot(document.getElementById('root')).render(
+      <React.StrictMode><App /></React.StrictMode>
+    );
+  });
