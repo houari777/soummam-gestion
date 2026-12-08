@@ -47,7 +47,7 @@ const labels = {
     independent:'بيانات محلية مستقلة', independentNote:'تُحفظ البيانات على هذا الجهاز فقط.',
     localWork:'التشغيل المحلي', localWorkNote:'لا يحتاج التسيير اليومي إلى اتصال دائم بالإنترنت.',
     trace:'تتبع العمليات', traceNote:'سجل الحركات والتعديلات حسب الوظائف المتاحة.',
-    planned:'قيد التجهيز', moduleBuild:'قسم قيد التطوير', moduleText:'هذا القسم قيد الاستكمال. ستتم إضافة شاشات الإدخال وقواعد العمل والتخزين بعد اختبارها.',
+    planned:'قيد التجهيز', active:'مفعّل', moduleBuild:'قسم قيد التطوير', moduleText:'هذا القسم قيد الاستكمال. ستتم إضافة شاشات الإدخال وقواعد العمل والتخزين بعد اختبارها.',
     back:'العودة إلى لوحة القيادة', footer:'حل لإدارة المشتريات والمخزون والمبيعات والتوزيع',
     language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام'
   },
@@ -75,7 +75,7 @@ const labels = {
     independent:'Données locales indépendantes', independentNote:'Les données sont conservées sur ce poste uniquement.',
     localWork:'Fonctionnement local', localWorkNote:'La gestion quotidienne ne nécessite pas une connexion permanente.',
     trace:'Traçabilité des opérations', traceNote:'Historique des mouvements et modifications selon les fonctions disponibles.',
-    planned:'En préparation', moduleBuild:'Module en développement', moduleText:'Ce module est en cours de finalisation. Les écrans de saisie, les règles métier et le stockage seront ajoutés après validation.',
+    planned:'En préparation', active:'Actif', moduleBuild:'Module en développement', moduleText:'Ce module est en cours de finalisation. Les écrans de saisie, les règles métier et le stockage seront ajoutés après validation.',
     back:'Retour au tableau de bord', footer:'Solution de gestion des achats, du stock, des ventes et de la distribution',
     language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module'
   }
@@ -155,7 +155,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={t.openMenu}><Menu size={20}/></button><div className="breadcrumb">Soummam <span>/</span>{t[active]}</div></div>
-        <div className="topbar-right"><div className="local-chip"><span/>{t.standalone}</div><button className="icon-btn" aria-label="Notifications"><Bell size={19}/></button><div className="avatar">S</div></div>
+        <div className="topbar-right"><div className="local-chip"><span/>{t.standalone} · {workspace==='achats'?t.purchases:t.sales}</div><button className="icon-btn" aria-label="Notifications"><Bell size={19}/></button><div className="avatar">S</div></div>
       </header>
       <div className="page-content">
         <section className="page-heading"><div><div className="eyebrow">{workspace==='achats'?t.supplyArea:t.salesArea}</div><h1>{t[active]}</h1><p>{active==='overview'?(workspace==='achats'?t.purchases:t.sales):`${t.module} ${t[active]} ${t.workspaceSuffix}.`}</p></div><div className="date-pill"><CalendarDays size={16}/>{new Date().toLocaleDateString(rtl?'ar-DZ':'fr-FR',{day:'2-digit',month:'long',year:'numeric'})}</div></section>
@@ -169,8 +169,8 @@ export default function App() {
           <section className="lower-grid">
             <article className="panel quick-panel"><div className="panel-heading"><div><h3>{t.quick}</h3><p>{t.quickNote}</p></div><LayoutDashboard size={19}/></div><div className="quick-grid">{modules.slice(1,5).map(([key,icon])=>{const Icon=icons[icon];return <button className="quick-action" key={key} onClick={()=>setModule(key)}><span><Icon size={19}/></span><b>{t[key]}</b><Plus size={15}/></button>})}</div></article>
             <article className="panel integrity-panel"><div className="panel-heading"><div><h3>{t.workstation}</h3><p>{t.architecture}</p></div><Activity size={19}/></div>
-              <div className="integrity-row"><span className="integrity-check"><CheckCircle2 size={16}/></span><div><b>{t.independent}</b><small>{t.independentNote}</small></div><span className="status-planned">{t.planned}</span></div>
-              <div className="integrity-row"><span className="integrity-check"><CheckCircle2 size={16}/></span><div><b>{t.localWork}</b><small>{t.localWorkNote}</small></div><span className="status-planned">{t.planned}</span></div>
+              <div className="integrity-row"><span className="integrity-check"><CheckCircle2 size={16}/></span><div><b>{t.independent}</b><small>{t.independentNote}</small></div><span className="status-ready">{t.active}</span></div>
+              <div className="integrity-row"><span className="integrity-check"><CheckCircle2 size={16}/></span><div><b>{t.localWork}</b><small>{t.localWorkNote}</small></div><span className="status-ready">{t.active}</span></div>
               <div className="integrity-row"><span className="integrity-check"><CheckCircle2 size={16}/></span><div><b>{t.trace}</b><small>{t.traceNote}</small></div><span className="status-planned">{t.planned}</span></div>
             </article>
           </section>
