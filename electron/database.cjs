@@ -522,6 +522,7 @@ function openDatabase(userDataPath) {
           .run(documentId,docNo,String(documentDate),supplier,String(reason)+' · '+String(notes),actorId,now);
         const header=db.prepare('INSERT INTO inventory_supplier_returns(return_id,document_id,invoice_number,supplier_id,supplier_name,reason,external_document,total_minor,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
         const lineInsert=db.prepare('INSERT INTO inventory_supplier_return_lines(return_line_id,return_id,lot_id,item_id,code_snapshot,name_snapshot,lot_snapshot,expiry_snapshot,quantity,unit_cost_minor) VALUES(?,?,?,?,?,?,?,?,?,?)');
+        header.run(returnId,documentId,invoice,String(supplierId||''),supplier,String(reason),external,0,now);
         let totalMinor=0;const allocations=[];
         for(const line of normalized){
           const lot=db.prepare(`SELECT l.lot_id,l.item_id,l.lot_number,l.expiry_date,l.remaining_quantity,l.unit_cost_minor,i.code,i.name
@@ -535,7 +536,7 @@ function openDatabase(userDataPath) {
           totalMinor+=Math.round(line.quantity*lot.unit_cost_minor);
           allocations.push({lotId:lot.lot_id,code:lot.code,lotNumber:lot.lot_number,quantity:line.quantity,unitCostMinor:lot.unit_cost_minor});
         }
-        header.run(returnId,documentId,invoice,String(supplierId||''),supplier,String(reason),external,totalMinor,now);
+        db.prepare('UPDATE inventory_supplier_returns SET total_minor=? WHERE return_id=?').run(totalMinor,returnId);
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.supplier_return.created','inventory_document',documentId,JSON.stringify({documentNumber:docNo,invoiceNumber:invoice,supplierName:supplier,externalDocument:external,allocations,totalMinor}),now);
         return {documentId,returnId,documentNumber:docNo,totalMinor,allocations};
       })();
