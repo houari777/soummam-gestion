@@ -49,7 +49,7 @@ body{background:radial-gradient(ellipse at 85% 0%,rgba(139,214,235,.22),transpar
 .primary-btn{color:#fff!important;background:linear-gradient(135deg,#1699bd,#167eaa)!important;border:1px solid #168bb1!important;box-shadow:0 5px 14px #168bb12b!important;font-size:14px!important;min-height:46px!important;padding:12px 19px!important}
 .primary-btn:hover{background:#126f99!important;transform:translateY(-2px)}
 .secondary-btn{color:#147fa2!important;background:#eff9fc!important;border:1px solid #cde8f0!important}
-.panel,.stat-card,.quick-panel,.integrity-panel,.module-placeholder,.soummam-app .card,.soummam-app .purchase-card,.soummam-app .module-card,.soummam-app .form-card,.soummam-app .table-card{color:#23495c!important;background:#fff!important;border:1px solid #deebf0!important;border-radius:14px!important;box-shadow:0 6px 22px rgba(36,91,112,.055)!important}
+.panel,.stat-card,.quick-panel,.integrity-panel,.module-placeholder,.module-language-boundary .card,.module-language-boundary .purchase-card,.module-language-boundary .module-card,.module-language-boundary .form-card,.module-language-boundary .table-card{color:#23495c!important;background:#fff!important;border:1px solid #deebf0!important;border-radius:14px!important;box-shadow:0 6px 22px rgba(36,91,112,.055)!important}
 .section-heading h3,.panel-heading h3{color:#20485c!important}
 .section-heading p,.panel-heading p,.stat-note,.stat-label{color:#688595!important}
 .stat-value{color:#17465d!important;text-shadow:none!important;font-size:28px!important}
@@ -60,34 +60,34 @@ body{background:radial-gradient(ellipse at 85% 0%,rgba(139,214,235,.22),transpar
 .integrity-row{border-color:#e6eff2!important}.integrity-row b{color:#244c60!important}.integrity-row small{color:#698797!important}
 .module-placeholder h2{color:#17465d!important}.module-placeholder p{color:#668595!important}
 footer{color:#7893a0!important;border-top:1px solid #deebf0!important}
-.soummam-app table{color:#24495b!important;border-color:#e0edf1!important;font-size:13px!important}
-.soummam-app th{color:#315f73!important;background:#edf7fa!important;font-weight:800!important}
-.soummam-app td{border-color:#e6eff2!important;color:#34596b!important}
-.soummam-app tbody tr:hover{background:#f1fafc!important}
-.soummam-app input,.soummam-app select,.soummam-app textarea{color:#1f465a!important;background:#fff!important;border:1px solid #cfe1e8!important;border-radius:8px!important;font-size:14px!important;min-height:42px}
-.soummam-app input::placeholder,.soummam-app textarea::placeholder{color:#8aa2ae!important}
-.soummam-app label{color:#466b7d!important;font-size:13px!important}
-.soummam-app button{font-size:13px}
-.soummam-app .purchase-footnote,.soummam-app .nom-disclaimer{color:#527487!important;background:#f0f8fa!important;border:1px solid #dcecf1!important}
-.soummam-app .billing-action,.soummam-app .secondary-btn,.soummam-app button.secondary,.soummam-app .action-btn{color:#147fa2!important;background:#eff9fc!important;border:1px solid #cde8f0!important}
-.soummam-app .mobile-scrim{background:rgba(21,54,69,.35)!important;backdrop-filter:blur(3px)}
+.module-language-boundary table{color:#24495b!important;border-color:#e0edf1!important;font-size:13px!important}
+.module-language-boundary th{color:#315f73!important;background:#edf7fa!important;font-weight:800!important}
+.module-language-boundary td{border-color:#e6eff2!important;color:#34596b!important}
+.module-language-boundary tbody tr:hover{background:#f1fafc!important}
+.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{color:#1f465a!important;background:#fff!important;border:1px solid #cfe1e8!important;border-radius:8px!important;font-size:14px!important;min-height:42px}
+.module-language-boundary input::placeholder,.module-language-boundary textarea::placeholder{color:#8aa2ae!important}
+.module-language-boundary label{color:#466b7d!important;font-size:13px!important}
+.module-language-boundary button{font-size:13px}
+.module-language-boundary .purchase-footnote,.module-language-boundary .nom-disclaimer{color:#527487!important;background:#f0f8fa!important;border:1px solid #dcecf1!important}
+.module-language-boundary .billing-action,.module-language-boundary .secondary-btn,.module-language-boundary button.secondary,.module-language-boundary .action-btn{color:#147fa2!important;background:#eff9fc!important;border:1px solid #cde8f0!important}
+.module-language-boundary .mobile-scrim{background:rgba(21,54,69,.35)!important;backdrop-filter:blur(3px)}
 /* Increase legibility across all operational modules, not only the dashboard. */
-.soummam-app{font-size:14px!important}
-.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app input,.soummam-app select,.soummam-app textarea{line-height:1.65}
-.soummam-app [class*="title"],.soummam-app [class*="heading"]{color:#21495d}
-.soummam-app [class$="-wrap"],.soummam-app [class$="-panel"],.soummam-app [class$="-card"]{color:#24495b}
-.soummam-app [class$="-notice"],.soummam-app [class$="-help"],.soummam-app [class$="-muted"]{color:#557789!important;background:#f1f8fa!important;border-color:#dcebf0!important}
-.soummam-app [class$="-stats"]>div,.soummam-app [class$="-kpis"]>div,.soummam-app [class$="-summary"]>div,.soummam-app [class$="-mini-list"]>div{background:#f8fbfc!important;border:1px solid #e0edf1!important;color:#24495b!important}
-.soummam-app [class$="-stats"] small,.soummam-app [class$="-kpis"] small,.soummam-app [class$="-summary"] small{color:#678596!important}
-.soummam-app [class$="-stats"] strong,.soummam-app [class$="-kpis"] b,.soummam-app [class$="-summary"] strong{color:#19475d!important}
-.soummam-app [class$="-tabs"] button,.soummam-app [class$="-tabs"] span{color:#557789!important;background:#f7fbfc!important;border:1px solid #deebf0!important}
-.soummam-app [class$="-tabs"] .active,.soummam-app [class$="-tabs"] .chosen{color:#087fa5!important;background:#e7f6fa!important;border-color:#b9e2ec!important}
-.soummam-app [class$="-table"] th,.soummam-app [class$="-table-scroll"] th{color:#315f73!important;background:#edf7fa!important}
-.soummam-app [class$="-table"] td,.soummam-app [class$="-table-scroll"] td{border-color:#e4eef2!important}
-.soummam-app [class$="-primary"],.soummam-app [class$="-btn"].primary{color:#fff!important;background:#168db5!important;border-color:#168db5!important;box-shadow:0 4px 12px #168db522!important}
-.soummam-app [class$="-secondary"],.soummam-app [class$="-btn"].light{color:#147fa2!important;background:#eff9fc!important;border-color:#cde8f0!important}
-.soummam-app [class$="-modal-backdrop"]{background:rgba(25,57,72,.42)!important;backdrop-filter:blur(5px)}
-.soummam-app [class$="-modal"],.soummam-app [class$="-form-dialog"]{color:#23495c!important;background:#fff!important;border:1px solid #cfe5ec!important;box-shadow:0 22px 70px rgba(20,69,91,.2)!important}
+.module-language-boundary{font-size:14px!important}
+.module-language-boundary p,.module-language-boundary small,.module-language-boundary label,.module-language-boundary th,.module-language-boundary td,.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{line-height:1.65}
+.module-language-boundary [class*="title"],.module-language-boundary [class*="heading"]{color:#21495d}
+.module-language-boundary [class$="-wrap"],.module-language-boundary [class$="-panel"],.module-language-boundary [class$="-card"]{color:#24495b}
+.module-language-boundary [class$="-notice"],.module-language-boundary [class$="-help"],.module-language-boundary [class$="-muted"]{color:#557789!important;background:#f1f8fa!important;border-color:#dcebf0!important}
+.module-language-boundary [class$="-stats"]>div,.module-language-boundary [class$="-kpis"]>div,.module-language-boundary [class$="-summary"]>div,.module-language-boundary [class$="-mini-list"]>div{background:#f8fbfc!important;border:1px solid #e0edf1!important;color:#24495b!important}
+.module-language-boundary [class$="-stats"] small,.module-language-boundary [class$="-kpis"] small,.module-language-boundary [class$="-summary"] small{color:#678596!important}
+.module-language-boundary [class$="-stats"] strong,.module-language-boundary [class$="-kpis"] b,.module-language-boundary [class$="-summary"] strong{color:#19475d!important}
+.module-language-boundary [class$="-tabs"] button,.module-language-boundary [class$="-tabs"] span{color:#557789!important;background:#f7fbfc!important;border:1px solid #deebf0!important}
+.module-language-boundary [class$="-tabs"] .active,.module-language-boundary [class$="-tabs"] .chosen{color:#087fa5!important;background:#e7f6fa!important;border-color:#b9e2ec!important}
+.module-language-boundary [class$="-table"] th,.module-language-boundary [class$="-table-scroll"] th{color:#315f73!important;background:#edf7fa!important}
+.module-language-boundary [class$="-table"] td,.module-language-boundary [class$="-table-scroll"] td{border-color:#e4eef2!important}
+.module-language-boundary [class$="-primary"],.module-language-boundary [class$="-btn"].primary{color:#fff!important;background:#168db5!important;border-color:#168db5!important;box-shadow:0 4px 12px #168db522!important}
+.module-language-boundary [class$="-secondary"],.module-language-boundary [class$="-btn"].light{color:#147fa2!important;background:#eff9fc!important;border-color:#cde8f0!important}
+.module-language-boundary [class$="-modal-backdrop"]{background:rgba(25,57,72,.42)!important;backdrop-filter:blur(5px)}
+.module-language-boundary [class$="-modal"],.module-language-boundary [class$="-form-dialog"]{color:#23495c!important;background:#fff!important;border:1px solid #cfe5ec!important;box-shadow:0 22px 70px rgba(20,69,91,.2)!important}
 .sync-wrap{color:#24495b!important}.sync-hero,.sync-panel{background:#fff!important;border:1px solid #dcebf0!important;box-shadow:var(--shadow)!important}
 .sync-hero{background:linear-gradient(120deg,#eaf8fb,#fff)!important}.sync-hero h2,.sync-panel-head h3,.sync-peer b{color:#21495d!important}
 .sync-hero p,.sync-panel p,.sync-warning,.sync-peer small,.sync-code-box small{color:#607f90!important}
@@ -99,59 +99,59 @@ footer{color:#7893a0!important;border-top:1px solid #deebf0!important}
 .welcome-card:after{content:"";position:absolute;width:11px;height:11px;border-radius:50%;background:#8bd7e8;right:46%;top:24%;opacity:.65;box-shadow:38px 35px 0 -3px #ef9bb8, -32px 88px 0 -2px #8bd7e8;animation:dairyBubbles 5s ease-in-out infinite}
 @keyframes dairyBubbles{0%,100%{transform:translateY(0) scale(.9);opacity:.35}50%{transform:translateY(-18px) scale(1.2);opacity:.8}}
 @media(max-width:1000px){.page-content{padding:22px 20px!important}.welcome-art{opacity:.6;right:0!important;width:48%!important}.welcome-copy{max-width:65%}}
-@media(max-width:700px){.welcome-card{min-height:250px!important;padding:22px!important}.welcome-art{opacity:.22;right:-8%!important;width:70%!important}.welcome-copy{max-width:100%}.welcome-copy p{font-size:14px!important}.page-heading{align-items:flex-start;gap:12px;flex-direction:column}.soummam-app table{font-size:12px!important}}
+@media(max-width:700px){.welcome-card{min-height:250px!important;padding:22px!important}.welcome-art{opacity:.22;right:-8%!important;width:70%!important}.welcome-copy{max-width:100%}.welcome-copy p{font-size:14px!important}.page-heading{align-items:flex-start;gap:12px;flex-direction:column}.module-language-boundary table{font-size:12px!important}}
 @media(prefers-reduced-motion:reduce){.welcome-art,.welcome-card:after{animation:none!important}}
 
 /* Consistent light surfaces and readable type in every operational screen. */
-.soummam-app [class*="panel"],.soummam-app [class*="card"],.soummam-app [class*="wrap"],.soummam-app [class*="table"],.soummam-app [class*="form"],.soummam-app [class*="summary"],.soummam-app [class*="list"]{color:#24495b}
-.soummam-app [class*="panel"],.soummam-app [class*="card"],.soummam-app [class*="form"],.soummam-app [class*="table-card"]{background-color:#fff!important;border-color:#deebf0!important}
-.soummam-app [class*="table-wrap"],.soummam-app [class*="table-scroll"],.soummam-app [class*="table-container"]{background:#fff!important;border-color:#deebf0!important}
-.soummam-app [class*="modal"],.soummam-app [class*="dialog"]{background:#fff!important;color:#24495b!important;border-color:#cfe5ec!important}
-.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app button,.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:13px!important}
-.soummam-app button{min-height:36px}
-.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:14px!important}
-.soummam-app h1,.soummam-app h2,.soummam-app h3{color:#1c465b!important}
-.soummam-app [class*="muted"],.soummam-app [class*="hint"],.soummam-app [class*="help"]{color:#617f90!important}
-.soummam-app [class*="danger"],.soummam-app [class*="error"]{color:#b83d4a!important}
-.soummam-app [class*="success"],.soummam-app [class*="good"]{color:#237c60!important}
-.soummam-app [class*="warning"],.soummam-app [class*="warn"]{color:#98620e!important}
+.module-language-boundary [class*="panel"],.module-language-boundary [class*="card"],.module-language-boundary [class*="wrap"],.module-language-boundary [class*="table"],.module-language-boundary [class*="form"],.module-language-boundary [class*="summary"],.module-language-boundary [class*="list"]{color:#24495b}
+.module-language-boundary [class*="panel"],.module-language-boundary [class*="card"],.module-language-boundary [class*="form"],.module-language-boundary [class*="table-card"]{background-color:#fff!important;border-color:#deebf0!important}
+.module-language-boundary [class*="table-wrap"],.module-language-boundary [class*="table-scroll"],.module-language-boundary [class*="table-container"]{background:#fff!important;border-color:#deebf0!important}
+.module-language-boundary [class*="modal"],.module-language-boundary [class*="dialog"]{background:#fff!important;color:#24495b!important;border-color:#cfe5ec!important}
+.module-language-boundary p,.module-language-boundary small,.module-language-boundary label,.module-language-boundary th,.module-language-boundary td,.module-language-boundary button,.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{font-size:13px!important}
+.module-language-boundary button{min-height:36px}
+.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{font-size:14px!important}
+.module-language-boundary h1,.module-language-boundary h2,.module-language-boundary h3{color:#1c465b!important}
+.module-language-boundary [class*="muted"],.module-language-boundary [class*="hint"],.module-language-boundary [class*="help"]{color:#617f90!important}
+.module-language-boundary [class*="danger"],.module-language-boundary [class*="error"]{color:#b83d4a!important}
+.module-language-boundary [class*="success"],.module-language-boundary [class*="good"]{color:#237c60!important}
+.module-language-boundary [class*="warning"],.module-language-boundary [class*="warn"]{color:#98620e!important}
 
 /* Complete product-family visual language across every module. */
 :root{--dairy-blue:#168db5;--dairy-sky:#dff3f8;--dairy-cream:#fffaf0;--dairy-pink:#df7c9e;--dairy-green:#438b6b}
-.soummam-app{font-family:'Tajawal','DM Sans','Segoe UI',sans-serif!important;font-size:16px!important;line-height:1.6!important}
-.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app button{font-size:14px!important;line-height:1.6!important}
-.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:15px!important;min-height:44px!important;line-height:1.5!important}
-.soummam-app table{font-size:14px!important}
-.soummam-app th,.soummam-app td{padding:12px 13px!important}
-.soummam-app h1{font-size:clamp(24px,2vw,32px)!important}
-.soummam-app h2{font-size:22px!important}
-.soummam-app h3{font-size:18px!important}
-.soummam-app [class*="-wrap"]{color:#24495b!important}
-.soummam-app [class*="-notice"],.soummam-app [class*="-intro"],.soummam-app [class*="-footnote"]{border-radius:10px!important;line-height:1.7!important}
-.soummam-app [class*="-primary"],.soummam-app [class*="-btn"].primary,.soummam-app button.primary{background:linear-gradient(135deg,#168db5,#1676a3)!important;color:#fff!important;border-color:#168db5!important;box-shadow:0 5px 14px rgba(22,141,181,.17)!important}
-.soummam-app [class*="-secondary"],.soummam-app [class*="-btn"].light,.soummam-app button.secondary{background:#eff9fc!important;color:#147fa2!important;border:1px solid #cde8f0!important}
-.soummam-app [class*="-toolbar"],.soummam-app [class*="-head"]{color:#21495d!important}
-.soummam-app [class*="-tabs"]{background:#edf7fa!important;border:1px solid #d7eaf0!important;border-radius:10px!important;padding:4px!important}
-.soummam-app [class*="-tabs"] button{min-height:40px!important;border-radius:8px!important}
-.soummam-app [class*="-table"]{border-radius:12px!important;overflow:auto!important}
-.soummam-app [class*="-table"] th{background:#eaf5f8!important;color:#315f73!important}
-.soummam-app [class*="-table"] td{color:#34596b!important}
-.soummam-app [class*="-summary"]>div,.soummam-app [class*="-stats"]>div,.soummam-app [class*="-kpis"]>div{border-radius:10px!important;background:linear-gradient(145deg,#fff,#f5fafc)!important}
-.soummam-app [class*="-summary"] strong,.soummam-app [class*="-stats"] strong,.soummam-app [class*="-kpis"] strong{color:#17465d!important}
-.soummam-app [class*="-summary"] small,.soummam-app [class*="-stats"] small,.soummam-app [class*="-kpis"] small{color:#668595!important}
-.soummam-app [class*="-modal-backdrop"]{background:rgba(22,55,71,.4)!important;backdrop-filter:blur(4px)}
-.soummam-app [class*="-modal"],.soummam-app [class*="-dialog"]{background:#fff!important;color:#24495b!important;border:1px solid #d7eaf0!important;border-radius:16px!important;box-shadow:0 24px 70px rgba(22,70,90,.2)!important}
-.soummam-app button:focus-visible,.soummam-app input:focus-visible,.soummam-app select:focus-visible,.soummam-app textarea:focus-visible{outline:3px solid #72c8dc!important;outline-offset:2px!important}
-.soummam-app button:disabled{opacity:.55;cursor:not-allowed}
-.soummam-app .moves-wrap,.soummam-app .stocktake-wrap,.soummam-app .purchase-wrap,.soummam-app .nom-wrap,.soummam-app .returns-wrap,.soummam-app .billing-wrap,.soummam-app .salesdash-wrap,.soummam-app .dispatch-wrap,.soummam-app .routes-wrap,.soummam-app .reports-wrap,.soummam-app .wa-wrap,.soummam-app .surv-wrap,.soummam-app .sync-wrap{position:relative}
-.soummam-app .moves-wrap:after,.soummam-app .stocktake-wrap:after,.soummam-app .purchase-wrap:after,.soummam-app .nom-wrap:after,.soummam-app .returns-wrap:after,.soummam-app .billing-wrap:after,.soummam-app .salesdash-wrap:after,.soummam-app .dispatch-wrap:after,.soummam-app .routes-wrap:after,.soummam-app .reports-wrap:after,.soummam-app .wa-wrap:after,.soummam-app .surv-wrap:after{content:"";position:absolute;inset:0 0 auto auto;width:132px;height:84px;pointer-events:none;opacity:.07;background:url('/assets/dairy-products-hero.svg') center/contain no-repeat;z-index:0}
-.soummam-app .moves-wrap>*,.soummam-app .stocktake-wrap>*,.soummam-app .purchase-wrap>*,.soummam-app .nom-wrap>*,.soummam-app .returns-wrap>*,.soummam-app .billing-wrap>*,.soummam-app .salesdash-wrap>*,.soummam-app .dispatch-wrap>*,.soummam-app .routes-wrap>*,.soummam-app .reports-wrap>*,.soummam-app .wa-wrap>*,.soummam-app .surv-wrap>*{position:relative;z-index:1}
-.soummam-app .purchase-panel,.soummam-app .nom-invoice-intro,.soummam-app .dispatch-form,.soummam-app .sync-hero,.soummam-app .sync-panel{border-radius:14px!important}
-.soummam-app .purchase-primary,.soummam-app .nom-btn.primary{background:linear-gradient(135deg,#168db5,#1676a3)!important;color:#fff!important;border-color:#168db5!important}
-.soummam-app .purchase-secondary,.soummam-app .nom-btn.light{background:#eff9fc!important;color:#147fa2!important;border-color:#cde8f0!important}
-.soummam-app .purchase-tabs span.active,.soummam-app .nom-tabs button.chosen{background:#e2f4f8!important;color:#08799e!important;border:1px solid #c5e7ef!important}
-.soummam-app .purchase-status.done,.soummam-app .status-ready,.soummam-app .good,.soummam-app .success{background:#e9f7ef!important;color:#237b5e!important}
-.soummam-app .purchase-status.pending,.soummam-app .warn,.soummam-app .warning{background:#fff6e5!important;color:#93620e!important}
-.soummam-app .danger,.soummam-app .error{color:#b63e4b!important}
-@media(max-width:700px){.soummam-app p,.soummam-app small,.soummam-app label,.soummam-app th,.soummam-app td,.soummam-app button{font-size:13px!important}.soummam-app input,.soummam-app select,.soummam-app textarea{font-size:14px!important}.soummam-app th,.soummam-app td{padding:9px 10px!important}}
-@media(prefers-reduced-motion:no-preference){.soummam-app [class*="-card"],.soummam-app [class*="-panel"]{transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}.soummam-app [class*="-card"]:hover{border-color:#c6e6ee!important;box-shadow:0 10px 26px rgba(31,105,130,.09)!important}}
+.module-language-boundary{font-family:'Tajawal','DM Sans','Segoe UI',sans-serif!important;font-size:16px!important;line-height:1.6!important}
+.module-language-boundary p,.module-language-boundary small,.module-language-boundary label,.module-language-boundary th,.module-language-boundary td,.module-language-boundary button{font-size:14px!important;line-height:1.6!important}
+.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{font-size:15px!important;min-height:44px!important;line-height:1.5!important}
+.module-language-boundary table{font-size:14px!important}
+.module-language-boundary th,.module-language-boundary td{padding:12px 13px!important}
+.module-language-boundary h1{font-size:clamp(24px,2vw,32px)!important}
+.module-language-boundary h2{font-size:22px!important}
+.module-language-boundary h3{font-size:18px!important}
+.module-language-boundary [class*="-wrap"]{color:#24495b!important}
+.module-language-boundary [class*="-notice"],.module-language-boundary [class*="-intro"],.module-language-boundary [class*="-footnote"]{border-radius:10px!important;line-height:1.7!important}
+.module-language-boundary [class*="-primary"],.module-language-boundary [class*="-btn"].primary,.module-language-boundary button.primary{background:linear-gradient(135deg,#168db5,#1676a3)!important;color:#fff!important;border-color:#168db5!important;box-shadow:0 5px 14px rgba(22,141,181,.17)!important}
+.module-language-boundary [class*="-secondary"],.module-language-boundary [class*="-btn"].light,.module-language-boundary button.secondary{background:#eff9fc!important;color:#147fa2!important;border:1px solid #cde8f0!important}
+.module-language-boundary [class*="-toolbar"],.module-language-boundary [class*="-head"]{color:#21495d!important}
+.module-language-boundary [class*="-tabs"]{background:#edf7fa!important;border:1px solid #d7eaf0!important;border-radius:10px!important;padding:4px!important}
+.module-language-boundary [class*="-tabs"] button{min-height:40px!important;border-radius:8px!important}
+.module-language-boundary [class*="-table"]{border-radius:12px!important;overflow:auto!important}
+.module-language-boundary [class*="-table"] th{background:#eaf5f8!important;color:#315f73!important}
+.module-language-boundary [class*="-table"] td{color:#34596b!important}
+.module-language-boundary [class*="-summary"]>div,.module-language-boundary [class*="-stats"]>div,.module-language-boundary [class*="-kpis"]>div{border-radius:10px!important;background:linear-gradient(145deg,#fff,#f5fafc)!important}
+.module-language-boundary [class*="-summary"] strong,.module-language-boundary [class*="-stats"] strong,.module-language-boundary [class*="-kpis"] strong{color:#17465d!important}
+.module-language-boundary [class*="-summary"] small,.module-language-boundary [class*="-stats"] small,.module-language-boundary [class*="-kpis"] small{color:#668595!important}
+.module-language-boundary [class*="-modal-backdrop"]{background:rgba(22,55,71,.4)!important;backdrop-filter:blur(4px)}
+.module-language-boundary [class*="-modal"],.module-language-boundary [class*="-dialog"]{background:#fff!important;color:#24495b!important;border:1px solid #d7eaf0!important;border-radius:16px!important;box-shadow:0 24px 70px rgba(22,70,90,.2)!important}
+.module-language-boundary button:focus-visible,.module-language-boundary input:focus-visible,.module-language-boundary select:focus-visible,.module-language-boundary textarea:focus-visible{outline:3px solid #72c8dc!important;outline-offset:2px!important}
+.module-language-boundary button:disabled{opacity:.55;cursor:not-allowed}
+.module-language-boundary .moves-wrap,.module-language-boundary .stocktake-wrap,.module-language-boundary .purchase-wrap,.module-language-boundary .nom-wrap,.module-language-boundary .returns-wrap,.module-language-boundary .billing-wrap,.module-language-boundary .salesdash-wrap,.module-language-boundary .dispatch-wrap,.module-language-boundary .routes-wrap,.module-language-boundary .reports-wrap,.module-language-boundary .wa-wrap,.module-language-boundary .surv-wrap,.module-language-boundary .sync-wrap{position:relative}
+.module-language-boundary .moves-wrap:after,.module-language-boundary .stocktake-wrap:after,.module-language-boundary .purchase-wrap:after,.module-language-boundary .nom-wrap:after,.module-language-boundary .returns-wrap:after,.module-language-boundary .billing-wrap:after,.module-language-boundary .salesdash-wrap:after,.module-language-boundary .dispatch-wrap:after,.module-language-boundary .routes-wrap:after,.module-language-boundary .reports-wrap:after,.module-language-boundary .wa-wrap:after,.module-language-boundary .surv-wrap:after{content:"";position:absolute;inset:0 0 auto auto;width:132px;height:84px;pointer-events:none;opacity:.07;background:url('/assets/dairy-products-hero.svg') center/contain no-repeat;z-index:0}
+.module-language-boundary .moves-wrap>*,.module-language-boundary .stocktake-wrap>*,.module-language-boundary .purchase-wrap>*,.module-language-boundary .nom-wrap>*,.module-language-boundary .returns-wrap>*,.module-language-boundary .billing-wrap>*,.module-language-boundary .salesdash-wrap>*,.module-language-boundary .dispatch-wrap>*,.module-language-boundary .routes-wrap>*,.module-language-boundary .reports-wrap>*,.module-language-boundary .wa-wrap>*,.module-language-boundary .surv-wrap>*{position:relative;z-index:1}
+.module-language-boundary .purchase-panel,.module-language-boundary .nom-invoice-intro,.module-language-boundary .dispatch-form,.module-language-boundary .sync-hero,.module-language-boundary .sync-panel{border-radius:14px!important}
+.module-language-boundary .purchase-primary,.module-language-boundary .nom-btn.primary{background:linear-gradient(135deg,#168db5,#1676a3)!important;color:#fff!important;border-color:#168db5!important}
+.module-language-boundary .purchase-secondary,.module-language-boundary .nom-btn.light{background:#eff9fc!important;color:#147fa2!important;border-color:#cde8f0!important}
+.module-language-boundary .purchase-tabs span.active,.module-language-boundary .nom-tabs button.chosen{background:#e2f4f8!important;color:#08799e!important;border:1px solid #c5e7ef!important}
+.module-language-boundary .purchase-status.done,.module-language-boundary .status-ready,.module-language-boundary .good,.module-language-boundary .success{background:#e9f7ef!important;color:#237b5e!important}
+.module-language-boundary .purchase-status.pending,.module-language-boundary .warn,.module-language-boundary .warning{background:#fff6e5!important;color:#93620e!important}
+.module-language-boundary .danger,.module-language-boundary .error{color:#b63e4b!important}
+@media(max-width:700px){.module-language-boundary p,.module-language-boundary small,.module-language-boundary label,.module-language-boundary th,.module-language-boundary td,.module-language-boundary button{font-size:13px!important}.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{font-size:14px!important}.module-language-boundary th,.module-language-boundary td{padding:9px 10px!important}}
+@media(prefers-reduced-motion:no-preference){.module-language-boundary [class*="-card"],.module-language-boundary [class*="-panel"]{transition:box-shadow .2s ease,border-color .2s ease,transform .2s ease}.module-language-boundary [class*="-card"]:hover{border-color:#c6e6ee!important;box-shadow:0 10px 26px rgba(31,105,130,.09)!important}}
