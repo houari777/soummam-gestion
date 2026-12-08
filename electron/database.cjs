@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -252,6 +252,26 @@ function openDatabase(userDataPath) {
       inspected_at TEXT NOT NULL,
       actor_id TEXT
     );
+    CREATE TABLE IF NOT EXISTS supplier_payment_entries (
+      payment_id TEXT PRIMARY KEY,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      supplier_id TEXT NOT NULL,
+      supplier_name TEXT NOT NULL,
+      invoice_id TEXT NOT NULL,
+      invoice_number TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+      payment_date TEXT NOT NULL,
+      method TEXT NOT NULL,
+      reference TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_supplier_payments_supplier_date
+      ON supplier_payment_entries(supplier_id,payment_date,created_at);
+    CREATE TRIGGER IF NOT EXISTS supplier_payment_entries_no_update
+      BEFORE UPDATE ON supplier_payment_entries BEGIN SELECT RAISE(ABORT, 'Supplier payments are immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS supplier_payment_entries_no_delete
+      BEFORE DELETE ON supplier_payment_entries BEGIN SELECT RAISE(ABORT, 'Supplier payments are immutable'); END;
     CREATE INDEX IF NOT EXISTS idx_customer_return_inspections_date ON customer_return_inspections(inspected_at);
     CREATE TABLE IF NOT EXISTS inventory_stocktakes (
       stocktake_id TEXT PRIMARY KEY,
@@ -565,6 +585,82 @@ function openDatabase(userDataPath) {
       return db.prepare(`SELECT r.return_id AS id,d.document_number AS number,d.document_date AS date,r.invoice_number AS invoiceNumber,r.supplier_id AS supplierId,r.supplier_name AS supplierName,r.reason,r.external_document AS externalDocument,r.total_minor AS totalMinor,r.created_at AS createdAt,
         (SELECT json_group_array(json_object('lotId',l.lot_id,'code',l.code_snapshot,'name',l.name_snapshot,'lot',l.lot_snapshot,'expiry',l.expiry_snapshot,'quantity',l.quantity,'unitCostMinor',l.unit_cost_minor)) FROM inventory_supplier_return_lines l WHERE l.return_id=r.return_id) AS linesJson
         FROM inventory_supplier_returns r JOIN inventory_documents d ON d.document_id=r.document_id ORDER BY r.created_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200))).map(row=>({...row,total:Number(row.totalMinor||0)/100,allocations:JSON.parse(row.linesJson||'[]').map(x=>({...x,unitPrice:Number(x.unitCostMinor||0)/100})),status:'Enregistré'}));
+    },
+    supplierPayments: {
+      migrateLegacy: () => {
+        if(getMeta.get('workstation_role')?.value!=='admin') return {skipped:true,reason:'not-admin'};
+        const marker='legacy_supplier_payments_v1_migrated';
+        if(getMeta.get(marker)) return {migrated:false,alreadyMigrated:true,imported:0};
+        const raw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-supplier-payments-v1'").get()?.storage_value;
+        const rows=raw?safeJsonArray(raw,'soummam-supplier-payments-v1'):[];
+        const now=new Date().toISOString();
+        const result=db.transaction(()=>{
+          const insert=db.prepare(`INSERT OR IGNORE INTO supplier_payment_entries
+            (payment_id,idempotency_key,supplier_id,supplier_name,invoice_id,invoice_number,amount_minor,payment_date,method,reference,notes,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
+          let imported=0;
+          for(const row of rows){
+            const amount=Number(row.amount),supplierId=String(row.supplierId||''),invoiceId=String(row.invoiceId||'');
+            if(!supplierId||!invoiceId||!Number.isFinite(amount)||amount<=0) continue;
+            const id=String(row.id||crypto.randomUUID()).slice(0,100);
+            const saved=insert.run(id,'legacy:'+id,supplierId,String(row.supplierName||'').slice(0,160),invoiceId,
+              String(row.invoiceNumber||'').slice(0,100),Math.round(amount*100),String(row.date||now.slice(0,10)),
+              String(row.method||'Autre').slice(0,40),String(row.reference||'').slice(0,120),
+              String(row.notes||'').slice(0,1000),String(row.createdAt||now));
+            imported+=saved.changes;
+          }
+          db.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,?)').run(marker,String(imported),now);
+          insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'supplier_payments.legacy_migration.completed','supplier_payment',null,JSON.stringify({imported,sourceCount:rows.length}),now);
+          return imported;
+        })();
+        return {migrated:true,imported:result,sourceCount:rows.length,legacyPreserved:true};
+      },
+      list: (limit=2000) => {
+        if(getMeta.get('workstation_role')?.value!=='admin') throw new Error('Supplier payments are available only on Administration');
+        return db.prepare(`SELECT payment_id AS id,supplier_id AS supplierId,supplier_name AS supplierName,
+          invoice_id AS invoiceId,invoice_number AS invoiceNumber,amount_minor AS amountMinor,
+          payment_date AS date,method,reference,notes,created_at AS createdAt
+          FROM supplier_payment_entries ORDER BY payment_date DESC,created_at DESC LIMIT ?`)
+          .all(Math.max(1,Math.min(5000,Number(limit)||2000))).map(row=>({...row,amount:Number(row.amountMinor)/100}));
+      },
+      record: args => {
+        if(getMeta.get('workstation_role')?.value!=='admin') throw new Error('Only Administration can record supplier payments');
+        if(!args||typeof args!=='object') throw new TypeError('Supplier payment data is required');
+        const supplierId=String(args.supplierId||'').trim(),invoiceId=String(args.invoiceId||'').trim();
+        const amount=Number(args.amount),date=String(args.date||'').slice(0,10),method=String(args.method||'').trim();
+        const requestId=String(args.requestId||'').trim();
+        if(!supplierId||!invoiceId||!requestId||requestId.length>120||!Number.isFinite(amount)||amount<=0||
+          !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!method||method.length>40) throw new TypeError('Invalid supplier payment details');
+        const amountMinor=Math.round(amount*100);
+        if(!Number.isSafeInteger(amountMinor)||amountMinor<=0) throw new TypeError('Invalid supplier payment amount');
+        const now=new Date().toISOString();
+        return db.transaction(()=>{
+          const duplicate=db.prepare('SELECT payment_id AS id FROM supplier_payment_entries WHERE idempotency_key=?').get(requestId);
+          if(duplicate) return {alreadyRecorded:true,paymentId:duplicate.id,payments:inventory.supplierPayments.list(5000)};
+          const raw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-purchase-invoices-v1'").get()?.storage_value;
+          const invoices=raw?safeJsonArray(raw,'soummam-purchase-invoices-v1'):[];
+          const invoice=invoices.find(row=>String(row.id)===invoiceId&&String(row.supplierId)===supplierId&&row.status==='Réceptionnée');
+          if(!invoice) throw new Error('Received supplier invoice was not found');
+          const supplier=db.prepare('SELECT name FROM inventory_suppliers WHERE supplier_id=?').get(supplierId);
+          if(!supplier) throw new Error('Supplier was not found');
+          const returned=db.prepare('SELECT COALESCE(SUM(total_minor),0) AS total FROM inventory_supplier_returns WHERE supplier_id=? AND invoice_number=?').get(supplierId,String(invoice.number||'')).total;
+          const paid=db.prepare('SELECT COALESCE(SUM(amount_minor),0) AS total FROM supplier_payment_entries WHERE invoice_id=?').get(invoiceId).total;
+          const invoiceMinor=Math.round(Number(invoice.total||0)*100);
+          if(!Number.isSafeInteger(invoiceMinor)||invoiceMinor<0) throw new Error('Supplier invoice total is invalid');
+          const due=Math.max(0,invoiceMinor-returned-paid);
+          if(amountMinor>due) throw new Error('Supplier payment exceeds the outstanding invoice balance');
+          const paymentId=crypto.randomUUID();
+          db.prepare(`INSERT INTO supplier_payment_entries
+            (payment_id,idempotency_key,supplier_id,supplier_name,invoice_id,invoice_number,amount_minor,payment_date,method,reference,notes,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(paymentId,requestId,supplierId,supplier.name,invoiceId,String(invoice.number||''),
+              amountMinor,date,method,String(args.reference||'').slice(0,120),String(args.notes||'').slice(0,1000),now);
+          const payments=inventory.supplierPayments.list(5000);
+          writeStorage.run('soummam-supplier-payments-v1',JSON.stringify(payments),now);
+          insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'supplier_payment.recorded','supplier_payment',paymentId,
+            JSON.stringify({supplierId,invoiceId,amountMinor,date,method,reference:String(args.reference||'').slice(0,120)}),now);
+          return {alreadyRecorded:false,paymentId,payments};
+        })();
+      }
     },
     adjustStock: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), code, physicalQuantity, reason = '', notes = '', actorId = null }) => {
       if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can adjust stock');
