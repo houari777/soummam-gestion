@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -247,6 +247,19 @@ function openDatabase(userDataPath) {
   if (!peerColumns.has('remote_url')) db.exec('ALTER TABLE sync_peers ADD COLUMN remote_url TEXT');
   if (!peerColumns.has('secret_ciphertext')) db.exec('ALTER TABLE sync_peers ADD COLUMN secret_ciphertext TEXT');
 
+  const itemColumns = new Set(db.prepare('PRAGMA table_info(inventory_items)').all().map(column => column.name));
+  for (const [column, definition] of [
+    ['barcode', 'TEXT NOT NULL DEFAULT \'\''],
+    ['format', 'TEXT NOT NULL DEFAULT \'\''],
+    ['pack', 'TEXT NOT NULL DEFAULT \'\''],
+    ['reference_price_minor', 'INTEGER NOT NULL DEFAULT 0 CHECK(reference_price_minor >= 0)'],
+    ['sale_price_minor', 'INTEGER NOT NULL DEFAULT 0 CHECK(sale_price_minor >= 0)'],
+    ['last_purchase_price_minor', 'INTEGER NOT NULL DEFAULT 0 CHECK(last_purchase_price_minor >= 0)'],
+    ['preferred_supplier', 'TEXT NOT NULL DEFAULT \'\'']
+  ]) {
+    if (!itemColumns.has(column)) db.exec('ALTER TABLE inventory_items ADD COLUMN ' + column + ' ' + definition);
+  }
+
   const current = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()?.version || 0;
   if (current < SCHEMA_VERSION) {
     const now = new Date().toISOString();
@@ -258,6 +271,69 @@ function openDatabase(userDataPath) {
   }
 
   const inventory = {
+    catalogItems: () => db.prepare(`SELECT item_id AS id,code,barcode,name,format,pack,unit,
+      reference_price_minor AS referencePriceMinor,sale_price_minor AS salePriceMinor,
+      last_purchase_price_minor AS lastPurchasePriceMinor,preferred_supplier AS supplier,active
+      FROM inventory_items ORDER BY code`).all(),
+    saveCatalog: items => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can manage the product catalogue');
+      if (!Array.isArray(items) || items.length > 10000) throw new TypeError('Invalid product catalogue');
+      const normalized = items.map(item => {
+        const code=String(item.code||'').trim(), name=String(item.name||'').trim(), unit=String(item.unit||'Carton').trim();
+        const minor=value=>{ const n=Number(value||0); if(!Number.isFinite(n)||n<0||n>100000000000) throw new TypeError('Invalid product price'); return Math.round(n*100); };
+        if(!code||code.length>80||!name||name.length>200||!unit||unit.length>40) throw new TypeError('Invalid product catalogue item');
+        return {id:String(item.id||crypto.randomUUID()),code,barcode:String(item.barcode||'').slice(0,100),name,
+          format:String(item.format||'').slice(0,120),pack:String(item.pack||'').slice(0,120),unit,
+          referencePriceMinor:minor(item.referencePrice),salePriceMinor:minor(item.salePrice),
+          lastPurchasePriceMinor:minor(item.lastPrice),supplier:String(item.supplier||'').slice(0,200)};
+      });
+      const seen=new Set(); for(const item of normalized){const key=item.code.toLowerCase();if(seen.has(key))throw new Error('Duplicate product code: '+item.code);seen.add(key);}
+      const now=new Date().toISOString();
+      const save=db.transaction(()=>{
+        const upsert=db.prepare(`INSERT INTO inventory_items(item_id,code,name,unit,barcode,format,pack,reference_price_minor,sale_price_minor,last_purchase_price_minor,preferred_supplier,created_at,updated_at)
+          VALUES(@id,@code,@name,@unit,@barcode,@format,@pack,@referencePriceMinor,@salePriceMinor,@lastPurchasePriceMinor,@supplier,@now,@now)
+          ON CONFLICT(code) DO UPDATE SET name=excluded.name,unit=excluded.unit,barcode=excluded.barcode,format=excluded.format,pack=excluded.pack,
+          reference_price_minor=excluded.reference_price_minor,sale_price_minor=excluded.sale_price_minor,
+          last_purchase_price_minor=excluded.last_purchase_price_minor,preferred_supplier=excluded.preferred_supplier,active=1,updated_at=excluded.updated_at`);
+        for(const item of normalized) upsert.run({...item,now});
+        const keep=new Set(normalized.map(x=>x.code.toLowerCase()));
+        const existing=db.prepare('SELECT code FROM inventory_items').all();
+        const deactivate=db.prepare('UPDATE inventory_items SET active=0,updated_at=? WHERE code=?');
+        for(const row of existing) if(!keep.has(row.code.toLowerCase())) deactivate.run(now,row.code);
+        const legacyValue=JSON.stringify(normalized.map(x=>({id:x.id,code:x.code,barcode:x.barcode,name:x.name,format:x.format,pack:x.pack,unit:x.unit,
+          referencePrice:x.referencePriceMinor/100,salePrice:x.salePriceMinor/100,lastPrice:x.lastPurchasePriceMinor/100,supplier:x.supplier})));
+        writeStorage.run('soummam-nomenclature-v1',legacyValue,now);
+        appendOutboxForStorage('soummam-nomenclature-v1',legacyValue,now);
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'catalogue.saved','inventory_catalogue',null,JSON.stringify({count:normalized.length}),now);
+      });
+      save();
+      return inventory.catalogItems();
+    },
+    migrateLegacyCatalog: () => {
+      if(getMeta.get('workstation_role')?.value!=='admin') return {skipped:true,reason:'not-admin'};
+      const marker='legacy_catalogue_v1_migrated';
+      if(getMeta.get(marker)) return {migrated:false,alreadyMigrated:true,imported:0};
+      const legacy=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-nomenclature-v1'").get();
+      const rows=legacy?safeJsonArray(legacy.storage_value,'soummam-nomenclature-v1'):[];
+      const now=new Date().toISOString();
+      const migrate=db.transaction(()=>{
+        for(const item of rows){
+          const code=String(item?.code||'').trim(),name=String(item?.name||'').trim();
+          if(!code||!name) continue;
+          const price=value=>{const n=Number(value||0);return Number.isFinite(n)&&n>=0?Math.round(n*100):0;};
+          db.prepare(`INSERT INTO inventory_items(item_id,code,name,unit,barcode,format,pack,reference_price_minor,sale_price_minor,last_purchase_price_minor,preferred_supplier,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(code) DO UPDATE SET name=excluded.name,unit=excluded.unit,barcode=excluded.barcode,format=excluded.format,pack=excluded.pack,
+            reference_price_minor=excluded.reference_price_minor,sale_price_minor=excluded.sale_price_minor,last_purchase_price_minor=excluded.last_purchase_price_minor,
+            preferred_supplier=excluded.preferred_supplier,active=1,updated_at=excluded.updated_at`)
+            .run(String(item.id||crypto.randomUUID()),code,name,String(item.unit||'Carton'),String(item.barcode||''),String(item.format||''),String(item.pack||''),
+              price(item.referencePrice),price(item.salePrice),price(item.lastPrice),String(item.supplier||''),now,now);
+        }
+        db.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,?)').run(marker,String(rows.length),now);
+        insertAudit.run(crypto.randomUUID(),null,'catalogue.legacy_migration.completed','inventory_catalogue',null,JSON.stringify({sourceCount:rows.length}),now);
+      });
+      migrate();
+      return {migrated:true,imported:rows.filter(x=>String(x?.code||'').trim()&&String(x?.name||'').trim()).length,sourceCount:rows.length,legacyPreserved:true};
+    },
     upsertItem: ({ code, name, unit = 'Carton', itemId = crypto.randomUUID() }) => {
       if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory master data is managed on the Administration workstation');
       const normalizedCode = String(code || '').trim();
