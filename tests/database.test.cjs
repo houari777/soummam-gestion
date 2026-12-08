@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 10);
+  assert.equal(status.schemaVersion, 11);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -731,4 +731,60 @@ test('legacy supplier payments migrate once and remain restricted to Administrat
   store.setWorkstationRole('sales');
   assert.throws(()=>store.inventory.supplierPayments.list(),/only on Administration/);
   assert.throws(()=>store.inventory.supplierPayments.record({}),/Only Administration/);
+});
+
+
+test('Sales cash register enforces sessions, invoice limits, immutable collections, reversal and close variance', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-cash-ledger-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-sales-invoices-v1',JSON.stringify([
+    {id:'INV-1',number:'FAC-001',customerId:'CUS-1',total:100,date:'2026-12-08'}
+  ]));
+  store.storage.set('soummam-sales-payments-v1','[]');
+  store.storage.set('soummam-sales-credit-notes-v1','[]');
+  assert.throws(()=>store.cash.recordCollection({}),/Open the cash register/);
+  const session=store.cash.openSession({requestId:'OPEN-1',openingAmount:20,actorId:'cashier'});
+  assert.ok(session.id);
+  assert.equal(session.openingMinor,2000);
+  assert.equal(store.cash.openSession({requestId:'OPEN-2',openingAmount:99}).alreadyOpen,true);
+  const first=store.cash.recordCollection({requestId:'COL-1',invoiceId:'INV-1',amount:60,date:'2026-12-08',method:'Espèces'});
+  assert.equal(first.alreadyRecorded,false);
+  assert.equal(first.payments[0].amount,60);
+  const retry=store.cash.recordCollection({requestId:'COL-1',invoiceId:'INV-1',amount:99,date:'2026-12-08',method:'Espèces'});
+  assert.equal(retry.alreadyRecorded,true);
+  assert.equal(retry.payments.length,1);
+  assert.throws(()=>store.cash.recordCollection({requestId:'COL-2',invoiceId:'INV-1',amount:40.01,date:'2026-12-08',method:'Espèces'}),/exceeds the outstanding/);
+  const reversed=store.cash.reverseCollection({requestId:'REV-1',entryId:first.entryId,reason:'خطأ في تسجيل المبلغ'});
+  assert.equal(reversed.alreadyReversed,false);
+  assert.equal(reversed.payments.length,0);
+  assert.throws(()=>store.cash.reverseCollection({requestId:'REV-2',entryId:first.entryId,reason:'duplicate reversal'}),/already reversed/);
+  const cashEvent=store.sync.pending().find(event=>event.aggregateType==='soummam-sales-cash-ledger-v1');
+  assert.ok(cashEvent);
+  assert.equal(cashEvent.payload.targetKey,'soummam-replica-sales-cash-ledger-v1');
+  const close=store.cash.closeSession({countedAmount:20,actorId:'cashier',note:'end shift'});
+  assert.equal(close.expectedMinor,2000);
+  assert.equal(close.countedMinor,2000);
+  assert.equal(close.differenceMinor,0);
+  assert.equal(store.cash.currentSession(),null);
+  assert.throws(()=>store.db.prepare("UPDATE cash_entries SET notes='changed'").run(),/immutable/);
+  assert.throws(()=>store.db.prepare("DELETE FROM cash_entries").run(),/immutable/);
+  assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='cash.collection.reversed'").get().n,1);
+});
+
+test('Sales cash register refuses over-collection after credit application and restricts cash APIs to Sales', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-cash-credit-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-sales-invoices-v1',JSON.stringify([{id:'INV-2',number:'FAC-002',customerId:'CUS-2',total:100}]));
+  store.storage.set('soummam-sales-payments-v1','[]');
+  store.storage.set('soummam-sales-credit-notes-v1','[]');
+  store.storage.set('soummam-sales-credit-applications-v1',JSON.stringify([{targetInvoiceId:'INV-2',amount:30}]));
+  store.cash.openSession({requestId:'OPEN-2',openingAmount:0});
+  assert.throws(()=>store.cash.recordCollection({requestId:'COL-X',invoiceId:'INV-2',amount:70.01,date:'2026-12-08',method:'Virement'}),/exceeds the outstanding/);
+  store.setWorkstationRole('admin');
+  assert.throws(()=>store.cash.currentSession(),/only on Sales/);
+  assert.throws(()=>store.cash.listEntries(),/only on Sales/);
 });
