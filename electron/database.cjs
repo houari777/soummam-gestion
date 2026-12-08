@@ -18,6 +18,7 @@ const SALES_OUTBOUND = new Map([
   ['soummam-sales-invoices-v1', 'sales-invoices.snapshot'],
   ['soummam-sales-payments-v1', 'sales-payments.snapshot'],
   ['soummam-sales-credit-notes-v1', 'sales-credit-notes.snapshot'],
+  ['soummam-sales-credit-applications-v1', 'sales-credit-applications.snapshot'],
   ['soummam-sales-returns-v1', 'sales-returns.snapshot']
 ]);
 const SALES_INBOUND = new Set(['soummam-shared-catalog-v1', 'soummam-shared-stock-v1']);
@@ -29,6 +30,7 @@ const INBOUND_SOURCE_TARGET = new Map([
   ['soummam-sales-invoices-v1', 'soummam-replica-sales-invoices-v1'],
   ['soummam-sales-payments-v1', 'soummam-replica-sales-payments-v1'],
   ['soummam-sales-credit-notes-v1', 'soummam-replica-sales-credit-notes-v1'],
+  ['soummam-sales-credit-applications-v1', 'soummam-replica-sales-credit-applications-v1'],
   ['soummam-sales-returns-v1', 'soummam-replica-sales-returns-v1']
 ]);
 const ADMIN_INBOUND = new Set([
@@ -37,6 +39,7 @@ const ADMIN_INBOUND = new Set([
   'soummam-replica-sales-invoices-v1',
   'soummam-replica-sales-payments-v1',
   'soummam-replica-sales-credit-notes-v1',
+  'soummam-replica-sales-credit-applications-v1',
   'soummam-replica-sales-returns-v1'
 ]);
 
@@ -81,6 +84,7 @@ function buildProjection(role, sourceKey, rawValue) {
       'soummam-sales-invoices-v1': 'invoices',
       'soummam-sales-payments-v1': 'payments',
       'soummam-sales-credit-notes-v1': 'credit-notes',
+      'soummam-sales-credit-applications-v1': 'credit-applications',
       'soummam-sales-returns-v1': 'returns'
     }[sourceKey];
     return { targetKey: 'soummam-replica-sales-' + suffix + '-v1', value: rawValue };
