@@ -45,3 +45,34 @@ test('outbox prevents duplicate origin sequence numbers', t => {
   insert.run(...row);
   assert.throws(() => insert.run('event-2',...row.slice(1)), /UNIQUE constraint failed/);
 });
+
+test('SQLite storage survives closing and reopening the workstation database', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-storage-'));
+  const first = openDatabase(dir);
+  first.storage.set('soummam-nomenclature-v1', JSON.stringify([{ id: 'p-1', name: 'Test product' }]));
+  first.close();
+
+  const second = openDatabase(dir);
+  t.after(() => {
+    second.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const rows = second.storage.all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].storage_key, 'soummam-nomenclature-v1');
+  assert.deepEqual(JSON.parse(rows[0].storage_value), [{ id: 'p-1', name: 'Test product' }]);
+});
+
+test('workstation role accepts only admin or sales', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-role-'));
+  const store = openDatabase(dir);
+  t.after(() => {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  assert.equal(store.setWorkstationRole('admin'), 'admin');
+  assert.equal(store.getStatus().workstationRole, 'admin');
+  assert.equal(store.setWorkstationRole('sales'), 'sales');
+  assert.equal(store.getStatus().workstationRole, 'sales');
+  assert.throws(() => store.setWorkstationRole('shared'), /Invalid workstation role/);
+});
