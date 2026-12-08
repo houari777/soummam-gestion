@@ -261,10 +261,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('soummam:sync:resolve-conflict', (event, args) => {
     assertTrustedRenderer(event);
     if (!args || typeof args.conflictId !== 'string' || args.conflictId.length > 80 ||
-        !['retry', 'dismiss'].includes(args.action)) throw new TypeError('Invalid conflict action');
-    return args.action === 'retry'
-      ? database.sync.retryConflict(args.conflictId)
-      : database.sync.dismissConflict(args.conflictId);
+        args.action !== 'retry') throw new TypeError('Invalid conflict action');
+    return database.sync.retryConflict(args.conflictId);
   });
   ipcMain.handle('soummam:storage:all', event => { assertTrustedRenderer(event); return database.storage.all(); });
   ipcMain.handle('soummam:storage:seed-if-empty', (event, entries) => {
