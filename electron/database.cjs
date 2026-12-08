@@ -343,13 +343,6 @@ function openDatabase(userDataPath) {
         db.prepare("UPDATE sync_conflicts SET status='resolved', resolved_at=? WHERE conflict_id=?").run(new Date().toISOString(), conflictId);
         return true;
       })(),
-      dismissConflict: conflictId => db.transaction(() => {
-        const conflict = db.prepare("SELECT event_id FROM sync_conflicts WHERE conflict_id=? AND status='open'").get(conflictId);
-        if (!conflict) return false;
-        db.prepare("UPDATE sync_outbox SET delivery_status='rejected', last_error='Dismissed by operator' WHERE event_id=? AND delivery_status='needs_review'").run(conflict.event_id);
-        db.prepare("UPDATE sync_conflicts SET status='dismissed', resolved_at=? WHERE conflict_id=?").run(new Date().toISOString(), conflictId);
-        return true;
-      })(),
       applyIncomingEvent,
       peer: peerId => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status, remote_url FROM sync_peers WHERE peer_id=?").get(peerId) || null,
       peers: () => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status, remote_url FROM sync_peers ORDER BY paired_at").all(),
