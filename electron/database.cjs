@@ -21,6 +21,16 @@ const SALES_OUTBOUND = new Map([
   ['soummam-sales-returns-v1', 'sales-returns.snapshot']
 ]);
 const SALES_INBOUND = new Set(['soummam-shared-catalog-v1', 'soummam-shared-stock-v1']);
+const INBOUND_SOURCE_TARGET = new Map([
+  ['soummam-nomenclature-v1', 'soummam-shared-catalog-v1'],
+  ['soummam-stock-lots-v1', 'soummam-shared-stock-v1'],
+  ['soummam-sales-customers-v1', 'soummam-replica-sales-customers-v1'],
+  ['soummam-sales-orders-v1', 'soummam-replica-sales-orders-v1'],
+  ['soummam-sales-invoices-v1', 'soummam-replica-sales-invoices-v1'],
+  ['soummam-sales-payments-v1', 'soummam-replica-sales-payments-v1'],
+  ['soummam-sales-credit-notes-v1', 'soummam-replica-sales-credit-notes-v1'],
+  ['soummam-sales-returns-v1', 'soummam-replica-sales-returns-v1']
+]);
 const ADMIN_INBOUND = new Set([
   'soummam-replica-sales-customers-v1',
   'soummam-replica-sales-orders-v1',
@@ -255,7 +265,7 @@ function openDatabase(userDataPath) {
     const targetKey = event.payload?.targetKey;
     const role = getMeta.get('workstation_role')?.value;
     const allowed = role === 'sales' ? SALES_INBOUND : role === 'admin' ? ADMIN_INBOUND : new Set();
-    if (typeof targetKey !== 'string' || !allowed.has(targetKey)) throw new Error('Sync event is not authorized for this workstation');
+    if (typeof targetKey !== 'string' || !allowed.has(targetKey) || INBOUND_SOURCE_TARGET.get(event.aggregateType) !== targetKey) throw new Error('Sync event is not authorized for this workstation');
     if (event.aggregateType !== event.aggregateId) throw new Error('Invalid sync aggregate identity');
     if (event.payload.value !== null && typeof event.payload.value !== 'string') throw new Error('Invalid sync projection value');
     if (event.payload.value !== null) safeJsonArray(event.payload.value, targetKey);
