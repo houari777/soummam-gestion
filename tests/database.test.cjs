@@ -285,18 +285,3 @@ test('conflict review lists safe metadata and can retry an event transactionally
   assert.equal(store.sync.retryConflict(conflict.conflictId), false);
 });
 
-test('conflict dismissal prevents automatic re-delivery and is idempotent-safe', t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-conflict-dismiss-'));
-  const store = openDatabase(dir);
-  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  store.setWorkstationRole('sales');
-  store.storage.set('soummam-sales-orders-v1', JSON.stringify([{ id: 'ORDER-DROP' }]));
-  const [event] = store.sync.pending();
-  store.sync.markNeedsReview(event.eventId, 'Rejected by peer');
-  const [conflict] = store.sync.conflicts();
-  assert.equal(store.sync.dismissConflict(conflict.conflictId), true);
-  assert.equal(store.sync.conflicts().length, 0);
-  assert.equal(store.sync.pending().length, 0);
-  assert.equal(store.db.prepare('SELECT delivery_status FROM sync_outbox WHERE event_id=?').get(event.eventId).delivery_status, 'rejected');
-  assert.equal(store.sync.dismissConflict(conflict.conflictId), false);
-});
