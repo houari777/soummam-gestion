@@ -619,6 +619,13 @@ test('Administration inspection returns accepted goods to inventory and records 
   assert.equal(movement.quantity,2);
   assert.equal(movement.unitCostMinor,1250);
   assert.equal(store.inventory.customerReturnInspections(10)[0].details[0].rejectedQuantity,1);
+  const stockEvent=store.sync.pending().find(event=>event.aggregateType==='soummam-stock-lots-v1');
+  assert.ok(stockEvent);
+  assert.equal(stockEvent.payload.targetKey,'soummam-shared-stock-v1');
+  const publicStock=JSON.parse(stockEvent.payload.value);
+  assert.equal(publicStock[0].available,2);
+  assert.equal('unitPrice' in publicStock[0],false);
+  assert.equal('supplier' in publicStock[0],false);
   const retry=store.inventory.inspectCustomerReturn({returnId:'ret-1',returnNumber:'RET-001',lines:[{lineIndex:0,acceptedQuantity:3,rejectedQuantity:0,unitCostMinor:1250}]});
   assert.equal(retry.alreadyInspected,true);
   assert.equal(store.inventory.balances()[0].available,2);
