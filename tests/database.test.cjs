@@ -748,6 +748,10 @@ test('Sales cash register enforces sessions, invoice limits, immutable collectio
   const session=store.cash.openSession({requestId:'OPEN-1',openingAmount:20,actorId:'cashier'});
   assert.ok(session.id);
   assert.equal(session.openingMinor,2000);
+  const openSessionEvent=store.sync.pending().find(event=>event.aggregateType==='soummam-sales-cash-sessions-v1');
+  assert.ok(openSessionEvent);
+  assert.equal(openSessionEvent.payload.targetKey,'soummam-replica-sales-cash-sessions-v1');
+  assert.equal(JSON.parse(openSessionEvent.payload.value)[0].openingMinor,2000);
   assert.equal(store.cash.openSession({requestId:'OPEN-2',openingAmount:99}).alreadyOpen,true);
   const first=store.cash.recordCollection({requestId:'COL-1',invoiceId:'INV-1',amount:60,date:'2026-12-08',method:'Espèces'});
   assert.equal(first.alreadyRecorded,false);
@@ -767,6 +771,9 @@ test('Sales cash register enforces sessions, invoice limits, immutable collectio
   assert.equal(close.expectedMinor,2000);
   assert.equal(close.countedMinor,2000);
   assert.equal(close.differenceMinor,0);
+  const closedSessions=JSON.parse(store.db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-cash-sessions-v1'").get().storage_value);
+  assert.equal(closedSessions[0].countedMinor,2000);
+  assert.equal(closedSessions[0].expectedMinor,2000);
   assert.equal(store.cash.currentSession(),null);
   assert.throws(()=>store.db.prepare("UPDATE cash_entries SET notes='changed'").run(),/immutable/);
   assert.throws(()=>store.db.prepare("DELETE FROM cash_entries").run(),/immutable/);
