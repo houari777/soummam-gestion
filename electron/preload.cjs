@@ -27,6 +27,14 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     record: args => ipcRenderer.invoke('soummam:suppliers:payments:record', args)
   }),
   sales: Object.freeze({ createReturn: args => ipcRenderer.invoke('soummam:sales:create-return', args) }),
+  cash: Object.freeze({
+    currentSession: () => ipcRenderer.invoke('soummam:cash:current-session'),
+    openSession: args => ipcRenderer.invoke('soummam:cash:open-session',args),
+    listEntries: limit => ipcRenderer.invoke('soummam:cash:list-entries',limit),
+    recordCollection: args => ipcRenderer.invoke('soummam:cash:record-collection',args),
+    reverseCollection: args => ipcRenderer.invoke('soummam:cash:reverse-collection',args),
+    closeSession: args => ipcRenderer.invoke('soummam:cash:close-session',args)
+  }),
   inventory: Object.freeze({
     migrateLegacyLots: () => ipcRenderer.invoke('soummam:inventory:migrate-legacy-lots'),
     balances: () => ipcRenderer.invoke('soummam:inventory:balances'),
