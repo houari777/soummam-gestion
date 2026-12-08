@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './styles.css';
 import './neon.css';
+import './dairy-theme.css';
 
 async function initializeDesktopStorage() {
   const desktop = window.soummamDesktop;
