@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -203,6 +203,18 @@ function openDatabase(userDataPath) {
       actor_id TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_inventory_movements_item_date ON inventory_movements(item_id, occurred_at);
+    CREATE TABLE IF NOT EXISTS inventory_stocktakes (
+      stocktake_id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL UNIQUE REFERENCES inventory_documents(document_id),
+      item_id TEXT NOT NULL REFERENCES inventory_items(item_id),
+      book_quantity REAL NOT NULL,
+      physical_quantity REAL NOT NULL CHECK(physical_quantity >= 0),
+      difference REAL NOT NULL,
+      reason TEXT NOT NULL,
+      notes TEXT,
+      counted_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
     CREATE TRIGGER IF NOT EXISTS inventory_movements_no_update
       BEFORE UPDATE ON inventory_movements BEGIN SELECT RAISE(ABORT, 'Inventory movements are immutable'); END;
     CREATE TRIGGER IF NOT EXISTS inventory_movements_no_delete
@@ -325,6 +337,50 @@ function openDatabase(userDataPath) {
       });
       return create();
     },
+    adjustStock: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), code, physicalQuantity, reason = '', notes = '', actorId = null }) => {
+      if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can adjust stock');
+      const normalizedCode = String(code || '').trim();
+      const physical = Number(physicalQuantity);
+      if (!normalizedCode || !String(documentNumber || '').trim() || !Number.isFinite(physical) || physical < 0) throw new TypeError('Invalid stocktake data');
+      const now = new Date().toISOString();
+      return db.transaction(() => {
+        const existing = db.prepare("SELECT document_id FROM inventory_documents WHERE document_type='ADJUSTMENT' AND document_number=?").get(String(documentNumber).trim());
+        if (existing) return { documentId: existing.document_id, documentNumber: String(documentNumber).trim(), alreadyApplied: true };
+        const item = db.prepare('SELECT item_id FROM inventory_items WHERE code=? AND active=1').get(normalizedCode);
+        if (!item) throw new Error('Unknown inventory item ' + normalizedCode);
+        const lots = db.prepare("SELECT lot_id,lot_number,expiry_date,remaining_quantity,unit_cost_minor FROM inventory_lots WHERE item_id=? AND remaining_quantity>0 AND (expiry_date IS NULL OR expiry_date>=?) ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END,expiry_date,received_date,created_at").all(item.item_id,String(documentDate));
+        const book = lots.reduce((sum, lot) => sum + lot.remaining_quantity, 0);
+        const difference = physical - book;
+        if (Math.abs(difference) < 1e-9) throw new Error('Physical count matches book stock; no adjustment is required');
+        const documentId = crypto.randomUUID();
+        const docNo = String(documentNumber).trim();
+        db.prepare("INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at) VALUES(?,'ADJUSTMENT',?,?,?, ?,?,?)")
+          .run(documentId,docNo,'PHYSICAL_STOCKTAKE',String(documentDate),String(reason),String(notes),actorId,now);
+        if (difference > 0) {
+          const lotId = crypto.randomUUID();
+          db.prepare("INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at) VALUES(?,?,?,NULL,?,0,?,?,?,?)")
+            .run(lotId,item.item_id,'COUNT-'+docNo,String(documentDate),difference,difference,documentId,now);
+          db.prepare("INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id) VALUES(?,?,?,?,'ADJUSTMENT_IN',?,0,?,?)")
+            .run(crypto.randomUUID(),documentId,lotId,item.item_id,difference,now,actorId);
+        } else {
+          let remaining = -difference;
+          for (const lot of lots) {
+            if (remaining <= 1e-9) break;
+            const take = Math.min(remaining,lot.remaining_quantity);
+            db.prepare('UPDATE inventory_lots SET remaining_quantity=remaining_quantity-? WHERE lot_id=?').run(take,lot.lot_id);
+            db.prepare("INSERT INTO inventory_movements(movement_id,document_id,lot_id,item_id,movement_type,quantity,unit_cost_minor,occurred_at,actor_id) VALUES(?,?,?,?,'ADJUSTMENT_OUT',?,?,?,?)")
+              .run(crypto.randomUUID(),documentId,lot.lot_id,item.item_id,take,lot.unit_cost_minor,now,actorId);
+            remaining -= take;
+          }
+          if (remaining > 1e-8) throw new Error('Adjustment exceeds available stock');
+        }
+        db.prepare('INSERT INTO inventory_stocktakes(stocktake_id,document_id,item_id,book_quantity,physical_quantity,difference,reason,notes,counted_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+          .run(crypto.randomUUID(),documentId,item.item_id,book,physical,difference,String(reason),String(notes),String(documentDate),now);
+        insertAudit.run(crypto.randomUUID(),actorId,'inventory.stocktake.adjusted','inventory_document',documentId,JSON.stringify({code:normalizedCode,book,physical,difference,reason}),now);
+        return { documentId, documentNumber: docNo, code: normalizedCode, bookQuantity: book, physicalQuantity: physical, difference };
+      })();
+    },
+    stocktakes: (limit=200) => db.prepare(`SELECT s.stocktake_id AS id,d.document_number AS document,c.code,c.name,s.book_quantity AS bookQuantity,s.physical_quantity AS physicalQuantity,s.difference,s.reason,s.notes,s.counted_at AS date FROM inventory_stocktakes s JOIN inventory_documents d ON d.document_id=s.document_id JOIN inventory_items c ON c.item_id=s.item_id ORDER BY s.created_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200))),
     migrateLegacyLots: () => {
       if (getMeta.get('workstation_role')?.value !== 'admin') return { skipped: true, reason: 'not-admin' };
       const marker = 'legacy_inventory_lots_v1_migrated';
