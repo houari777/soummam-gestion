@@ -9,9 +9,11 @@ const { openDatabase } = require('../electron/database.cjs');
 
 test('creates an independent SQLite database and initializes sync ledgers', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-db-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const store = openDatabase(dir);
-  t.after(() => store.close());
+  t.after(() => {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
