@@ -263,9 +263,12 @@ function openDatabase(userDataPath) {
       if (!String(documentNumber || '').trim() || !Array.isArray(lines) || !lines.length || lines.length > 500) throw new TypeError('Receipt number and lines are required');
       const now = new Date().toISOString();
       const create = db.transaction(() => {
+        const normalizedDocumentNumber = String(documentNumber).trim();
+        const existingDocument = db.prepare("SELECT document_id FROM inventory_documents WHERE document_type='RECEIPT' AND document_number=?").get(normalizedDocumentNumber);
+        if (existingDocument) return { documentId: existingDocument.document_id, documentNumber: normalizedDocumentNumber, alreadyReceived: true, allocations: [] };
         const documentId = crypto.randomUUID();
         db.prepare(`INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at)
-          VALUES(?,'RECEIPT',?,?,?,?,?,?)`).run(documentId,String(documentNumber).trim(),String(documentDate),String(sourceReference),String(notes),actorId,now);
+          VALUES(?,'RECEIPT',?,?,?,?,?,?)`).run(documentId,normalizedDocumentNumber,String(documentDate),String(sourceReference),String(notes),actorId,now);
         const result = [];
         for (const line of lines) {
           const code = String(line.code || '').trim();
