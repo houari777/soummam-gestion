@@ -98,10 +98,10 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
     const remoteUrl = String(body.baseUrl || '');
     let parsed;
     try { parsed = new URL(remoteUrl); } catch { return sendJson(response, 400, { error: 'Invalid peer address' }); }
-    if (parsed.protocol !== 'http:' || !isPrivateIPv4(parsed.hostname) || parsed.port !== String(PORT) || parsed.pathname !== '/') {
+    if (parsed.protocol !== 'http:' || !isPrivateIPv4(parsed.hostname) || parsed.hostname !== normalizeIp(request.socket.remoteAddress) || parsed.port !== String(PORT) || parsed.pathname !== '/') {
       return sendJson(response, 400, { error: 'Peer address must be a private LAN IPv4 address on the Soummam sync port' });
     }
-    if (!/^[a-f0-9-]{16,80}$/i.test(peerId) || !peerName || peerName.length > 120) {
+    if (!/^[a-f0-9-]{16,80}$/i.test(peerId) || peerId === database.sync.deviceId() || !peerName || peerName.length > 120) {
       return sendJson(response, 400, { error: 'Invalid peer identity' });
     }
     const token = crypto.randomBytes(32).toString('base64url');
@@ -186,6 +186,7 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
 
   async function pairWithPeer({ remoteUrl, code }) {
     if (!server || !baseUrl()) throw new Error('LAN synchronization service is not listening.');
+    if (!safeStorage?.isEncryptionAvailable()) throw new Error('Windows secure storage is not available; pairing is disabled.');
     let parsed;
     try { parsed = new URL(String(remoteUrl || '').trim()); } catch { throw new Error('Enter a valid peer address, for example http://192.168.1.20:43821'); }
     if (parsed.protocol !== 'http:' || !isPrivateIPv4(parsed.hostname) || parsed.port !== String(PORT) || parsed.pathname !== '/') {
@@ -204,7 +205,7 @@ function createSyncService({ database, safeStorage, displayName, onProjectionApp
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Pairing failed.');
-    if (typeof result.token !== 'string' || !result.peerId) throw new Error('Invalid pairing response.');
+    if (typeof result.token !== 'string' || !result.peerId || result.peerId === database.sync.deviceId()) throw new Error('Invalid or self-referential pairing response.');
     const secretHash = crypto.createHash('sha256').update(result.token).digest('hex');
     database.sync.savePeer({
       peerId: result.peerId,
