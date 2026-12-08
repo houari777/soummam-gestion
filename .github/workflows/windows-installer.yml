@@ -27,6 +27,10 @@ on:
       - "index.html"
       - ".github/workflows/windows-installer.yml"
 
+concurrency:
+  group: soummam-installers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-windows:
     runs-on: windows-latest
