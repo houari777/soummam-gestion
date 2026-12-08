@@ -186,6 +186,19 @@ app.whenReady().then(() => {
   app.setAppUserModelId('dz.houari.soummamgestion');
   database = openDatabase(app.getPath('userData'));
   ipcMain.handle('soummam:database-status', () => database.getStatus());
+  ipcMain.handle('soummam:storage:all', () => database.storage.all());
+  ipcMain.handle('soummam:storage:set', (_event, key, value) => {
+    if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid local storage entry');
+    database.storage.set(key, value);
+    return true;
+  });
+  ipcMain.handle('soummam:storage:remove', (_event, key) => {
+    if (typeof key !== 'string' || !key || key.length > 240) throw new TypeError('Invalid local storage key');
+    database.storage.remove(key);
+    return true;
+  });
+  ipcMain.handle('soummam:storage:clear', () => { database.storage.clear(); return true; });
+  ipcMain.handle('soummam:workstation:set-role', (_event, role) => database.setWorkstationRole(role));
   installMenu();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
