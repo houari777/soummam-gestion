@@ -316,6 +316,37 @@ test('normalized inventory receipts and FEFO issues are atomic and auditable', t
   assert.throws(() => store.db.prepare('UPDATE inventory_movements SET quantity=99 WHERE movement_id=?').run(movementId), /Inventory movements are immutable/);
 });
 
+
+test('legacy stock lots migrate once into normalized SQLite and remain preserved', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-legacy-inventory-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  const legacy = [
+    { id: 'old-1', code: 'A1', name: 'Article A', quantity: 10, remaining: 7, unit: 'Carton', unitPrice: 125.5, lot: 'L-1', expiry: '2027-02-01', receivedAt: '2026-11-01T10:00:00.000Z' },
+    { id: 'old-2', code: 'A1', name: 'Article A', quantity: 5, remaining: 5, unit: 'Carton', unitPrice: 130, lot: 'L-2', expiry: '', receivedAt: '2026-11-02T10:00:00.000Z' }
+  ];
+  const raw = JSON.stringify(legacy);
+  store.storage.set('soummam-stock-lots-v1', raw);
+  const result = store.inventory.migrateLegacyLots();
+  assert.deepEqual(result, { migrated: true, imported: 2, sourceCount: 2, legacyPreserved: true });
+  assert.equal(store.inventory.balances()[0].available, 12);
+  assert.equal(store.inventory.movements().length, 2);
+  assert.equal(store.storage.all().find(x => x.storage_key === 'soummam-stock-lots-v1').storage_value, raw);
+  assert.deepEqual(store.inventory.migrateLegacyLots(), { migrated: false, alreadyMigrated: true, imported: 0 });
+  assert.equal(store.inventory.balances()[0].available, 12);
+});
+
+test('legacy stock migration is disabled on Sales workstation', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-legacy-sales-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-stock-lots-v1', JSON.stringify([{ id: 'x', code: 'A', quantity: 1, remaining: 1 }]));
+  assert.deepEqual(store.inventory.migrateLegacyLots(), { skipped: true, reason: 'not-admin' });
+  assert.equal(store.inventory.balances().length, 0);
+});
+
 test('inventory issue rejects insufficient stock without partial deductions or documents', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-inventory-rollback-'));
   const store = openDatabase(dir);
