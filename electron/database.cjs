@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -203,6 +203,16 @@ function openDatabase(userDataPath) {
       actor_id TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_inventory_movements_item_date ON inventory_movements(item_id, occurred_at);
+    CREATE TABLE IF NOT EXISTS inventory_suppliers (
+      supplier_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+      phone TEXT NOT NULL DEFAULT '',
+      address TEXT NOT NULL DEFAULT '',
+      tax_id TEXT NOT NULL DEFAULT '',
+      active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS inventory_stocktakes (
       stocktake_id TEXT PRIMARY KEY,
       document_id TEXT NOT NULL UNIQUE REFERENCES inventory_documents(document_id),
@@ -271,6 +281,59 @@ function openDatabase(userDataPath) {
   }
 
   const inventory = {
+    suppliers: {
+      migrateLegacy: () => {
+        if (getMeta.get('workstation_role')?.value !== 'admin') return { skipped: true, reason: 'not-admin' };
+        const marker = 'legacy_suppliers_v1_migrated';
+        if (getMeta.get(marker)) return { migrated: false, alreadyMigrated: true, imported: 0 };
+        const legacy = db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-suppliers-v1'").get();
+        const rows = legacy ? safeJsonArray(legacy.storage_value, 'soummam-suppliers-v1') : [];
+        const now = new Date().toISOString();
+        const imported = db.transaction(() => {
+          let count = 0;
+          const insert = db.prepare(`INSERT OR IGNORE INTO inventory_suppliers(supplier_id,name,phone,address,tax_id,active,created_at,updated_at)
+            VALUES(?,?,?,?,?,1,?,?)`);
+          for (const row of rows) {
+            const name = String(row?.name || '').trim();
+            if (!name || name.length > 160) continue;
+            const id = String(row.id || crypto.randomUUID()).slice(0, 80);
+            const result = insert.run(id,name,String(row.phone || '').slice(0,40),String(row.address || '').slice(0,240),String(row.taxId || '').slice(0,80),now,now);
+            if (result.changes) count++;
+          }
+          db.prepare('INSERT INTO app_meta(key,value,updated_at) VALUES(?,?,?)').run(marker,String(count),now);
+          insertAudit.run(crypto.randomUUID(),null,'suppliers.legacy_migration.completed','supplier',null,JSON.stringify({imported:count,sourceCount:rows.length}),now);
+          return count;
+        })();
+        return { migrated: true, imported, sourceCount: rows.length, legacyPreserved: true };
+      },
+      list: () => {
+        if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Supplier records are available only on Administration');
+        return db.prepare('SELECT supplier_id AS id,name,phone,address,tax_id AS taxId,active FROM inventory_suppliers ORDER BY name').all();
+      },
+      save: items => {
+        if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can manage suppliers');
+        if (!Array.isArray(items) || items.length > 5000) throw new TypeError('Invalid supplier list');
+        const normalized = items.map(row => {
+          const name=String(row?.name||'').trim();
+          if (!name || name.length>160) throw new TypeError('Supplier name is required and must be at most 160 characters');
+          return {id:String(row.id||crypto.randomUUID()).slice(0,80),name,phone:String(row.phone||'').trim().slice(0,40),
+            address:String(row.address||'').trim().slice(0,240),taxId:String(row.taxId||'').trim().slice(0,80)};
+        });
+        const names = new Set();
+        for (const row of normalized) { const key=row.name.toLocaleLowerCase(); if(names.has(key)) throw new Error('Duplicate supplier name: '+row.name); names.add(key); }
+        const now=new Date().toISOString();
+        return db.transaction(() => {
+          const upsert=db.prepare(`INSERT INTO inventory_suppliers(supplier_id,name,phone,address,tax_id,active,created_at,updated_at)
+            VALUES(?,?,?,?,?,1,?,?) ON CONFLICT(supplier_id) DO UPDATE SET name=excluded.name,phone=excluded.phone,address=excluded.address,tax_id=excluded.tax_id,active=1,updated_at=excluded.updated_at`);
+          const ids=new Set(normalized.map(x=>x.id));
+          for(const row of normalized) upsert.run(row.id,row.name,row.phone,row.address,row.taxId,now,now);
+          const deactivate=db.prepare('UPDATE inventory_suppliers SET active=0,updated_at=? WHERE supplier_id=?');
+          for(const old of db.prepare('SELECT supplier_id FROM inventory_suppliers WHERE active=1').all()) if(!ids.has(old.supplier_id)) deactivate.run(now,old.supplier_id);
+          insertAudit.run(crypto.randomUUID(),null,'suppliers.snapshot.saved','supplier',null,JSON.stringify({count:normalized.length}),now);
+          return {saved:normalized.length};
+        })();
+      }
+    },
     catalogItems: () => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Private catalogue fields are available only on Administration'); return db.prepare(`SELECT item_id AS id,code,barcode,name,format,pack,unit,
       reference_price_minor AS referencePriceMinor,sale_price_minor AS salePriceMinor,
       last_purchase_price_minor AS lastPurchasePriceMinor,preferred_supplier AS supplier,active
