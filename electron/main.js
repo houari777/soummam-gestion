@@ -292,6 +292,17 @@ app.whenReady().then(async () => {
     if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 || typeof args.code !== 'string' || args.code.length > 80 || !Number.isFinite(Number(args.physicalQuantity)) || Number(args.physicalQuantity) < 0) throw new TypeError('Invalid stocktake adjustment');
     return database.inventory.adjustStock(args);
   });
+  ipcMain.handle('soummam:inventory:inspect-customer-return', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.returnId !== 'string' || args.returnId.length > 100 ||
+        typeof args.returnNumber !== 'string' || args.returnNumber.length > 100 || !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid customer return inspection');
+    return database.inventory.inspectCustomerReturn(args);
+  });
+  ipcMain.handle('soummam:inventory:customer-return-inspections', (event, limit) => {
+    assertTrustedRenderer(event);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid customer return inspection limit');
+    return database.inventory.customerReturnInspections(limit);
+  });
   ipcMain.handle('soummam:inventory:stocktakes', (event, limit) => {
     assertTrustedRenderer(event);
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid stocktake limit');
