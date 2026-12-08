@@ -147,6 +147,7 @@ function createWindow() {
     }
   });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === 'about:blank') return { action: 'allow' };
     if (/^https:\/\/(web\.whatsapp\.com|wa\.me)\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
