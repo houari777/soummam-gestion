@@ -365,6 +365,8 @@ function openDatabase(userDataPath) {
           const lotNumber = String(line.lotNumber || '').trim();
           const item = db.prepare('SELECT item_id FROM inventory_items WHERE code=? AND active=1').get(code);
           if (!item || !lotNumber || !Number.isFinite(quantity) || quantity <= 0 || !Number.isSafeInteger(cost) || cost < 0) throw new Error('Invalid receipt line for item ' + code);
+          db.prepare('UPDATE inventory_items SET last_purchase_price_minor=?, preferred_supplier=?, updated_at=? WHERE item_id=?')
+            .run(cost,String(sourceReference).slice(0,200),now,item.item_id);
           const lotId = crypto.randomUUID();
           db.prepare(`INSERT INTO inventory_lots(lot_id,item_id,lot_number,expiry_date,received_date,unit_cost_minor,received_quantity,remaining_quantity,document_id,created_at)
             VALUES(?,?,?,?,?,?,?,?,?,?)`).run(lotId,item.item_id,lotNumber,line.expiryDate || null,String(documentDate),cost,quantity,quantity,documentId,now);
