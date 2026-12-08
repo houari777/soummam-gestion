@@ -468,8 +468,9 @@ test('supplier receipt updates private last purchase cost without leaking it to 
   assert.equal(lot.remaining,4);
   assert.equal(lot.unitPrice,82.5);
   assert.equal(lot.supplier,'New Supplier');
-  const latest=store.sync.pending().at(-1);
-  const publicProduct=JSON.parse(latest.payload.value)[0];
+  const catalogueEvent=store.sync.pending().findLast(event=>event.payload.targetKey==='soummam-shared-catalog-v1');
+  assert.ok(catalogueEvent);
+  const publicProduct=JSON.parse(catalogueEvent.payload.value)[0];
   assert.equal(publicProduct.salePrice,130);
   assert.equal('lastPrice' in publicProduct,false);
   assert.equal('supplier' in publicProduct,false);
