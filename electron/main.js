@@ -1,11 +1,19 @@
 import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import { ipcMain } from 'electron';
 import databaseModule from './database.cjs';
 
 const { openDatabase } = databaseModule;
+const require = createRequire(import.meta.url);
+const packageMetadata = require('../package.json');
+const workstationRole = ['admin', 'sales'].includes(packageMetadata.soummamWorkstationRole) ? packageMetadata.soummamWorkstationRole : 'combined';
+if (app.isPackaged && workstationRole !== 'combined') {
+  const profileName = workstationRole === 'admin' ? 'Soummam-Gestion-Administration' : 'Soummam-Gestion-Ventes';
+  app.setPath('userData', path.join(app.getPath('appData'), profileName));
+}
 let database;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -180,8 +188,9 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('dz.houari.soummamgestion');
+  app.setAppUserModelId(workstationRole === 'admin' ? 'dz.houari.soummamgestion.admin' : workstationRole === 'sales' ? 'dz.houari.soummamgestion.sales' : 'dz.houari.soummamgestion');
   database = openDatabase(app.getPath('userData'));
+  if (workstationRole === 'admin' || workstationRole === 'sales') database.setWorkstationRole(workstationRole);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
   ipcMain.handle('soummam:storage:all', event => { assertTrustedRenderer(event); return database.storage.all(); });
   ipcMain.handle('soummam:storage:seed-if-empty', (event, entries) => {
