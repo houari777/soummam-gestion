@@ -9,7 +9,13 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     status: () => ipcRenderer.invoke('soummam:sync:status'),
     createPairingCode: () => ipcRenderer.invoke('soummam:sync:create-code'),
     pair: args => ipcRenderer.invoke('soummam:sync:pair', args),
-    syncNow: () => ipcRenderer.invoke('soummam:sync:now')
+    syncNow: () => ipcRenderer.invoke('soummam:sync:now'),
+    onProjectionUpdated: callback => {
+      if (typeof callback !== 'function') return () => {};
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on('soummam:sync:projection-updated', listener);
+      return () => ipcRenderer.removeListener('soummam:sync:projection-updated', listener);
+    }
   }),
   storage: Object.freeze({
     all: () => ipcRenderer.invoke('soummam:storage:all'),
