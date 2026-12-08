@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 3);
+  assert.equal(status.schemaVersion, 4);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -312,7 +312,8 @@ test('normalized inventory receipts and FEFO issues are atomic and auditable', t
   assert.equal(issued.allocations[1].quantity, 2);
   assert.equal(store.inventory.balances()[0].available, 8);
   assert.equal(store.inventory.movements().length, 4);
-  assert.throws(() => store.db.prepare('UPDATE inventory_movements SET quantity=99 WHERE movement_id=?').run(issued.allocations[0].lotId), /Inventory movements are immutable/);
+  const movementId = store.db.prepare('SELECT movement_id FROM inventory_movements WHERE document_id=? LIMIT 1').get(issued.documentId).movement_id;
+  assert.throws(() => store.db.prepare('UPDATE inventory_movements SET quantity=99 WHERE movement_id=?').run(movementId), /Inventory movements are immutable/);
 });
 
 test('inventory issue rejects insufficient stock without partial deductions or documents', t => {
