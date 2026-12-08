@@ -104,3 +104,15 @@ test('Admin and Sales installations keep separate local databases', t => {
   assert.equal(admin.getStatus().workstationRole, 'admin');
   assert.equal(sales.getStatus().workstationRole, 'sales');
 });
+
+test('legacy migration seeds all browser keys atomically and never overwrites SQLite data', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-migrate-'));
+  const store = openDatabase(dir);
+  t.after(() => {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  assert.equal(store.storage.seedIfEmpty({ alpha: '1', beta: '2' }), true);
+  assert.equal(store.storage.seedIfEmpty({ gamma: '3' }), false);
+  assert.deepEqual(store.storage.all().map(x => [x.storage_key, x.storage_value]), [['alpha', '1'], ['beta', '2']]);
+});
