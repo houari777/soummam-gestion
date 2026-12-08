@@ -249,6 +249,30 @@ app.whenReady().then(async () => {
     } catch (error) { console.error('[SOUMMAM sync] retry failed:', error); }
   }, 20000);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
+  ipcMain.handle('soummam:inventory:balances', event => { assertTrustedRenderer(event); return database.inventory.balances(); });
+  ipcMain.handle('soummam:inventory:movements', (event, limit) => {
+    assertTrustedRenderer(event);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid inventory movement limit');
+    return database.inventory.movements(limit);
+  });
+  ipcMain.handle('soummam:inventory:upsert-item', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.code !== 'string' || typeof args.name !== 'string' ||
+        args.code.length > 80 || args.name.length > 200 || (args.unit !== undefined && (typeof args.unit !== 'string' || args.unit.length > 40))) throw new TypeError('Invalid inventory item');
+    return database.inventory.upsertItem(args);
+  });
+  ipcMain.handle('soummam:inventory:receive', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 ||
+        !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid inventory receipt');
+    return database.inventory.receive(args);
+  });
+  ipcMain.handle('soummam:inventory:issue', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 ||
+        !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid inventory issue');
+    return database.inventory.issue(args);
+  });
   ipcMain.handle('soummam:sync:status', event => { assertTrustedRenderer(event); return syncService.status(); });
   ipcMain.handle('soummam:sync:create-code', event => { assertTrustedRenderer(event); return syncService.createPairingCode(); });
   ipcMain.handle('soummam:sync:pair', (event, args) => {
