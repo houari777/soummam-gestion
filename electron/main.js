@@ -225,7 +225,13 @@ app.whenReady().then(async () => {
   app.setAppUserModelId(workstationRole === 'admin' ? 'dz.houari.soummamgestion.admin' : workstationRole === 'sales' ? 'dz.houari.soummamgestion.sales' : 'dz.houari.soummamgestion');
   database = openDatabase(app.getPath('userData'));
   if (workstationRole === 'admin' || workstationRole === 'sales') database.setWorkstationRole(workstationRole);
-  syncService = createSyncService({ database, safeStorage, displayName: app.getName() });
+  syncService = createSyncService({
+    database, safeStorage, displayName: app.getName(),
+    onProjectionApplied: ({ targetKey, value }) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      mainWindow.webContents.send('soummam:sync:projection-updated', { targetKey, value });
+    }
+  });
   await syncService.start().catch(error => console.error('[SOUMMAM sync] start failed:', error));
   void syncService.syncNow().catch(error => console.error('[SOUMMAM sync] initial delivery failed:', error));
   syncTimer = setInterval(async () => {
