@@ -23,7 +23,7 @@ const exportScript = `() => {
 async function backupData() {
   if (!mainWindow) return;
   try {
-    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    const data = Object.fromEntries(database.storage.all().map(row => [row.storage_key, row.storage_value]));
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'Sauvegarder les données — Soummam Gestion',
       defaultPath: `Soummam-Gestion-backup-${new Date().toISOString().slice(0, 10)}.json`,
@@ -108,16 +108,7 @@ async function restoreData() {
       if (typeof key !== 'string' || typeof value !== 'string') continue;
       safeData[key] = value;
     }
-    const serialized = JSON.stringify(safeData);
-    await mainWindow.webContents.executeJavaScript(`
-      (() => {
-        const restored = ${JSON.stringify(serialized)};
-        const data = JSON.parse(restored);
-        for (const key of Object.keys(localStorage)) localStorage.removeItem(key);
-        for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
-        return true;
-      })()
-    `);
+    database.storage.replaceAll(safeData);
     await dialog.showMessageBox(mainWindow, { type: 'info', message: 'Restauration terminée.', detail: 'Le programme va recharger les données restaurées.' });
     mainWindow.webContents.reload();
   } catch (error) {
@@ -193,6 +184,14 @@ app.whenReady().then(() => {
       if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid legacy storage entry');
     }
     return database.storage.seedIfEmpty(entries);
+  });
+  ipcMain.handle('soummam:storage:replace-all', (_event, entries) => {
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries) || Object.keys(entries).length > 5000) throw new TypeError('Invalid storage snapshot');
+    for (const [key, value] of Object.entries(entries)) {
+      if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid storage entry');
+    }
+    database.storage.replaceAll(entries);
+    return true;
   });
   ipcMain.handle('soummam:storage:set', (_event, key, value) => {
     if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid local storage entry');
