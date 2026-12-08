@@ -626,7 +626,7 @@ function openDatabase(userDataPath) {
           if(accepted>0&&(!Number.isSafeInteger(cost)||cost<0)) throw new TypeError('A valid inventory cost in minor units is required for accepted items');
           const expiry=line.expiryDate?String(line.expiryDate):null;
           if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) throw new TypeError('Expiry date must use YYYY-MM-DD');
-          return {lineIndex,code:String(original.code||'').trim(),name:String(original.name||'').trim(),returnedQuantity:returned,
+          return {lineIndex,invoiceLineIndex:Number(original.lineIndex??lineIndex),code:String(original.code||'').trim(),name:String(original.name||'').trim(),returnedQuantity:returned,
             acceptedQuantity:accepted,rejectedQuantity:rejected,unitCostMinor:accepted>0?cost:0,
             lotNumber:String(line.lotNumber||('CR-'+number+'-'+lineIndex)).slice(0,120),expiryDate:expiry,
             condition:String(original.condition||'').slice(0,80)};
