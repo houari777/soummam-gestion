@@ -2,6 +2,11 @@ import { app, BrowserWindow, Menu, dialog } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
+import { ipcMain } from 'electron';
+import databaseModule from './database.cjs';
+
+const { openDatabase } = databaseModule;
+let database;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow;
@@ -179,8 +184,11 @@ function createWindow() {
 
 app.whenReady().then(() => {
   app.setAppUserModelId('dz.houari.soummamgestion');
+  database = openDatabase(app.getPath('userData'));
+  ipcMain.handle('soummam:database-status', () => database.getStatus());
   installMenu();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on('before-quit', () => { if (database) database.close(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
