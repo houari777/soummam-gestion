@@ -718,6 +718,52 @@ function openDatabase(userDataPath) {
     return true;
   });
 
+  function createCustomerReturn({ invoiceId, date = new Date().toISOString().slice(0,10), reason = '', notes = '', lines }) {
+    if (getMeta.get('workstation_role')?.value !== 'sales') throw new Error('Customer returns are available only on the Sales workstation');
+    const readArray = name => { const raw=db.prepare('SELECT storage_value FROM app_kv_store WHERE storage_key=?').get(name)?.storage_value; return raw ? safeJsonArray(raw,name) : []; };
+    if (typeof invoiceId !== 'string' && typeof invoiceId !== 'number') throw new TypeError('Original invoice is required');
+    if (!Array.isArray(lines) || !lines.length || lines.length > 500) throw new TypeError('At least one return line is required');
+    const now = new Date().toISOString();
+    return db.transaction(() => {
+      const invoices=readArray('soummam-sales-invoices-v1');
+      const invoice=invoices.find(row=>String(row.id)===String(invoiceId));
+      if(!invoice) throw new Error('Original invoice was not found on this Sales workstation');
+      if(!Array.isArray(invoice.lines)||!invoice.lines.length) throw new Error('The original invoice has no item lines');
+      const returns=readArray('soummam-sales-returns-v1'), credits=readArray('soummam-sales-credit-notes-v1');
+      const normalized=lines.map(line=>{
+        const lineIndex=Number(line.lineIndex), quantity=Number(line.quantity);
+        if(!Number.isInteger(lineIndex)||lineIndex<0||lineIndex>=invoice.lines.length||!Number.isFinite(quantity)||quantity<=0) throw new TypeError('Invalid customer return line');
+        const sold=invoice.lines[lineIndex], soldQty=Number(sold.quantity), unitPrice=Number(sold.price);
+        if(!Number.isFinite(soldQty)||soldQty<=0||!Number.isFinite(unitPrice)||unitPrice<0) throw new Error('Invalid original invoice line values');
+        const already=returns.filter(r=>String(r.invoiceId)===String(invoice.id)).flatMap(r=>r.lines||[]).filter(l=>Number(l.lineIndex)===lineIndex).reduce((sum,l)=>sum+Number(l.quantity||0),0);
+        return {lineIndex,code:String(sold.code||''),name:String(sold.name||''),unitPrice,soldQty,already,quantity,condition:String(line.condition||'À contrôler').slice(0,80)};
+      });
+      const seen=new Set();
+      for(const line of normalized){
+        if(seen.has(line.lineIndex)) throw new Error('Duplicate invoice line in customer return');
+        seen.add(line.lineIndex);
+        if(line.quantity>line.soldQty-line.already+1e-9) throw new Error('Return quantity exceeds the unreturned sold quantity for '+line.code);
+      }
+      const total=normalized.reduce((sum,line)=>sum+line.quantity*line.unitPrice,0);
+      if(!Number.isFinite(total)||total<=0) throw new Error('Customer return amount must be positive');
+      const id=crypto.randomUUID(), suffix=crypto.randomBytes(4).toString('hex').toUpperCase();
+      const number='RET-'+new Date().toISOString().slice(2,10).replaceAll('-','')+'-'+suffix, creditNumber='AV-'+suffix;
+      const customerId=invoice.customerId;
+      const ret={id,number,date:String(date).slice(0,10),invoiceId:invoice.id,invoiceNumber:String(invoice.number||''),customerId,
+        reason:String(reason||'').slice(0,240),notes:String(notes||'').slice(0,2000),
+        lines:normalized.map(({lineIndex,code,name,unitPrice,soldQty,already,quantity,condition})=>({lineIndex,code,name,unitPrice,soldQty,returnedQty:already,quantity,condition})),
+        total,createdAt:now,status:'Enregistré',stockDisposition:'pending_inspection'};
+      const credit={id:crypto.randomUUID(),number:creditNumber,returnId:id,invoiceId:invoice.id,invoiceNumber:String(invoice.number||''),
+        customerId,date:ret.date,total,reason:ret.reason,createdAt:now,status:'issued'};
+      const nextReturns=[ret,...returns], nextCredits=[credit,...credits], returnJson=JSON.stringify(nextReturns), creditJson=JSON.stringify(nextCredits);
+      writeStorage.run('soummam-sales-returns-v1',returnJson,now); appendOutboxForStorage('soummam-sales-returns-v1',returnJson,now);
+      writeStorage.run('soummam-sales-credit-notes-v1',creditJson,now); appendOutboxForStorage('soummam-sales-credit-notes-v1',creditJson,now);
+      insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value,'sales.customer_return.created','customer_return',id,
+        JSON.stringify({number,invoiceNumber:ret.invoiceNumber,total,lineCount:ret.lines.length,creditNumber}),now);
+      return {return:ret,credit,returns:nextReturns,creditNotes:nextCredits};
+    })();
+  }
+
   function applyIncomingEvent(event, peerId) {
     if (!event || typeof event !== 'object') throw new TypeError('Invalid sync event');
     const required = ['eventId','originDeviceId','aggregateType','aggregateId','eventType','schemaVersion','sequence','occurredAt','payload','payloadSha256'];
@@ -760,6 +806,7 @@ function openDatabase(userDataPath) {
   return {
     db,
     inventory,
+    sales: { createReturn: createCustomerReturn },
     close: () => db.close(),
     storage: {
       all: () => readAllStorage.all(),
