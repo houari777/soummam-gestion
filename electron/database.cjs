@@ -55,7 +55,8 @@ function buildProjection(role, sourceKey, rawValue) {
     const products = parsed.map(item => ({
       id: item.id, code: String(item.code || ''), barcode: String(item.barcode || ''),
       name: String(item.name || ''), format: String(item.format || ''),
-      pack: String(item.pack || ''), unit: String(item.unit || 'Carton')
+      pack: String(item.pack || ''), unit: String(item.unit || 'Carton'),
+      salePrice: Number.isFinite(Number(item.salePrice)) && Number(item.salePrice) > 0 ? Number(item.salePrice) : null
     })).filter(item => item.code && item.name);
     return { targetKey: 'soummam-shared-catalog-v1', value: JSON.stringify(products) };
   }
@@ -64,7 +65,8 @@ function buildProjection(role, sourceKey, rawValue) {
     for (const lot of parsed) {
       const code = String(lot.code || '');
       const remaining = Number(lot.remaining);
-      if (!code || !Number.isFinite(remaining) || remaining <= 0) continue;
+      const today = new Date().toISOString().slice(0, 10);
+      if (!code || !Number.isFinite(remaining) || remaining <= 0 || (lot.expiry && String(lot.expiry) < today)) continue;
       totals.set(code, (totals.get(code) || 0) + remaining);
     }
     return {
