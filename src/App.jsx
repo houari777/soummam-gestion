@@ -7,6 +7,7 @@ import SalesDispatch from './SalesDispatch.jsx';
 import SalesBilling from './SalesBilling.jsx';
 import SalesReturns from './SalesReturns.jsx';
 import SupplierReturns from './SupplierReturns.jsx';
+import SupplierAccounts from './SupplierAccounts.jsx';
 import WhatsAppCenter from './WhatsAppCenter.jsx';
 import Surveillance from './Surveillance.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
@@ -31,7 +32,7 @@ const labels = {
     sales:'المبيعات والتوزيع', mainMenu:'القائمة الرئيسية', overview:'لوحة القيادة',
     nomenclature:'الأصناف والأسعار', stocktake:'الجرد والفروقات', suppliers:'الموردون',
     supplierInvoices:'فواتير الموردين', receiving:'استلام البضائع', stockLots:'المخزون والدفعات',
-    movements:'حركات المخزون', supplierReturns:'إرجاع إلى المورد', purchaseReports:'تقارير المشتريات',
+    movements:'حركات المخزون', supplierReturns:'إرجاع إلى المورد', supplierAccounts:'كشوف حساب الموردين', purchaseReports:'تقارير المشتريات',
     customers:'الزبائن', counterSales:'مبيعات المحل', orders:'الطلبيات والتحضير',
     loading:'تحميل البضائع', drivers:'السائقون والمركبات', routes:'الجولات والتوصيل',
     deliveryDocs:'التسليم وسندات التسليم', invoices:'الفواتير', collections:'التحصيل والديون',
@@ -88,7 +89,7 @@ const workspaces = {
     ['overview','LayoutDashboard'],['nomenclature','ClipboardList'],['stocktake','ClipboardList'],
     ['suppliers','Building2'],['supplierInvoices','FileText'],['receiving','ArrowDownToLine'],
     ['stockLots','Warehouse'],['movements','ArrowLeftRight'],['supplierReturns','ArrowLeftRight'],
-    ['purchaseReports','BarChart3'],['salesOverview','BarChart3'],['sync','Network']
+    ['purchaseReports','BarChart3'],['supplierAccounts','Wallet'],['salesOverview','BarChart3'],['sync','Network']
   ]},
   ventes: { modules: [
     ['overview','LayoutDashboard'],['customers','Users'],['counterSales','ShoppingCart'],
@@ -123,7 +124,7 @@ export default function App() {
     sync:<SyncCenter language={language}/>,
     salesOverview:<AdminSalesOverview language={language}/>,
     nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
-    supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
+    supplierReturns:<SupplierReturns language={language}/>, supplierAccounts:<SupplierAccounts language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
     receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
     orders:<SalesDispatch language={language} mode="Commandes & préparation"/>,loading:<SalesDispatch language={language} mode="Chargements"/>,
     drivers:<SalesDispatch language={language} mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes language={language}/>,
