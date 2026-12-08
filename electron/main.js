@@ -21,6 +21,7 @@ const adminStorageKeys = new Set([
   'soummam-stock-movements-v1',
   'soummam-stock-counts-v1',
   'soummam-supplier-returns-v1',
+  'soummam-supplier-payments-v1',
   'soummam-replica-sales-customers-v1',
   'soummam-replica-sales-orders-v1',
   'soummam-replica-sales-invoices-v1',
