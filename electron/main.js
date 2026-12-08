@@ -42,7 +42,7 @@ const salesStorageKeys = new Set([
   'soummam-sales-credit-notes-v1',
   'soummam-sales-credit-applications-v1',
   'soummam-sales-returns-v1',
-  'soummam-sales-cash-ledger-v1',
+  'soummam-sales-cash-ledger-v1',\n  'soummam-sales-cash-sessions-v1',
   'soummam-delivery-routes-v1',
   'soummam-surveillance-config-v1',
   'soummam-surveillance-events-v1',
