@@ -445,3 +445,24 @@ test('product catalogue writes are restricted to Administration and reject dupli
   assert.throws(()=>store.inventory.saveCatalog([{code:'A',name:'One'},{code:'a',name:'Two'}]),/Duplicate product code/);
   assert.equal(store.inventory.catalogItems().length,0);
 });
+
+
+test('supplier receipt updates private last purchase cost without leaking it to sales projection', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-receipt-cost-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  store.inventory.saveCatalog([{code:'MILK',name:'Milk',referencePrice:100,salePrice:130,lastPrice:75,supplier:'Old Supplier'}]);
+  store.inventory.receive({documentNumber:'SUP-REC-001',sourceReference:'New Supplier',lines:[
+    {code:'MILK',quantity:4,unitCostMinor:8250,lotNumber:'MILK-LOT-1'}
+  ]});
+  const product=store.inventory.catalogItems()[0];
+  assert.equal(product.lastPurchasePriceMinor,8250);
+  assert.equal(product.supplier,'New Supplier');
+  const latest=store.sync.pending().at(-1);
+  const publicProduct=JSON.parse(latest.payload.value)[0];
+  assert.equal(publicProduct.salePrice,130);
+  assert.equal('lastPrice' in publicProduct,false);
+  assert.equal('supplier' in publicProduct,false);
+  assert.equal('lastPurchasePriceMinor' in publicProduct,false);
+});
