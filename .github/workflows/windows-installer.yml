@@ -1,4 +1,4 @@
-name: Build Windows installer
+name: Build two Windows installers
 
 on:
   workflow_dispatch:
@@ -8,6 +8,9 @@ on:
       - "src/**"
       - "electron/**"
       - "package.json"
+      - "electron-builder.*.yml"
+      - ".env.admin"
+      - ".env.sales"
       - "vite.config.js"
       - "index.html"
       - ".github/workflows/windows-installer.yml"
@@ -24,12 +27,14 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Build Windows installer
-        run: npm run dist:win
-      - name: Upload installer
+      - name: Build Administration installer
+        run: npm run dist:admin
+      - name: Build Sales installer
+        run: npm run dist:sales
+      - name: Upload both installers
         uses: actions/upload-artifact@v4
         with:
-          name: Soummam-Gestion-Windows-Installer
-          path: release/*.exe
+          name: SOUMMAM-Two-Workstations-Windows
+          path: release/**/*.exe
           if-no-files-found: error
           retention-days: 30
