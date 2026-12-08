@@ -761,9 +761,9 @@ test('Sales cash register enforces sessions, invoice limits, immutable collectio
   assert.equal(retry.payments.length,1);
   assert.throws(()=>store.cash.recordCollection({requestId:'COL-2',invoiceId:'INV-1',amount:40.01,date:'2026-12-08',method:'Espèces'}),/exceeds the outstanding/);
   const reversed=store.cash.reverseCollection({requestId:'REV-1',entryId:first.entryId,reason:'رد المبلغ نقداً للزبون',cashReturned:true});
-  assert.equal(reversed.alreadyReversed,false);
+  assert.equal(reversed.alreadyRefunded,false);
   assert.equal(reversed.payments.length,0);
-  assert.throws(()=>store.cash.reverseCollection({requestId:'REV-2',entryId:first.entryId,reason:'duplicate reversal',cashReturned:true}),/already reversed/);
+  assert.throws(()=>store.cash.reverseCollection({requestId:'REV-2',entryId:first.entryId,reason:'duplicate reversal',cashReturned:true}),/already refunded/);
   const cashEvent=store.sync.pending().find(event=>event.aggregateType==='soummam-sales-cash-ledger-v1');
   assert.ok(cashEvent);
   assert.equal(cashEvent.payload.targetKey,'soummam-replica-sales-cash-ledger-v1');
