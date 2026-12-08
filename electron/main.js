@@ -29,7 +29,8 @@ const adminStorageKeys = new Set([
   'soummam-replica-sales-credit-notes-v1',
   'soummam-replica-sales-credit-applications-v1',
   'soummam-replica-sales-returns-v1',
-  'soummam-replica-sales-cash-ledger-v1'
+  'soummam-replica-sales-cash-ledger-v1',
+  'soummam-replica-sales-cash-sessions-v1'
 ]);
 const salesStorageKeys = new Set([
   'soummam-language',
