@@ -21,7 +21,7 @@ import {
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
   FileCheck2, FileText, Gauge, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingBag, ShoppingCart, Truck, Users, Wallet,
-  Warehouse, X, Languages, Milk
+  Warehouse, X, Languages, Milk, Network
 } from 'lucide-react';
 
 const labels = {
