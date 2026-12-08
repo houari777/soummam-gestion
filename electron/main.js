@@ -201,15 +201,6 @@ app.whenReady().then(() => {
     }
     return database.storage.seedIfEmpty(entries);
   });
-  ipcMain.handle('soummam:storage:replace-all', (event, entries) => {
-    assertTrustedRenderer(event);
-    if (!entries || typeof entries !== 'object' || Array.isArray(entries) || Object.keys(entries).length > 5000) throw new TypeError('Invalid storage snapshot');
-    for (const [key, value] of Object.entries(entries)) {
-      if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid storage entry');
-    }
-    database.storage.replaceAll(entries);
-    return true;
-  });
   ipcMain.on('soummam:storage:set-sync', (event, key, value) => {
     assertTrustedRenderer(event);
     if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid local storage entry');
@@ -223,7 +214,6 @@ app.whenReady().then(() => {
     event.returnValue = true;
   });
   ipcMain.on('soummam:storage:clear-sync', event => { assertTrustedRenderer(event); database.storage.clear(); event.returnValue = true; });
-  ipcMain.handle('soummam:workstation:set-role', (event, role) => { assertTrustedRenderer(event); return database.setWorkstationRole(role); });
   installMenu();
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
