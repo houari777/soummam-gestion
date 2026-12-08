@@ -1,58 +1,67 @@
 # Soummam Gestion
 
-Application de gestion commerciale pour une activité de vente et distribution des produits Soummam.
+Application de gestion commerciale et de distribution des produits Soummam, organisée en deux postes Windows autonomes.
 
-## Deux postes autonomes
+## Deux applications distinctes
 
-- **Poste Achats & Stock** : nomenclature, fournisseurs, factures, réceptions, lots, mouvements et inventaires.
-- **Poste Ventes & Distribution** : clients, commandes, préparation, véhicules, tournées, BL, factures, encaissements, retours, WhatsApp et surveillance.
+- **Soummam Administration** : nomenclature, fournisseurs, achats, factures fournisseurs, réceptions, lots, mouvements de stock, inventaires et retours fournisseurs.
+- **Soummam Ventes** : clients, commandes, préparation, véhicules, tournées, bons de livraison, factures, encaissements, retours, WhatsApp et surveillance documentaire.
 
-Les deux postes conservent des données locales indépendantes. Il n'existe actuellement ni synchronisation réseau, ni stock central partagé entre les ordinateurs.
+Chaque installateur possède son propre identifiant d'application Windows et son propre profil de données local. Chaque ordinateur ouvre donc sa propre base SQLite dans son dossier utilisateur. Aucun fichier SQLite n'est partagé entre les deux ordinateurs.
 
-## Application Windows (Electron)
+## Développement
 
-L'application peut être lancée comme une fenêtre de bureau Electron. Les données existantes sont conservées dans le stockage local du profil Electron sur chaque ordinateur.
+    npm install
+    npm run electron:dev
 
-### Développement
+Le mode de développement sans profil dédié conserve les deux espaces dans une même interface pour les essais.
 
-```bash
-npm install
-npm run electron:dev
-```
+## Générer les deux installateurs Windows
 
-### Générer l'installateur Windows
+Sur Windows avec Node.js 20 :
 
-Sur Windows (Node.js 20 recommandé) :
+    npm install
+    npm run dist:admin
+    npm run dist:sales
 
-```bash
-npm install
-npm run dist:win
-```
+- release/admin/ : installateur Administration.
+- release/sales/ : installateur Ventes.
 
-L'installateur NSIS est généré dans le dossier `release`. Il crée un raccourci sur le Bureau et dans le menu Démarrer.
+Pour générer un build renderer seul : npm run build:admin ou npm run build:sales.
 
-### Sauvegarde et restauration
+L'ancien script npm run dist:win reste disponible pour le build combiné de développement, pas pour le déploiement recommandé à deux postes.
 
-Dans le menu **Fichier** de l'application :
+## Stockage local et migration
+
+- Le moteur SQLite local est initialisé dans le profil utilisateur Electron.
+- Les modules historiques continuent d'utiliser l'API localStorage comme cache de compatibilité. Au premier démarrage desktop, les clés existantes sont migrées vers SQLite si la base est vide, puis les modifications sont recopiées dans SQLite via le pont IPC validé.
+- Le fichier de base n'est pas placé dans le dépôt du projet et ne doit jamais être envoyé à Git.
+- Cette migration est une étape de transition : les modules métier n'ont pas encore tous été convertis vers des dépôts SQL relationnels dédiés.
+
+## Sauvegarde et restauration
+
+Dans le menu **Fichier** :
 
 - **Sauvegarder les données…** exporte les données locales dans un fichier JSON.
-- **Restaurer une sauvegarde…** restaure un fichier JSON compatible après confirmation. La restauration remplace les données du profil courant.
-- Une sauvegarde automatique quotidienne est créée au démarrage, après le chargement des données, dans le dossier utilisateur de l'application : `backups`. Les 30 dernières sauvegardes automatiques sont conservées.
+- **Restaurer une sauvegarde…** restaure un fichier JSON compatible après confirmation.
+- Une sauvegarde automatique quotidienne est créée dans le dossier utilisateur de l'application ; les 30 dernières sont conservées.
 
-Raccourcis : `Ctrl+Shift+S` pour sauvegarder et `Ctrl+Shift+R` pour restaurer.
+Copiez régulièrement les sauvegardes vers un disque externe. Une sauvegarde sur le même ordinateur ne protège pas contre une panne du disque.
 
-Le dossier automatique se trouve dans `%APPDATA%/soummam-gestion/backups` sous Windows (le nom exact du dossier peut dépendre de l'installation). Copiez régulièrement les sauvegardes vers un disque externe : une sauvegarde stockée sur le même ordinateur ne protège pas contre une panne du disque. Faites une sauvegarde manuelle avant toute restauration ou mise à jour importante.
+## État des fonctionnalités et limites
 
-## Architecture et limites actuelles
+- Interface React + Vite intégrée dans Electron, avec thème visuel Neon unifié.
+- SQLite locale, métadonnées de poste, سجل تدقيق مبدئي، وصناديق outbox/inbox وفضاء تعارضات المزامنة.
+- مزامنة LAN الفعلية والاقتران المشفر بين الجهازين لم تُنفذ بعد؛ تبادل طلبات الصرف ما زال يعتمد على ملف وسيط ومراجعة بشرية.
+- لا يوجد حتى الآن مخزون مركزي مشترك ولا خصم فوري متبادل بين الجهازين.
+- WhatsApp الحالي سير عمل مساعد محلي وليس تكاملاً مثبتاً مع WhatsApp Business API.
+- إعدادات المراقبة لا تعني أن بث كاميرات DVR أصبح متاحاً؛ يلزم تحديد جهاز DVR واختبار بروتوكوله.
+- لا تعتبر النسخة جاهزة للمعاملات التجارية قبل استكمال ترحيل الوحدات إلى SQLite واختبار الصلاحيات، النسخ والاستعادة، والمزامنة على جهازين حقيقيين.
 
-- Interface React + Vite intégrée dans Electron.
-- Stockage actuel via `localStorage` du profil Chromium/Electron ; ce n'est pas encore une base SQLite.
-- Le poste Achats et le poste Ventes doivent être installés et sauvegardés séparément.
-- WhatsApp nécessite une action de l'utilisateur et une connexion adaptée.
-- Les caméras analogiques nécessitent un DVR compatible ; le logiciel ne prétend pas fournir un flux vidéo universel sans connaître le modèle.
-- L'installateur n'est pas signé numériquement ; Windows peut afficher un avertissement SmartScreen.
+## الاختبارات
 
-## Génération automatique
+    npm test
+    npm run build:admin
+    npm run build:sales
 
-Le workflow **Build Windows installer** se lance après les changements pertinents sur `main`, ou manuellement depuis l'onglet Actions de GitHub. L'installateur est publié comme artifact du workflow pour téléchargement.
-
+تعمل اختبارات CI على Windows. يجب مراجعة نتيجة GitHub Actions قبل اعتماد أي إصدار.
