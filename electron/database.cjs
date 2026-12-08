@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -169,6 +169,10 @@ function openDatabase(userDataPath) {
     );
   `);
 
+  const peerColumns = new Set(db.prepare('PRAGMA table_info(sync_peers)').all().map(column => column.name));
+  if (!peerColumns.has('remote_url')) db.exec('ALTER TABLE sync_peers ADD COLUMN remote_url TEXT');
+  if (!peerColumns.has('secret_ciphertext')) db.exec('ALTER TABLE sync_peers ADD COLUMN secret_ciphertext TEXT');
+
   const current = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()?.version || 0;
   if (current < SCHEMA_VERSION) {
     const now = new Date().toISOString();
@@ -306,7 +310,30 @@ function openDatabase(userDataPath) {
       })(eventIds),
       markAttempt: (eventId, error = null) => db.prepare("UPDATE sync_outbox SET attempts=attempts+1, last_error=?, delivery_status='sent' WHERE event_id=? AND delivery_status IN ('queued','sent')").run(error ? String(error).slice(0, 500) : null, eventId),
       applyIncomingEvent,
-      peer: peerId => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status FROM sync_peers WHERE peer_id=?").get(peerId) || null,
+      peer: peerId => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status, remote_url FROM sync_peers WHERE peer_id=?").get(peerId) || null,
+      peers: () => db.prepare("SELECT peer_id, display_name, paired_at, last_seen_at, status, remote_url FROM sync_peers ORDER BY paired_at").all(),
+      savePeer: ({ peerId, displayName, secretHash, secretCiphertext, remoteUrl }) => {
+        if (typeof peerId !== 'string' || !peerId || peerId.length > 80 ||
+            typeof displayName !== 'string' || !displayName || displayName.length > 120 ||
+            typeof secretHash !== 'string' || !/^[a-f0-9]{64}$/.test(secretHash) ||
+            typeof secretCiphertext !== 'string' || secretCiphertext.length > 4096 ||
+            typeof remoteUrl !== 'string' || remoteUrl.length > 300) throw new TypeError('Invalid paired device details');
+        const now = new Date().toISOString();
+        db.prepare(`INSERT INTO sync_peers(peer_id, display_name, secret_hash, paired_at, last_seen_at, status, remote_url, secret_ciphertext)
+          VALUES (?, ?, ?, ?, ?, 'paired', ?, ?)
+          ON CONFLICT(peer_id) DO UPDATE SET display_name=excluded.display_name, secret_hash=excluded.secret_hash,
+          last_seen_at=excluded.last_seen_at, status='paired', remote_url=excluded.remote_url,
+          secret_ciphertext=excluded.secret_ciphertext`).run(peerId, displayName, secretHash, now, now, remoteUrl, secretCiphertext);
+        return true;
+      },
+      peerCredentials: peerId => db.prepare("SELECT peer_id, secret_hash, secret_ciphertext, remote_url, status FROM sync_peers WHERE peer_id=?").get(peerId) || null,
+      authenticatePeer: (peerId, token) => {
+        const peer = db.prepare("SELECT secret_hash, status FROM sync_peers WHERE peer_id=?").get(peerId);
+        if (!peer || peer.status !== 'paired' || typeof token !== 'string') return false;
+        const supplied = crypto.createHash('sha256').update(token).digest();
+        const expected = Buffer.from(peer.secret_hash, 'hex');
+        return expected.length === supplied.length && crypto.timingSafeEqual(expected, supplied);
+      },
       touchPeer: peerId => db.prepare("UPDATE sync_peers SET last_seen_at=? WHERE peer_id=? AND status='paired'").run(new Date().toISOString(), peerId)
     },
     setWorkstationRole: role => {
