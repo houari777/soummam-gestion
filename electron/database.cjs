@@ -42,7 +42,8 @@ const ADMIN_INBOUND = new Set([
   'soummam-replica-sales-payments-v1',
   'soummam-replica-sales-credit-notes-v1',
   'soummam-replica-sales-credit-applications-v1',
-  'soummam-replica-sales-returns-v1'
+  'soummam-replica-sales-returns-v1',
+  'soummam-replica-sales-cash-ledger-v1'
 ]);
 
 function safeJsonArray(value, label) {
@@ -87,7 +88,8 @@ function buildProjection(role, sourceKey, rawValue) {
       'soummam-sales-payments-v1': 'payments',
       'soummam-sales-credit-notes-v1': 'credit-notes',
       'soummam-sales-credit-applications-v1': 'credit-applications',
-      'soummam-sales-returns-v1': 'returns'
+      'soummam-sales-returns-v1': 'returns',
+      'soummam-sales-cash-ledger-v1': 'cash-ledger'
     }[sourceKey];
     return { targetKey: 'soummam-replica-sales-' + suffix + '-v1', value: rawValue };
   }
@@ -1041,10 +1043,13 @@ function openDatabase(userDataPath) {
         const payments=paymentsRaw?safeJsonArray(paymentsRaw,'sales payments'):[];
         const creditedRaw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-credit-notes-v1'").get()?.storage_value;
         const credits=creditedRaw?safeJsonArray(creditedRaw,'sales credit notes'):[];
+        const applicationsRaw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-credit-applications-v1'").get()?.storage_value;
+        const applications=applicationsRaw?safeJsonArray(applicationsRaw,'sales credit applications'):[];
         const paid=payments.filter(x=>String(x.invoiceId)===invoiceId).reduce((s,x)=>s+Number(x.amount||0),0);
         const credited=credits.filter(x=>String(x.invoiceId)===invoiceId).reduce((s,x)=>s+Number(x.total||0),0);
+        const applied=applications.filter(x=>String(x.targetInvoiceId)===invoiceId).reduce((s,x)=>s+Number(x.amount||0),0);
         const invoiceMinor=Math.round(Number(invoice.total||0)*100);
-        const due=Math.max(0,invoiceMinor-Math.round(paid*100)-Math.round(credited*100));
+        const due=Math.max(0,invoiceMinor-Math.round(paid*100)-Math.round(credited*100)-Math.round(applied*100));
         if(!Number.isSafeInteger(invoiceMinor)||amountMinor>due) throw new Error('Collection exceeds the outstanding invoice balance');
         const id=crypto.randomUUID(),entry={id,sessionId:session.id,type:'COLLECTION',invoiceId,invoiceNumber:String(invoice.number||''),customerId:String(invoice.customerId||''),amountMinor,amount:amountMinor/100,method,date,reference:String(args.reference||'').slice(0,120),notes:String(args.notes||'').slice(0,1000),createdAt:now};
         db.prepare(`INSERT INTO cash_entries(entry_id,idempotency_key,session_id,entry_type,invoice_id,invoice_number,customer_id,amount_minor,payment_method,entry_date,reference,notes,created_at)
