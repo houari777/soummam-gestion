@@ -5,6 +5,12 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
   platform: process.platform,
   appVersion: '0.1.0',
   getDatabaseStatus: () => ipcRenderer.invoke('soummam:database-status'),
+  sync: Object.freeze({
+    status: () => ipcRenderer.invoke('soummam:sync:status'),
+    createPairingCode: () => ipcRenderer.invoke('soummam:sync:create-code'),
+    pair: args => ipcRenderer.invoke('soummam:sync:pair', args),
+    syncNow: () => ipcRenderer.invoke('soummam:sync:now')
+  }),
   storage: Object.freeze({
     all: () => ipcRenderer.invoke('soummam:storage:all'),
     seedIfEmpty: entries => ipcRenderer.invoke('soummam:storage:seed-if-empty', entries),
