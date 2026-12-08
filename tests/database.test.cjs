@@ -744,7 +744,7 @@ test('Sales cash register enforces sessions, invoice limits, immutable collectio
   ]));
   store.storage.set('soummam-sales-payments-v1','[]');
   store.storage.set('soummam-sales-credit-notes-v1','[]');
-  assert.throws(()=>store.cash.recordCollection({}),/Open the cash register/);
+  assert.throws(()=>store.cash.recordCollection({requestId:'COL-BEFORE-OPEN',invoiceId:'INV-1',amount:1,date:'2026-12-08',method:'Espèces'}),/Open the cash register/);
   const session=store.cash.openSession({requestId:'OPEN-1',openingAmount:20,actorId:'cashier'});
   assert.ok(session.id);
   assert.equal(session.openingMinor,2000);
