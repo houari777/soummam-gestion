@@ -555,6 +555,40 @@ test('supplier return overdraw and invalid lines roll back without partial stock
   assert.equal(store.inventory.lots(10)[0].remaining,4);
 });
 
+test('customer returns and credit notes commit atomically on Sales SQLite and synchronize', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-customer-return-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('sales');
+  store.storage.set('soummam-sales-invoices-v1',JSON.stringify([{id:'INV-1',number:'FA-001',customerId:'C-1',total:300,lines:[
+    {code:'A',name:'Article A',quantity:2,price:100},{code:'B',name:'Article B',quantity:1,price:100}
+  ]}]));
+  store.storage.set('soummam-sales-returns-v1','[]'); store.storage.set('soummam-sales-credit-notes-v1','[]');
+  const result=store.sales.createReturn({invoiceId:'INV-1',date:'2026-12-08',reason:'Damaged',notes:'Inspection required',lines:[{lineIndex:0,quantity:1,condition:'Endommagé'}]});
+  assert.equal(result.return.invoiceNumber,'FA-001'); assert.equal(result.return.total,100);
+  assert.equal(result.return.stockDisposition,'pending_inspection'); assert.equal(result.credit.returnId,result.return.id);
+  const stored=Object.fromEntries(store.storage.all().map(x=>[x.storage_key,JSON.parse(x.storage_value)]));
+  assert.equal(stored['soummam-sales-returns-v1'][0].id,result.return.id);
+  assert.equal(stored['soummam-sales-credit-notes-v1'][0].returnId,result.return.id);
+  const pending=store.sync.pending();
+  assert.equal(pending.some(e=>e.aggregateType==='soummam-sales-returns-v1'),true);
+  assert.equal(pending.some(e=>e.aggregateType==='soummam-sales-credit-notes-v1'),true);
+  const retry=store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:0,quantity:1}]});
+  assert.equal(retry.return.total,100); assert.equal(retry.return.lines[0].returnedQty,1);
+  assert.throws(()=>store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:0,quantity:1.01}]}),/unreturned sold quantity/);
+  assert.throws(()=>store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:0,quantity:1},{lineIndex:0,quantity:1}]}),/Duplicate invoice line/);
+});
+
+test('customer return creation is restricted to Sales workstation and rejects unknown invoices', t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-customer-return-role-'));
+  const store=openDatabase(dir);
+  t.after(()=>{store.close();fs.rmSync(dir,{recursive:true,force:true});});
+  store.setWorkstationRole('admin');
+  assert.throws(()=>store.sales.createReturn({invoiceId:'x',lines:[{lineIndex:0,quantity:1}]}),/Sales workstation/);
+  store.setWorkstationRole('sales');
+  assert.throws(()=>store.sales.createReturn({invoiceId:'missing',lines:[{lineIndex:0,quantity:1}]}),/invoice was not found/);
+});
+
 test('sales workstation cannot create or inspect supplier returns', t => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-sales-return-'));
   const store=openDatabase(dir);
