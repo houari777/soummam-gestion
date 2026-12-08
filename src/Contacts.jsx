@@ -21,7 +21,7 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
         if (!api) return;
         await api.migrateLegacy();
         const rows = await api.list();
-        if (alive) setItems(rows.filter(row => row.active !== 0));
+        if (alive) setItems(rows);
       } catch (error) {
         if (alive) setNotice('SQLite: ' + String(error?.message || error));
       }
@@ -35,7 +35,7 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
   const [form, setForm] = useState(empty);
   const tx = (fr, arText) => ar ? arText : fr;
   const title = supplier ? tx('Fournisseurs', 'الموردون') : tx('Clients', 'الزبائن');
-  const visible = useMemo(() => items.filter(item =>
+  const visible = useMemo(() => items.filter(item => item.active !== 0 &&
     [item.name, item.phone, item.address, item.taxId, item.route].join(' ').toLowerCase().includes(query.toLowerCase())
   ), [items, query]);
 
@@ -46,7 +46,8 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
       } else {
         localStorage.setItem(key, JSON.stringify(next));
       }
-      setItems(next);
+      if (supplier && window.soummamDesktop?.suppliers) setItems(await window.soummamDesktop.suppliers.list());
+      else setItems(next);
       setNotice(tx('Enregistrement SQLite effectué sur ce poste.', 'تم الحفظ في قاعدة SQLite على جهاز الإدارة.'));
       return true;
     } catch (error) {
@@ -110,7 +111,7 @@ export default function Contacts({ kind = 'customers', language = 'ar' }) {
         </form>
       </section>
       <section className="purchase-panel">
-        <div className="purchase-list-head"><h3>{title} ({items.length})</h3><div className="purchase-search"><Search size={15}/><input placeholder={tx('Rechercher...', 'بحث...')} value={query} onChange={e => setQuery(e.target.value)}/></div></div>
+        <div className="purchase-list-head"><h3>{title} ({items.filter(item => item.active !== 0).length})</h3><div className="purchase-search"><Search size={15}/><input placeholder={tx('Rechercher...', 'بحث...')} value={query} onChange={e => setQuery(e.target.value)}/></div></div>
         {!visible.length ? <p className="purchase-empty">{tx('Aucun résultat.', 'لا توجد سجلات مطابقة.')}</p> :
           <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr>
             <th>{tx('Nom', 'الاسم')}</th><th>{tx('Téléphone', 'الهاتف')}</th><th>{tx('Adresse', 'العنوان')}</th>
