@@ -16,7 +16,7 @@ const [form,setForm]=useState({number:'',date:new Date().toISOString().slice(0,1
 const [lines,setLines]=useState([blankLine()]);
 const [search,setSearch]=useState('');
 const [notice,setNotice]=useState(language==='ar'?'تبقى الفواتير مسودة إلى غاية مراقبتها وتأكيد استلامها.':'Les factures restent en brouillon jusqu’au contrôle et à la réception explicite.');
-useEffect(()=>{let alive=true;(async()=>{try{const api=window.soummamDesktop?.catalogue;if(!api)return;await api.migrateLegacy();const rows=await api.list();if(!alive)return;setProducts(rows.filter(p=>p.active!==0).map(p=>({...p,referencePrice:Number(p.referencePriceMinor||0)/100,salePrice:Number(p.salePriceMinor||0)/100,lastPrice:Number(p.lastPurchasePriceMinor||0)/100})));}catch(error){if(alive)setNotice(tx('Catalogue SQLite indisponible : ','تعذر تحميل كتالوج SQLite: ')+String(error?.message||error));}})();return()=>{alive=false}},[]);
+useEffect(()=>{let alive=true;(async()=>{try{const api=window.soummamDesktop?.catalogue;const inventory=window.soummamDesktop?.inventory;if(api){await api.migrateLegacy();const rows=await api.list();if(!alive)return;setProducts(rows.filter(p=>p.active!==0).map(p=>({...p,referencePrice:Number(p.referencePriceMinor||0)/100,salePrice:Number(p.salePriceMinor||0)/100,lastPrice:Number(p.lastPurchasePriceMinor||0)/100})));}if(inventory){await inventory.migrateLegacyLots();const rows=await inventory.lots(2000);if(alive)setStock(rows);}}catch(error){if(alive)setNotice(tx('Données SQLite indisponibles : ','تعذر تحميل بيانات SQLite: ')+String(error?.message||error));}})();return()=>{alive=false}},[]);
 const persist=(key,data,setter)=>{setter(data);try{localStorage.setItem(key,JSON.stringify(data));setNotice(tx('Enregistrement effectué sur ce poste.','تم التسجيل على هذا الجهاز.'))}catch{setNotice(tx('Erreur de sauvegarde locale.','حدث خطأ أثناء الحفظ المحلي.'))}};
 const currentSupplier=id=>suppliers.find(s=>String(s.id)===String(id));
 const invoiceTotal=lines.reduce((sum,l)=>sum+(Number(l.quantity)||0)*(Number(l.price)||0),0);
@@ -38,7 +38,7 @@ if(inventory){
   await inventory.receive({documentNumber:'PUR-'+String(inv.number).trim(),documentDate:inv.date,sourceReference:currentSupplier(inv.supplierId)?.name||'',notes:inv.notes||'',lines:inv.lines.map(l=>({code:l.product.code,quantity:Number(l.quantity),unitCostMinor:Math.round(Number(l.price)*100),lotNumber:l.lot||'Non renseigné',expiryDate:l.expiry||null}))});
 }
 persist('soummam-stock-lots-v1',[...lots,...stock],setStock);
-if(window.soummamDesktop?.catalogue){const rows=await window.soummamDesktop.catalogue.list();setProducts(rows.filter(p=>p.active!==0).map(p=>({...p,referencePrice:Number(p.referencePriceMinor||0)/100,salePrice:Number(p.salePriceMinor||0)/100,lastPrice:Number(p.lastPurchasePriceMinor||0)/100})));}
+if(window.soummamDesktop?.catalogue){const rows=await window.soummamDesktop.catalogue.list();setProducts(rows.filter(p=>p.active!==0).map(p=>({...p,referencePrice:Number(p.referencePriceMinor||0)/100,salePrice:Number(p.salePriceMinor||0)/100,lastPrice:Number(p.lastPurchasePriceMinor||0)/100})));}if(window.soummamDesktop?.inventory){setStock(await window.soummamDesktop.inventory.lots(2000));}
 const updated=invoices.map(x=>x.id===inv.id?{...x,status:'Réceptionnée',receivedAt}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices);
 setNotice(tx('Réception enregistrée dans SQLite et le journal local.','تم تسجيل الاستلام في قاعدة SQLite وسجل الجهاز.'));
 }catch(error){setNotice(tx('Échec de réception : ','فشل الاستلام: ')+String(error?.message||error))}
