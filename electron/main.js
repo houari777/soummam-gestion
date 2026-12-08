@@ -20,7 +20,13 @@ const adminStorageKeys = new Set([
   'soummam-stock-lots-v1',
   'soummam-stock-movements-v1',
   'soummam-stock-counts-v1',
-  'soummam-supplier-returns-v1'
+  'soummam-supplier-returns-v1',
+  'soummam-replica-sales-customers-v1',
+  'soummam-replica-sales-orders-v1',
+  'soummam-replica-sales-invoices-v1',
+  'soummam-replica-sales-payments-v1',
+  'soummam-replica-sales-credit-notes-v1',
+  'soummam-replica-sales-returns-v1'
 ]);
 const salesStorageKeys = new Set([
   'soummam-language',
@@ -35,7 +41,9 @@ const salesStorageKeys = new Set([
   'soummam-delivery-routes-v1',
   'soummam-surveillance-config-v1',
   'soummam-surveillance-events-v1',
-  'soummam-whatsapp-history-v1'
+  'soummam-whatsapp-history-v1',
+  'soummam-shared-catalog-v1',
+  'soummam-shared-stock-v1'
 ]);
 function filterStorageForWorkstation(data) {
   if (workstationRole === 'combined') return data;
