@@ -297,6 +297,18 @@ app.whenReady().then(async () => {
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid stocktake limit');
     return database.inventory.stocktakes(limit);
   });
+  ipcMain.handle('soummam:inventory:return-supplier', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 ||
+        typeof args.invoiceNumber !== 'string' || typeof args.supplierName !== 'string' || typeof args.externalDocument !== 'string' ||
+        !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid supplier return');
+    return database.inventory.returnToSupplier(args);
+  });
+  ipcMain.handle('soummam:inventory:supplier-returns', (event, limit) => {
+    assertTrustedRenderer(event);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 1000)) throw new TypeError('Invalid supplier return limit');
+    return database.inventory.supplierReturns(limit);
+  });
   ipcMain.handle('soummam:inventory:issue', (event, args) => {
     assertTrustedRenderer(event);
     if (!args || typeof args !== 'object' || typeof args.documentNumber !== 'string' || args.documentNumber.length > 80 ||
