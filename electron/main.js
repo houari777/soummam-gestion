@@ -41,6 +41,7 @@ const salesStorageKeys = new Set([
   'soummam-sales-credit-notes-v1',
   'soummam-sales-credit-applications-v1',
   'soummam-sales-returns-v1',
+  'soummam-sales-cash-ledger-v1',
   'soummam-delivery-routes-v1',
   'soummam-surveillance-config-v1',
   'soummam-surveillance-events-v1',
@@ -340,6 +341,12 @@ app.whenReady().then(async () => {
         !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid inventory issue');
     return database.inventory.issue(args);
   });
+  ipcMain.handle('soummam:cash:current-session', event => { assertTrustedRenderer(event); return database.cash.currentSession(); });
+  ipcMain.handle('soummam:cash:open-session', (event,args) => { assertTrustedRenderer(event); return database.cash.openSession(args); });
+  ipcMain.handle('soummam:cash:list-entries', (event,limit) => { assertTrustedRenderer(event); return database.cash.listEntries(limit); });
+  ipcMain.handle('soummam:cash:record-collection', (event,args) => { assertTrustedRenderer(event); return database.cash.recordCollection(args); });
+  ipcMain.handle('soummam:cash:reverse-collection', (event,args) => { assertTrustedRenderer(event); return database.cash.reverseCollection(args); });
+  ipcMain.handle('soummam:cash:close-session', (event,args) => { assertTrustedRenderer(event); return database.cash.closeSession(args); });
   ipcMain.handle('soummam:sales:create-return', (event, args) => {
     assertTrustedRenderer(event);
     if (!args || typeof args !== 'object' || (typeof args.invoiceId !== 'string' && typeof args.invoiceId !== 'number') ||
