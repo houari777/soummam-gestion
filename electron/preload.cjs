@@ -19,6 +19,13 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
       return () => ipcRenderer.removeListener('soummam:sync:projection-updated', listener);
     }
   }),
+  inventory: Object.freeze({
+    balances: () => ipcRenderer.invoke('soummam:inventory:balances'),
+    movements: limit => ipcRenderer.invoke('soummam:inventory:movements', limit),
+    upsertItem: args => ipcRenderer.invoke('soummam:inventory:upsert-item', args),
+    receive: args => ipcRenderer.invoke('soummam:inventory:receive', args),
+    issue: args => ipcRenderer.invoke('soummam:inventory:issue', args)
+  }),
   storage: Object.freeze({
     all: () => ipcRenderer.invoke('soummam:storage:all'),
     seedIfEmpty: entries => ipcRenderer.invoke('soummam:storage:seed-if-empty', entries),
