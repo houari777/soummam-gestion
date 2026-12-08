@@ -1028,11 +1028,14 @@ function openDatabase(userDataPath) {
       const requestId=String(args.requestId||'').trim(),invoiceId=String(args.invoiceId||'').trim();
       const amount=Number(args.amount),amountMinor=Math.round(amount*100),date=String(args.date||'').slice(0,10),method=String(args.method||'').trim();
       if(!requestId||requestId.length>120||!invoiceId||!Number.isSafeInteger(amountMinor)||amountMinor<=0||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!method||method.length>40) throw new TypeError('Invalid collection details');
+        !/^\d{4}-\d{2}-\d{2}$/.test(date)||!method||method.length>40) throw new TypeError('Invalid collection details');
       const now=new Date().toISOString();
       return db.transaction(()=>{
         const duplicate=db.prepare('SELECT entry_id AS id FROM cash_entries WHERE idempotency_key=?').get(requestId);
-        if(duplicate) return {alreadyRecorded:true,entryId:duplicate.id,entries:cash.listEntries(5000)};
+        if(duplicate) {
+          const saved=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
+          return {alreadyRecorded:true,entryId:duplicate.id,payments:saved?safeJsonArray(saved,'sales payments'):[],entries:cash.listEntries(5000)};
+        }
         const session=cash.currentSession();
         if(!session) throw new Error('Open the cash register before recording collections');
         const invoicesRaw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-invoices-v1'").get()?.storage_value;
@@ -1068,7 +1071,10 @@ function openDatabase(userDataPath) {
       const now=new Date().toISOString();
       return db.transaction(()=>{
         const duplicate=db.prepare('SELECT entry_id AS id FROM cash_entries WHERE idempotency_key=?').get(requestId);
-        if(duplicate) return {alreadyReversed:true,entryId:duplicate.id,entries:cash.listEntries(5000)};
+        if(duplicate) {
+          const saved=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
+          return {alreadyReversed:true,entryId:duplicate.id,payments:saved?safeJsonArray(saved,'sales payments'):[],entries:cash.listEntries(5000)};
+        }
         if(!cash.currentSession()) throw new Error('Open the cash register before reversing a collection');
         const original=db.prepare("SELECT * FROM cash_entries WHERE entry_id=? AND entry_type='COLLECTION'").get(originalId);
         if(!original) throw new Error('Original collection was not found');
