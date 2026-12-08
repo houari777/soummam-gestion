@@ -315,6 +315,12 @@ app.whenReady().then(async () => {
         !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid inventory issue');
     return database.inventory.issue(args);
   });
+  ipcMain.handle('soummam:sales:create-return', (event, args) => {
+    assertTrustedRenderer(event);
+    if (!args || typeof args !== 'object' || (typeof args.invoiceId !== 'string' && typeof args.invoiceId !== 'number') ||
+        !Array.isArray(args.lines) || args.lines.length < 1 || args.lines.length > 500) throw new TypeError('Invalid customer return');
+    return database.sales.createReturn(args);
+  });
   ipcMain.handle('soummam:sync:status', event => { assertTrustedRenderer(event); return syncService.status(); });
   ipcMain.handle('soummam:sync:create-code', event => { assertTrustedRenderer(event); return syncService.createPairingCode(); });
   ipcMain.handle('soummam:sync:pair', (event, args) => {
