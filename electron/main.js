@@ -249,6 +249,13 @@ app.whenReady().then(async () => {
     } catch (error) { console.error('[SOUMMAM sync] retry failed:', error); }
   }, 20000);
   ipcMain.handle('soummam:database-status', event => { assertTrustedRenderer(event); return database.getStatus(); });
+  ipcMain.handle('soummam:catalogue:migrate-legacy', event => { assertTrustedRenderer(event); return database.inventory.migrateLegacyCatalog(); });
+  ipcMain.handle('soummam:catalogue:list', event => { assertTrustedRenderer(event); return database.inventory.catalogItems(); });
+  ipcMain.handle('soummam:catalogue:save', (event, items) => {
+    assertTrustedRenderer(event);
+    if (!Array.isArray(items) || items.length > 10000) throw new TypeError('Invalid product catalogue');
+    return database.inventory.saveCatalog(items);
+  });
   ipcMain.handle('soummam:inventory:migrate-legacy-lots', event => { assertTrustedRenderer(event); return database.inventory.migrateLegacyLots(); });
   ipcMain.handle('soummam:inventory:balances', event => { assertTrustedRenderer(event); return database.inventory.balances(); });
   ipcMain.handle('soummam:inventory:movements', (event, limit) => {
