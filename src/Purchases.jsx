@@ -26,10 +26,21 @@ const found=lines.map(l=>({...l,product:products.find(p=>p.code.toLowerCase()===
 const invoice={id:Date.now(),...form,lines:found,total:invoiceTotal,status:'Brouillon',createdAt:new Date().toISOString()};
 persist('soummam-purchase-invoices-v1',[invoice,...invoices],setInvoices);setForm({number:'',date:new Date().toISOString().slice(0,10),supplierId:'',notes:''});setLines([blankLine()])};
 const control=inv=>{const issues=inv.lines.filter(l=>!l.product||Number(l.quantity)<=0||l.price==='');const priceWarnings=inv.lines.filter(l=>l.product&&Number(l.price)!==Number(l.product.referencePrice));const updated=invoices.map(x=>x.id===inv.id?{...x,status:issues.length?'À corriger':'Contrôlée'}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices);if(issues.length)setNotice(issues.length+' '+tx('ligne(s) inconnue(s) ou incomplète(s). Corrigez la facture avant réception.','سطر غير معروف أو غير مكتمل. صحح الفاتورة قبل الاستلام.'));else if(priceWarnings.length)setNotice(priceWarnings.length+' '+tx('prix différent(s) du prix de référence : vérifiez-les avant de réceptionner. La facture reste contrôlée, sans validation automatique des écarts.','سعر يختلف عن السعر المرجعي. تحقق منه قبل الاستلام؛ لا تتم المصادقة تلقائياً على الفروقات.'));else setNotice(tx('Contrôle terminé : les prix correspondent aux références enregistrées.','اكتملت المراقبة: الأسعار مطابقة للأسعار المرجعية المسجلة.'))};
-const receive=inv=>{if(inv.status!=='Contrôlée'){setNotice(tx('La facture doit d’abord être contrôlée.','يجب مراقبة الفاتورة أولاً.'));return}if(inv.lines.some(l=>!l.product)){setNotice(tx('Une ligne sans correspondance article empêche la réception.','يوجد سطر لا يطابق أي منتج، لذلك تعذر الاستلام.'));return}
-const lots=inv.lines.map((l,i)=>({id:inv.id+'-'+i,invoiceId:inv.id,invoiceNumber:inv.number,supplier:currentSupplier(inv.supplierId)?.name||'—',code:l.product.code,name:l.product.name,quantity:Number(l.quantity),remaining:Number(l.quantity),unit:l.product.unit||'Carton',unitPrice:Number(l.price),lot:l.lot||'Non renseigné',expiry:l.expiry||'',receivedAt:new Date().toISOString()}));
+const receive=async inv=>{if(inv.status!=='Contrôlée'){setNotice(tx('La facture doit d’abord être contrôlée.','يجب مراقبة الفاتورة أولاً.'));return}if(inv.lines.some(l=>!l.product)){setNotice(tx('Une ligne sans correspondance article empêche la réception.','يوجد سطر لا يطابق أي منتج، لذلك تعذر الاستلام.'));return}
+const receivedAt=new Date().toISOString();
+const lots=inv.lines.map((l,i)=>({id:inv.id+'-'+i,invoiceId:inv.id,invoiceNumber:inv.number,supplier:currentSupplier(inv.supplierId)?.name||'—',code:l.product.code,name:l.product.name,quantity:Number(l.quantity),remaining:Number(l.quantity),unit:l.product.unit||'Carton',unitPrice:Number(l.price),lot:l.lot||'Non renseigné',expiry:l.expiry||'',receivedAt}));
+try{
+const inventory=window.soummamDesktop?.inventory;
+if(inventory){
+  await inventory.migrateLegacyLots();
+  for(const line of inv.lines) await inventory.upsertItem({code:line.product.code,name:line.product.name,unit:line.product.unit||'Carton'});
+  await inventory.receive({documentNumber:'PUR-'+String(inv.number).trim(),documentDate:inv.date,sourceReference:currentSupplier(inv.supplierId)?.name||'',notes:inv.notes||'',lines:inv.lines.map(l=>({code:l.product.code,quantity:Number(l.quantity),unitCostMinor:Math.round(Number(l.price)*100),lotNumber:l.lot||'Non renseigné',expiryDate:l.expiry||null}))});
+}
 persist('soummam-stock-lots-v1',[...lots,...stock],setStock);
-const updated=invoices.map(x=>x.id===inv.id?{...x,status:'Réceptionnée',receivedAt:new Date().toISOString()}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices)};
+const updated=invoices.map(x=>x.id===inv.id?{...x,status:'Réceptionnée',receivedAt}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices);
+setNotice(tx('Réception enregistrée dans SQLite et le journal local.','تم تسجيل الاستلام في قاعدة SQLite وسجل الجهاز.'));
+}catch(error){setNotice(tx('Échec de réception : ','فشل الاستلام: ')+String(error?.message||error))}
+};
 const visible=invoices.filter(i=>(i.number+' '+(currentSupplier(i.supplierId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
 const isReceiving=mode==='Réceptions'||mode==='Stock & lots';
 return <LanguageBoundary language={language}><div className="purchase-wrap">
