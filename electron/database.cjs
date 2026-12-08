@@ -20,7 +20,8 @@ const SALES_OUTBOUND = new Map([
   ['soummam-sales-credit-notes-v1', 'sales-credit-notes.snapshot'],
   ['soummam-sales-credit-applications-v1', 'sales-credit-applications.snapshot'],
   ['soummam-sales-returns-v1', 'sales-returns.snapshot'],
-  ['soummam-sales-cash-ledger-v1', 'sales-cash-ledger.snapshot']
+  ['soummam-sales-cash-ledger-v1', 'sales-cash-ledger.snapshot'],
+  ['soummam-sales-cash-sessions-v1', 'sales-cash-sessions.snapshot']
 ]);
 const SALES_INBOUND = new Set(['soummam-shared-catalog-v1', 'soummam-shared-stock-v1']);
 const INBOUND_SOURCE_TARGET = new Map([
@@ -33,7 +34,8 @@ const INBOUND_SOURCE_TARGET = new Map([
   ['soummam-sales-credit-notes-v1', 'soummam-replica-sales-credit-notes-v1'],
   ['soummam-sales-credit-applications-v1', 'soummam-replica-sales-credit-applications-v1'],
   ['soummam-sales-returns-v1', 'soummam-replica-sales-returns-v1'],
-  ['soummam-sales-cash-ledger-v1', 'soummam-replica-sales-cash-ledger-v1']
+  ['soummam-sales-cash-ledger-v1', 'soummam-replica-sales-cash-ledger-v1'],
+  ['soummam-sales-cash-sessions-v1', 'soummam-replica-sales-cash-sessions-v1']
 ]);
 const ADMIN_INBOUND = new Set([
   'soummam-replica-sales-customers-v1',
@@ -89,7 +91,8 @@ function buildProjection(role, sourceKey, rawValue) {
       'soummam-sales-credit-notes-v1': 'credit-notes',
       'soummam-sales-credit-applications-v1': 'credit-applications',
       'soummam-sales-returns-v1': 'returns',
-      'soummam-sales-cash-ledger-v1': 'cash-ledger'
+      'soummam-sales-cash-ledger-v1': 'cash-ledger',
+      'soummam-sales-cash-sessions-v1': 'cash-sessions'
     }[sourceKey];
     return { targetKey: 'soummam-replica-sales-' + suffix + '-v1', value: rawValue };
   }
@@ -999,6 +1002,20 @@ function openDatabase(userDataPath) {
       if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Cash register is available only on Sales workstation');
       return db.prepare("SELECT session_id AS id,opened_at AS openedAt,opened_by AS openedBy,opening_minor AS openingMinor FROM cash_sessions WHERE closed_at IS NULL").get() || null;
     },
+    listSessions: (limit=500) => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Cash sessions are available only on Sales workstation');
+      return db.prepare(`SELECT session_id AS id,opened_at AS openedAt,opened_by AS openedBy,opening_minor AS openingMinor,
+        closed_at AS closedAt,closed_by AS closedBy,counted_minor AS countedMinor,expected_minor AS expectedMinor,closing_note AS closingNote
+        FROM cash_sessions ORDER BY opened_at DESC LIMIT ?`).all(Math.max(1,Math.min(2000,Number(limit)||500)));
+    },
+    publishSessions: (now=new Date().toISOString()) => {
+      const value=JSON.stringify(db.prepare(`SELECT session_id AS id,opened_at AS openedAt,opened_by AS openedBy,opening_minor AS openingMinor,
+        closed_at AS closedAt,closed_by AS closedBy,counted_minor AS countedMinor,expected_minor AS expectedMinor,closing_note AS closingNote
+        FROM cash_sessions ORDER BY opened_at DESC LIMIT 2000`).all());
+      writeStorage.run('soummam-sales-cash-sessions-v1',value,now);
+      appendOutboxForStorage('soummam-sales-cash-sessions-v1',value,now);
+      return value;
+    },
     openSession: args => {
       if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can open the cash register');
       const opening=Number(args?.openingAmount), openingMinor=Math.round(opening*100);
@@ -1012,6 +1029,7 @@ function openDatabase(userDataPath) {
         db.prepare('INSERT INTO cash_sessions(session_id,opened_at,opened_by,opening_minor) VALUES(?,?,?,?)')
           .run(id,now,String(args.actorId||'').slice(0,100),openingMinor);
         insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.session.opened','cash_session',id,JSON.stringify({openingMinor}),now);
+        cash.publishSessions(now);
         return {id,openedAt:now,openedBy:String(args.actorId||''),openingMinor,alreadyOpen:false};
       })();
     },
@@ -1105,6 +1123,7 @@ function openDatabase(userDataPath) {
         db.prepare('UPDATE cash_sessions SET closed_at=?,closed_by=?,counted_minor=?,expected_minor=?,closing_note=? WHERE session_id=?')
           .run(now,String(args.actorId||'').slice(0,100),countedMinor,expected,note,session.session_id);
         insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.session.closed','cash_session',session.session_id,JSON.stringify({expectedMinor:expected,countedMinor,differenceMinor:countedMinor-expected}),now);
+        cash.publishSessions(now);
         return {id:session.session_id,closedAt:now,expectedMinor:expected,countedMinor,differenceMinor:countedMinor-expected};
       })();
     }
