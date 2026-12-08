@@ -473,6 +473,7 @@ function openDatabase(userDataPath) {
             VALUES(?,?,?,?,'IN',?,?,?,?)`).run(crypto.randomUUID(),documentId,lotId,item.item_id,quantity,cost,now,actorId);
           result.push({ lotId, code, quantity });
         }
+        publishNormalizedStock(now);
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.receipt.created','inventory_document',documentId,JSON.stringify({documentNumber,lines:result}),now);
         return { documentId, documentNumber, lines: result };
       });
@@ -509,6 +510,7 @@ function openDatabase(userDataPath) {
             left -= take;
           }
         }
+        publishNormalizedStock(now);
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.issue.created','inventory_document',documentId,JSON.stringify({documentNumber,allocations}),now);
         return { documentId, documentNumber, allocations };
       });
@@ -549,6 +551,7 @@ function openDatabase(userDataPath) {
           allocations.push({lotId:lot.lot_id,code:lot.code,lotNumber:lot.lot_number,quantity:line.quantity,unitCostMinor:lot.unit_cost_minor});
         }
         db.prepare('UPDATE inventory_supplier_returns SET total_minor=? WHERE return_id=?').run(totalMinor,returnId);
+        publishNormalizedStock(now);
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.supplier_return.created','inventory_document',documentId,JSON.stringify({documentNumber:docNo,invoiceNumber:invoice,supplierName:supplier,externalDocument:external,allocations,totalMinor}),now);
         return {documentId,returnId,documentNumber:docNo,totalMinor,allocations};
       })();
@@ -598,6 +601,7 @@ function openDatabase(userDataPath) {
         }
         db.prepare('INSERT INTO inventory_stocktakes(stocktake_id,document_id,item_id,book_quantity,physical_quantity,difference,reason,notes,counted_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
           .run(crypto.randomUUID(),documentId,item.item_id,book,physical,difference,String(reason),String(notes),String(documentDate),now);
+        publishNormalizedStock(now);
         insertAudit.run(crypto.randomUUID(),actorId,'inventory.stocktake.adjusted','inventory_document',documentId,JSON.stringify({code:normalizedCode,book,physical,difference,reason}),now);
         return { documentId, documentNumber: docNo, code: normalizedCode, bookQuantity: book, physicalQuantity: physical, difference };
       })();
@@ -654,6 +658,7 @@ function openDatabase(userDataPath) {
         const inspectionId=crypto.randomUUID(),detailsJson=JSON.stringify(normalized);
         db.prepare('INSERT INTO customer_return_inspections(inspection_id,return_id,return_number,document_id,accepted_quantity,rejected_quantity,details_json,inspected_at,actor_id) VALUES(?,?,?,?,?,?,?,?,?)')
           .run(inspectionId,id,number,documentId,acceptedQuantity,rejectedQuantity,detailsJson,now,actorId);
+        if(acceptedQuantity>0) publishNormalizedStock(now);
         insertAudit.run(crypto.randomUUID(),actorId,'sales.customer_return.inspected','customer_return',id,
           JSON.stringify({returnNumber:number,documentNumber,acceptedQuantity,rejectedQuantity,lines:normalized}),now);
         return {inspectionId,returnId:id,returnNumber:number,documentId,documentNumber,acceptedQuantity,rejectedQuantity,details:normalized,inspectedAt:now,alreadyInspected:false};
@@ -770,6 +775,19 @@ function openDatabase(userDataPath) {
     insertAudit.run(crypto.randomUUID(), deviceId, 'sync.outbox.created', key, key,
       JSON.stringify({ eventId: event.eventId, sequence: nextSequence }), now);
     return { ...event, payloadSha256: checksum };
+  }
+
+  function publishNormalizedStock(now = new Date().toISOString()) {
+    if (getMeta.get('workstation_role')?.value !== 'admin') return null;
+    const rows=db.prepare(`SELECT l.lot_id AS id,i.code,i.name,i.unit,l.lot_number AS lot,l.expiry_date AS expiry,
+      l.received_quantity AS quantity,l.remaining_quantity AS remaining,l.unit_cost_minor/100.0 AS unitPrice,
+      d.document_number AS invoiceNumber,d.source_reference AS supplier,l.received_date AS receivedAt
+      FROM inventory_lots l JOIN inventory_items i ON i.item_id=l.item_id
+      JOIN inventory_documents d ON d.document_id=l.document_id
+      ORDER BY l.received_date DESC,l.created_at DESC`).all();
+    const value=JSON.stringify(rows);
+    writeStorage.run('soummam-stock-lots-v1',value,now);
+    return appendOutboxForStorage('soummam-stock-lots-v1',value,now);
   }
 
   const commitStorageSet = db.transaction((key, value) => {
