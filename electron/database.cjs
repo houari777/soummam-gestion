@@ -308,6 +308,26 @@ function openDatabase(userDataPath) {
       BEFORE UPDATE ON cash_entries BEGIN SELECT RAISE(ABORT, 'Cash entries are immutable'); END;
     CREATE TRIGGER IF NOT EXISTS cash_entries_no_delete
       BEFORE DELETE ON cash_entries BEGIN SELECT RAISE(ABORT, 'Cash entries are immutable'); END;
+    CREATE TABLE IF NOT EXISTS cash_payment_corrections (
+      correction_id TEXT PRIMARY KEY,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      original_entry_id TEXT NOT NULL UNIQUE REFERENCES cash_entries(entry_id),
+      session_id TEXT REFERENCES cash_sessions(session_id),
+      invoice_id TEXT NOT NULL,
+      invoice_number TEXT NOT NULL,
+      customer_id TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+      payment_method TEXT NOT NULL,
+      entry_date TEXT NOT NULL,
+      reference TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_cash_corrections_date ON cash_payment_corrections(entry_date,created_at);
+    CREATE TRIGGER IF NOT EXISTS cash_payment_corrections_no_update
+      BEFORE UPDATE ON cash_payment_corrections BEGIN SELECT RAISE(ABORT, 'Cash corrections are immutable'); END;
+    CREATE TRIGGER IF NOT EXISTS cash_payment_corrections_no_delete
+      BEFORE DELETE ON cash_payment_corrections BEGIN SELECT RAISE(ABORT, 'Cash corrections are immutable'); END;
     CREATE INDEX IF NOT EXISTS idx_supplier_payments_supplier_date
       ON supplier_payment_entries(supplier_id,payment_date,created_at);
     CREATE TRIGGER IF NOT EXISTS supplier_payment_entries_no_update
@@ -1036,9 +1056,15 @@ function openDatabase(userDataPath) {
     },
     listEntries: (limit=1000) => {
       if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Cash ledger is available only on Sales workstation');
-      return db.prepare(`SELECT entry_id AS id,session_id AS sessionId,entry_type AS type,invoice_id AS invoiceId,invoice_number AS invoiceNumber,
-        customer_id AS customerId,amount_minor AS amountMinor,payment_method AS method,entry_date AS date,reference,notes,
-        reverses_entry_id AS reversesEntryId,created_at AS createdAt FROM cash_entries ORDER BY entry_date DESC,created_at DESC LIMIT ?`)
+      return db.prepare(`SELECT * FROM (
+        SELECT entry_id AS id,session_id AS sessionId,entry_type AS type,invoice_id AS invoiceId,invoice_number AS invoiceNumber,
+          customer_id AS customerId,amount_minor AS amountMinor,payment_method AS method,entry_date AS date,reference,notes,
+          reverses_entry_id AS reversesEntryId,created_at AS createdAt FROM cash_entries
+        UNION ALL
+        SELECT correction_id AS id,session_id AS sessionId,'CORRECTION' AS type,invoice_id AS invoiceId,invoice_number AS invoiceNumber,
+          customer_id AS customerId,amount_minor AS amountMinor,payment_method AS method,entry_date AS date,reference,notes,
+          original_entry_id AS reversesEntryId,created_at AS createdAt FROM cash_payment_corrections
+      ) ORDER BY date DESC,createdAt DESC LIMIT ?`)
         .all(Math.max(1,Math.min(5000,Number(limit)||1000))).map(x=>({...x,amount:x.amountMinor/100}));
     },
     recordCollection: args => {
@@ -1083,31 +1109,62 @@ function openDatabase(userDataPath) {
         return {alreadyRecorded:false,entryId:id,payments:next,entries:cash.listEntries(5000)};
       })();
     },
-    reverseCollection: args => {
-      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can reverse collections');
+    correctCollection: args => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can correct collections');
       const originalId=String(args?.entryId||'').trim(),requestId=String(args?.requestId||'').trim(),reason=String(args?.reason||'').trim();
-      if(!originalId||!requestId||requestId.length>120||reason.length<3||reason.length>500) throw new TypeError('A reversal reason is required');
+      if(!originalId||!requestId||requestId.length>120||reason.length<3||reason.length>500) throw new TypeError('A correction reason is required');
+      const now=new Date().toISOString();
+      return db.transaction(()=>{
+        const duplicate=db.prepare('SELECT correction_id AS id FROM cash_payment_corrections WHERE idempotency_key=?').get(requestId);
+        if(duplicate) {
+          const saved=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
+          return {alreadyCorrected:true,entryId:duplicate.id,payments:saved?safeJsonArray(saved,'sales payments'):[],entries:cash.listEntries(5000)};
+        }
+        const original=db.prepare("SELECT * FROM cash_entries WHERE entry_id=? AND entry_type='COLLECTION'").get(originalId);
+        if(!original) throw new Error('Original collection was not found');
+        if(db.prepare('SELECT 1 FROM cash_entries WHERE reverses_entry_id=?').get(originalId)||db.prepare('SELECT 1 FROM cash_payment_corrections WHERE original_entry_id=?').get(originalId)) throw new Error('Collection was already reversed or corrected');
+        const raw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
+        const payments=raw?safeJsonArray(raw,'sales payments'):[];
+        if(!payments.some(p=>String(p.id)===originalId)) throw new Error('Original payment is no longer active');
+        const id=crypto.randomUUID(),session=cash.currentSession();
+        db.prepare(`INSERT INTO cash_payment_corrections(correction_id,idempotency_key,original_entry_id,session_id,invoice_id,invoice_number,customer_id,amount_minor,payment_method,entry_date,reference,notes,created_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id,requestId,originalId,session?.id||null,original.invoice_id,original.invoice_number,original.customer_id,original.amount_minor,original.payment_method,new Date().toISOString().slice(0,10),original.reference,reason,now);
+        const next=payments.filter(p=>String(p.id)!==originalId);
+        const value=JSON.stringify(next);writeStorage.run('soummam-sales-payments-v1',value,now);appendOutboxForStorage('soummam-sales-payments-v1',value,now);
+        const ledger=JSON.stringify(cash.listEntries(5000));writeStorage.run('soummam-sales-cash-ledger-v1',ledger,now);appendOutboxForStorage('soummam-sales-cash-ledger-v1',ledger,now);
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.collection.corrected','cash_payment_correction',id,JSON.stringify({originalId,reason,physicalCashChanged:false}),now);
+        return {alreadyCorrected:false,entryId:id,payments:next,entries:cash.listEntries(5000)};
+      })();
+    },
+    reverseCollection: args => {
+      if(getMeta.get('workstation_role')?.value!=='sales') throw new Error('Only Sales can refund cash collections');
+      const originalId=String(args?.entryId||'').trim(),requestId=String(args?.requestId||'').trim(),reason=String(args?.reason||'').trim();
+      if(!originalId||!requestId||requestId.length>120||reason.length<3||reason.length>500) throw new TypeError('A refund reason is required');
+      if(args?.cashReturned!==true) throw new Error('Confirm that the cash was physically returned before recording a cash refund');
       const now=new Date().toISOString();
       return db.transaction(()=>{
         const duplicate=db.prepare('SELECT entry_id AS id FROM cash_entries WHERE idempotency_key=?').get(requestId);
         if(duplicate) {
           const saved=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
-          return {alreadyReversed:true,entryId:duplicate.id,payments:saved?safeJsonArray(saved,'sales payments'):[],entries:cash.listEntries(5000)};
+          return {alreadyRefunded:true,entryId:duplicate.id,payments:saved?safeJsonArray(saved,'sales payments'):[],entries:cash.listEntries(5000)};
         }
-        if(!cash.currentSession()) throw new Error('Open the cash register before reversing a collection');
+        const session=cash.currentSession();
+        if(!session) throw new Error('Open the cash register before recording a cash refund');
         const original=db.prepare("SELECT * FROM cash_entries WHERE entry_id=? AND entry_type='COLLECTION'").get(originalId);
         if(!original) throw new Error('Original collection was not found');
-        if(db.prepare('SELECT 1 FROM cash_entries WHERE reverses_entry_id=?').get(originalId)) throw new Error('Collection was already reversed');
-        const id=crypto.randomUUID();
-        db.prepare(`INSERT INTO cash_entries(entry_id,idempotency_key,session_id,entry_type,invoice_id,invoice_number,customer_id,amount_minor,payment_method,entry_date,reference,notes,reverses_entry_id,created_at)
-          VALUES(?,?,?,'REVERSAL',?,?,?,?,?,?,?,?,?,?)`).run(id,requestId,cash.currentSession().id,original.invoice_id,original.invoice_number,original.customer_id,original.amount_minor,original.payment_method,new Date().toISOString().slice(0,10),original.reference,reason,originalId,now);
+        if(original.payment_method!=='Espèces') throw new Error('Only cash collections can use the cash refund operation; use payment correction for non-cash methods');
+        if(db.prepare('SELECT 1 FROM cash_entries WHERE reverses_entry_id=?').get(originalId)||db.prepare('SELECT 1 FROM cash_payment_corrections WHERE original_entry_id=?').get(originalId)) throw new Error('Collection was already reversed or corrected');
         const raw=db.prepare("SELECT storage_value FROM app_kv_store WHERE storage_key='soummam-sales-payments-v1'").get()?.storage_value;
         const payments=raw?safeJsonArray(raw,'sales payments'):[];
+        if(!payments.some(p=>String(p.id)===originalId)) throw new Error('Original payment is no longer active');
+        const id=crypto.randomUUID();
+        db.prepare(`INSERT INTO cash_entries(entry_id,idempotency_key,session_id,entry_type,invoice_id,invoice_number,customer_id,amount_minor,payment_method,entry_date,reference,notes,reverses_entry_id,created_at)
+          VALUES(?,?,?,'REVERSAL',?,?,?,?,?,?,?,?,?,?)`).run(id,requestId,session.id,original.invoice_id,original.invoice_number,original.customer_id,original.amount_minor,original.payment_method,new Date().toISOString().slice(0,10),original.reference,reason,originalId,now);
         const next=payments.filter(p=>String(p.id)!==originalId);
         const value=JSON.stringify(next);writeStorage.run('soummam-sales-payments-v1',value,now);appendOutboxForStorage('soummam-sales-payments-v1',value,now);
         const ledger=JSON.stringify(cash.listEntries(5000));writeStorage.run('soummam-sales-cash-ledger-v1',ledger,now);appendOutboxForStorage('soummam-sales-cash-ledger-v1',ledger,now);
-        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.collection.reversed','cash_entry',id,JSON.stringify({originalId,reason}),now);
-        return {alreadyReversed:false,entryId:id,payments:next,entries:cash.listEntries(5000)};
+        insertAudit.run(crypto.randomUUID(),getMeta.get('device_id')?.value||null,'cash.collection.reversed','cash_entry',id,JSON.stringify({originalId,reason,cashReturned:true}),now);
+        return {alreadyRefunded:false,entryId:id,payments:next,entries:cash.listEntries(5000)};
       })();
     },
     closeSession: args => {
