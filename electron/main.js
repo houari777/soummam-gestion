@@ -210,19 +210,19 @@ app.whenReady().then(() => {
     database.storage.replaceAll(entries);
     return true;
   });
-  ipcMain.handle('soummam:storage:set', (event, key, value) => {
+  ipcMain.on('soummam:storage:set-sync', (event, key, value) => {
     assertTrustedRenderer(event);
     if (typeof key !== 'string' || !key || key.length > 240 || typeof value !== 'string' || value.length > 10_000_000) throw new TypeError('Invalid local storage entry');
     database.storage.set(key, value);
-    return true;
+    event.returnValue = true;
   });
-  ipcMain.handle('soummam:storage:remove', (event, key) => {
+  ipcMain.on('soummam:storage:remove-sync', (event, key) => {
     assertTrustedRenderer(event);
     if (typeof key !== 'string' || !key || key.length > 240) throw new TypeError('Invalid local storage key');
     database.storage.remove(key);
-    return true;
+    event.returnValue = true;
   });
-  ipcMain.handle('soummam:storage:clear', event => { assertTrustedRenderer(event); database.storage.clear(); return true; });
+  ipcMain.on('soummam:storage:clear-sync', event => { assertTrustedRenderer(event); database.storage.clear(); event.returnValue = true; });
   ipcMain.handle('soummam:workstation:set-role', (event, role) => { assertTrustedRenderer(event); return database.setWorkstationRole(role); });
   installMenu();
   createWindow();
