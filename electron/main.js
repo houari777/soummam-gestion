@@ -26,6 +26,7 @@ const adminStorageKeys = new Set([
   'soummam-replica-sales-invoices-v1',
   'soummam-replica-sales-payments-v1',
   'soummam-replica-sales-credit-notes-v1',
+  'soummam-replica-sales-credit-applications-v1',
   'soummam-replica-sales-returns-v1'
 ]);
 const salesStorageKeys = new Set([
@@ -37,6 +38,7 @@ const salesStorageKeys = new Set([
   'soummam-sales-invoices-v1',
   'soummam-sales-payments-v1',
   'soummam-sales-credit-notes-v1',
+  'soummam-sales-credit-applications-v1',
   'soummam-sales-returns-v1',
   'soummam-delivery-routes-v1',
   'soummam-surveillance-config-v1',
