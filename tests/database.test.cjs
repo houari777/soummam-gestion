@@ -580,6 +580,24 @@ test('customer returns and credit notes commit atomically on Sales SQLite and sy
   assert.throws(()=>store.sales.createReturn({invoiceId:'INV-1',lines:[{lineIndex:1,quantity:0.5},{lineIndex:1,quantity:0.5}]}),/Duplicate invoice line/);
 });
 
+test('customer credit applications synchronize from Sales to Administration without becoming payments', t => {
+  const salesDir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-credit-application-sales-'));
+  const adminDir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-credit-application-admin-'));
+  const sales=openDatabase(salesDir),admin=openDatabase(adminDir);
+  t.after(()=>{sales.close();admin.close();fs.rmSync(salesDir,{recursive:true,force:true});fs.rmSync(adminDir,{recursive:true,force:true});});
+  sales.setWorkstationRole('sales');admin.setWorkstationRole('admin');
+  const applications=[{id:'APP-1',creditNoteId:'AV-1',creditNumber:'AV-001',sourceInvoiceId:'INV-1',targetInvoiceId:'INV-2',targetInvoiceNumber:'FA-002',customerId:'C-1',amount:75,date:'2026-12-08',reference:'SET-001'}];
+  sales.storage.set('soummam-sales-credit-applications-v1',JSON.stringify(applications));
+  const event=sales.sync.pending().find(e=>e.aggregateType==='soummam-sales-credit-applications-v1');
+  assert.ok(event);
+  assert.equal(event.payload.targetKey,'soummam-replica-sales-credit-applications-v1');
+  const applied=admin.sync.applyIncomingEvent(event,sales.sync.deviceId());
+  assert.equal(applied.status,'applied');
+  const stored=JSON.parse(admin.storage.all().find(x=>x.storage_key==='soummam-replica-sales-credit-applications-v1').storage_value);
+  assert.equal(stored[0].amount,75);
+  assert.equal(sales.sync.pending().some(e=>e.aggregateType==='soummam-sales-payments-v1'),false);
+});
+
 test('customer return creation is restricted to Sales workstation and rejects unknown invoices', t => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'soummam-customer-return-role-'));
   const store=openDatabase(dir);
