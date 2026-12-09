@@ -1,35 +1,89 @@
-import {useMemo,useState} from 'react';
+import {useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import {Plus,Trash2,Save,ClipboardCheck,PackageCheck,AlertTriangle,Search,Truck,FileText,CalendarDays,CheckCircle2} from 'lucide-react';
+import {readKey,writeKeys,isCorrupted,localDay} from './storage.js';
+import {Plus,Trash2,Save,ClipboardCheck,PackageCheck,AlertTriangle,Search,FileText,CheckCircle2} from 'lucide-react';
+
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const blankLine=()=>({code:'',quantity:'1',price:'',lot:'',expiry:''});
+const INVOICES_KEY='soummam-purchase-invoices-v1';
+const STOCK_KEY='soummam-stock-lots-v1';
+const SUPPLIERS_KEY='soummam-suppliers-v1';
+
 export default function Purchases({mode='Factures fournisseurs',language='ar'}){
 const ar=language==='ar'; const tx=(fr,arText)=>ar?arText:fr;
-const [products]=useState(()=>read('soummam-nomenclature-v1',[]));
-const [suppliers,setSuppliers]=useState(()=>read('soummam-suppliers-v1',[]));
-const [invoices,setInvoices]=useState(()=>read('soummam-purchase-invoices-v1',[]));
-const [stock,setStock]=useState(()=>read('soummam-stock-lots-v1',[]));
+const [products]=useState(()=>readKey('soummam-nomenclature-v1',[]));
+const [suppliers,setSuppliers]=useState(()=>readKey(SUPPLIERS_KEY,[]));
+const [invoices,setInvoices]=useState(()=>readKey(INVOICES_KEY,[]));
+const [stock,setStock]=useState(()=>readKey(STOCK_KEY,[]));
 const [supplierForm,setSupplierForm]=useState({name:'',phone:'',taxId:''});
 const [showSupplier,setShowSupplier]=useState(false);
-const [form,setForm]=useState({number:'',date:new Date().toISOString().slice(0,10),supplierId:'',notes:''});
+const [form,setForm]=useState({number:'',date:localDay(),supplierId:'',notes:''});
 const [lines,setLines]=useState([blankLine()]);
 const [search,setSearch]=useState('');
 const [notice,setNotice]=useState(language==='ar'?'تبقى الفواتير مسودة إلى غاية مراقبتها وتأكيد استلامها.':'Les factures restent en brouillon jusqu’au contrôle et à la réception explicite.');
-const persist=(key,data,setter)=>{setter(data);try{localStorage.setItem(key,JSON.stringify(data));setNotice(tx('Enregistrement effectué sur ce poste.','تم التسجيل على هذا الجهاز.'))}catch{setNotice(tx('Erreur de sauvegarde locale.','حدث خطأ أثناء الحفظ المحلي.'))}};
+
+const corruptedAny=()=>[INVOICES_KEY,STOCK_KEY,SUPPLIERS_KEY].some(isCorrupted);
+// Writes all the given collections together; on failure nothing changes.
+const save=(entries,onSuccess)=>{
+  if(corruptedAny()){setNotice(tx('Données corrompues sur ce poste : aucune écriture effectuée.','بيانات تالفة على هذا الجهاز: لم يتم أي حفظ.'));return false}
+  if(!writeKeys(entries)){setNotice(tx('Erreur de sauvegarde locale. Rien n’a été modifié.','حدث خطأ أثناء الحفظ المحلي. لم يتغير شيء.'));return false}
+  onSuccess();
+  setNotice(tx('Enregistrement effectué sur ce poste.','تم التسجيل على هذا الجهاز.'));
+  return true;
+};
+
 const currentSupplier=id=>suppliers.find(s=>String(s.id)===String(id));
 const invoiceTotal=lines.reduce((sum,l)=>sum+(Number(l.quantity)||0)*(Number(l.price)||0),0);
 const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>j===i?{...r,[k]:v}:r));
-const saveSupplier=e=>{e.preventDefault();if(!supplierForm.name.trim())return;const next=[...suppliers,{...supplierForm,id:Date.now()}];persist('soummam-suppliers-v1',next,setSuppliers);setSupplierForm({name:'',phone:'',taxId:''});setShowSupplier(false)};
-const saveInvoice=()=>{if(!form.number.trim()||!form.supplierId||!lines.length||lines.some(l=>!l.code.trim()||Number(l.quantity)<=0||l.price===''||Number(l.price)<0)){setNotice(tx('Complétez le numéro, le fournisseur et chaque ligne (code, quantité, prix).','أدخل رقم الفاتورة والمورد ورمز المنتج والكمية والسعر لكل سطر.'));return}
-const found=lines.map(l=>({...l,product:products.find(p=>p.code.toLowerCase()===l.code.trim().toLowerCase()||(p.barcode&&p.barcode===l.code.trim()))}));
-const invoice={id:Date.now(),...form,lines:found,total:invoiceTotal,status:'Brouillon',createdAt:new Date().toISOString()};
-persist('soummam-purchase-invoices-v1',[invoice,...invoices],setInvoices);setForm({number:'',date:new Date().toISOString().slice(0,10),supplierId:'',notes:''});setLines([blankLine()])};
-const control=inv=>{const issues=inv.lines.filter(l=>!l.product||Number(l.quantity)<=0||l.price==='');const priceWarnings=inv.lines.filter(l=>l.product&&Number(l.price)!==Number(l.product.referencePrice));const updated=invoices.map(x=>x.id===inv.id?{...x,status:issues.length?'À corriger':'Contrôlée'}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices);if(issues.length)setNotice(issues.length+' '+tx('ligne(s) inconnue(s) ou incomplète(s). Corrigez la facture avant réception.','سطر غير معروف أو غير مكتمل. صحح الفاتورة قبل الاستلام.'));else if(priceWarnings.length)setNotice(priceWarnings.length+' '+tx('prix différent(s) du prix de référence : vérifiez-les avant de réceptionner. La facture reste contrôlée, sans validation automatique des écarts.','سعر يختلف عن السعر المرجعي. تحقق منه قبل الاستلام؛ لا تتم المصادقة تلقائياً على الفروقات.'));else setNotice(tx('Contrôle terminé : les prix correspondent aux références enregistrées.','اكتملت المراقبة: الأسعار مطابقة للأسعار المرجعية المسجلة.'))};
-const receive=inv=>{if(inv.status!=='Contrôlée'){setNotice(tx('La facture doit d’abord être contrôlée.','يجب مراقبة الفاتورة أولاً.'));return}if(inv.lines.some(l=>!l.product)){setNotice(tx('Une ligne sans correspondance article empêche la réception.','يوجد سطر لا يطابق أي منتج، لذلك تعذر الاستلام.'));return}
-const lots=inv.lines.map((l,i)=>({id:inv.id+'-'+i,invoiceId:inv.id,invoiceNumber:inv.number,supplier:currentSupplier(inv.supplierId)?.name||'—',code:l.product.code,name:l.product.name,quantity:Number(l.quantity),remaining:Number(l.quantity),unit:l.product.unit||'Carton',unitPrice:Number(l.price),lot:l.lot||'Non renseigné',expiry:l.expiry||'',receivedAt:new Date().toISOString()}));
-persist('soummam-stock-lots-v1',[...lots,...stock],setStock);
-const updated=invoices.map(x=>x.id===inv.id?{...x,status:'Réceptionnée',receivedAt:new Date().toISOString()}:x);persist('soummam-purchase-invoices-v1',updated,setInvoices)};
+const findProduct=code=>{const c=String(code||'').trim().toLowerCase();return products.find(p=>String(p.code||'').toLowerCase()===c||(p.barcode&&String(p.barcode)===String(code||'').trim()))};
+
+const saveSupplier=e=>{
+  e.preventDefault();
+  if(!supplierForm.name.trim())return;
+  const next=[...suppliers,{...supplierForm,id:Date.now()}];
+  if(save([[SUPPLIERS_KEY,next]],()=>setSuppliers(next))){setSupplierForm({name:'',phone:'',taxId:''});setShowSupplier(false)}
+};
+
+const saveInvoice=()=>{
+  if(!form.number.trim()||!form.supplierId||!lines.length||lines.some(l=>!l.code.trim()||Number(l.quantity)<=0||l.price===''||Number(l.price)<0)){
+    setNotice(tx('Complétez le numéro, le fournisseur et chaque ligne (code, quantité, prix).','أدخل رقم الفاتورة والمورد ورمز المنتج والكمية والسعر لكل سطر.'));return;
+  }
+  // The same supplier cannot have two purchase invoices with the same number.
+  const duplicate=invoices.some(x=>String(x.supplierId)===String(form.supplierId)&&String(x.number).trim().toLowerCase()===form.number.trim().toLowerCase());
+  if(duplicate){setNotice(tx('Ce numéro de facture existe déjà pour ce fournisseur.','رقم هذه الفاتورة مسجل مسبقاً لهذا المورد.'));return}
+  const found=lines.map(l=>({...l,product:findProduct(l.code)}));
+  const invoice={id:Date.now(),...form,lines:found,total:invoiceTotal,status:'Brouillon',createdAt:new Date().toISOString()};
+  const next=[invoice,...invoices];
+  if(save([[INVOICES_KEY,next]],()=>setInvoices(next))){setForm({number:'',date:localDay(),supplierId:'',notes:''});setLines([blankLine()])}
+};
+
+const control=inv=>{
+  const current=invoices.find(x=>x.id===inv.id);
+  if(!current||!['Brouillon','À corriger'].includes(current.status))return;
+  const issues=current.lines.filter(l=>!l.product||Number(l.quantity)<=0||l.price==='');
+  // Price differences are only reported when a reference price exists.
+  const priceWarnings=current.lines.filter(l=>l.product&&l.product.referencePrice!==undefined&&Number(l.price)!==Number(l.product.referencePrice));
+  const next=invoices.map(x=>x.id===inv.id?{...x,status:issues.length?'À corriger':'Contrôlée'}:x);
+  const ok=save([[INVOICES_KEY,next]],()=>setInvoices(next));
+  if(!ok)return;
+  if(issues.length)setNotice(issues.length+' '+tx('ligne(s) inconnue(s) ou incomplète(s). Corrigez la facture avant réception.','سطر غير معروف أو غير مكتمل. صحح الفاتورة قبل الاستلام.'));
+  else if(priceWarnings.length)setNotice(priceWarnings.length+' '+tx('prix différent(s) du prix de référence : vérifiez-les avant de réceptionner. La facture reste contrôlée, sans validation automatique des écarts.','سعر يختلف عن السعر المرجعي. تحقق منه قبل الاستلام؛ لا تتم المصادقة تلقائياً على الفروقات.'));
+  else setNotice(tx('Contrôle terminé : les prix correspondent aux références enregistrées.','اكتملت المراقبة: الأسعار مطابقة للأسعار المرجعية المسجلة.'));
+};
+
+// Receiving writes the new lots and the invoice status in one step.
+const receive=inv=>{
+  const current=invoices.find(x=>x.id===inv.id);
+  if(!current||current.status==='Réceptionnée'){setNotice(tx('Cette facture a déjà été réceptionnée.','هذه الفاتورة استُلمت من قبل.'));return}
+  if(current.status!=='Contrôlée'){setNotice(tx('La facture doit d’abord être contrôlée.','يجب مراقبة الفاتورة أولاً.'));return}
+  if(current.lines.some(l=>!l.product)){setNotice(tx('Une ligne sans correspondance article empêche la réception.','يوجد سطر لا يطابق أي منتج، لذلك تعذر الاستلام.'));return}
+  const receivedAt=new Date().toISOString();
+  const lots=current.lines.map((l,i)=>({id:current.id+'-'+i,invoiceId:current.id,invoiceNumber:current.number,supplier:currentSupplier(current.supplierId)?.name||'—',code:l.product.code,name:l.product.name,quantity:Number(l.quantity),remaining:Number(l.quantity),unit:l.product.unit||'Carton',unitPrice:Number(l.price),lot:l.lot||'Non renseigné',expiry:l.expiry||'',receivedAt}));
+  const nextStock=[...lots,...stock];
+  const nextInvoices=invoices.map(x=>x.id===current.id?{...x,status:'Réceptionnée',receivedAt}:x);
+  save([[STOCK_KEY,nextStock],[INVOICES_KEY,nextInvoices]],()=>{setStock(nextStock);setInvoices(nextInvoices)});
+};
+
 const visible=invoices.filter(i=>(i.number+' '+(currentSupplier(i.supplierId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
 const isReceiving=mode==='Réceptions'||mode==='Stock & lots';
 return <LanguageBoundary language={language}><div className="purchase-wrap">
