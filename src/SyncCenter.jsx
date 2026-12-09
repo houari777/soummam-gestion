@@ -6,6 +6,17 @@ const emptyStatus = { listening: false, baseUrl: null, port: 43821, peers: [], p
 export default function SyncCenter({ language = 'ar' }) {
   const ar = language === 'ar';
   const tx = (fr, arabic) => ar ? arabic : fr;
+  const formatDateTime = value => {
+    if (!value) return tx('Jamais connecté', 'لم يتصل بعد');
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return new Intl.DateTimeFormat(ar ? 'ar-DZ' : 'fr-FR', {
+      dateStyle: 'short', timeStyle: 'short'
+    }).format(date);
+  };
+  const peerStatusLabel = status => status === 'paired'
+    ? tx('Associé', 'مرتبط')
+    : tx('À vérifier', 'يحتاج إلى مراجعة');
   const desktop = window.soummamDesktop;
   const [status, setStatus] = useState(emptyStatus);
   const [conflicts, setConflicts] = useState([]);
@@ -109,7 +120,7 @@ export default function SyncCenter({ language = 'ar' }) {
         <div><small>{tx('À examiner', 'تحتاج إلى مراجعة')}</small><strong>{status.openConflicts || 0}</strong></div>
         <div><small>{tx('Base locale', 'قاعدة البيانات المحلية')}</small><strong><CheckCircle2 size={16}/> SQLite</strong></div>
       </div>
-      {status.peers?.length ? <div className="sync-peer-list">{status.peers.map(peer=><div className="sync-peer" key={peer.peer_id}><span className="sync-peer-icon"><Activity size={17}/></span><div><b>{peer.display_name}</b><small>{peer.remote_url} · {peer.last_seen_at || tx('Jamais connecté', 'لم يتصل بعد')}</small></div><span className={peer.status==='paired'?'sync-state online':'sync-state offline'}>{peer.status}</span></div>)}</div> : <p className="sync-empty"><Unplug size={17}/>{tx('Aucun poste associé pour le moment.', 'لا يوجد جهاز مرتبط حالياً.')}</p>}
+      {status.peers?.length ? <div className="sync-peer-list">{status.peers.map(peer=><div className="sync-peer" key={peer.peer_id}><span className="sync-peer-icon"><Activity size={17}/></span><div><b>{peer.display_name}</b><small>{peer.remote_url} · {formatDateTime(peer.last_seen_at)}</small></div><span className={peer.status==='paired'?'sync-state online':'sync-state offline'}>{peerStatusLabel(peer.status)}</span></div>)}</div> : <p className="sync-empty"><Unplug size={17}/>{tx('Aucun poste associé pour le moment.', 'لا يوجد جهاز مرتبط حالياً.')}</p>}
       {notice && <div className="sync-notice" role="status">{notice}</div>}
     </section>
     <section className="sync-panel sync-conflicts">
@@ -120,7 +131,7 @@ export default function SyncCenter({ language = 'ar' }) {
           <div className="sync-conflict-body">
             <b>{conflict.aggregateType} · {conflict.aggregateId}</b>
             <p>{conflict.reason}</p>
-            <small>{conflict.createdAt ? new Date(conflict.createdAt).toLocaleString() : ''} · {conflict.eventId}</small>
+            <small>{conflict.createdAt ? formatDateTime(conflict.createdAt) : ''} · {conflict.eventId}</small>
             <div className="sync-conflict-actions">
               <button className="sync-primary" disabled={busy} onClick={()=>reviewConflict(conflict.conflictId)}><RotateCcw size={15}/>{tx('Réessayer', 'إعادة المحاولة')}</button>
             </div>
