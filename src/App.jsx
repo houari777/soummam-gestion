@@ -20,6 +20,9 @@ import {
   Warehouse, X, Languages, Milk
 } from 'lucide-react';
 
+// 'achats' or 'ventes': fixed for each installed program at build time (see vite.config.js).
+const POSTE = __SOUMMAM_POSTE__;
+
 const labels = {
   ar: {
     brandSub:'إدارة توزيع منتجات صومام', workspace:'مساحة العمل', purchases:'المشتريات والمخزون',
@@ -96,9 +99,10 @@ const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,
 const stats = [{key:'articles',value:'—',note:'enterData',icon:Boxes},{key:'dailyOps',value:'—',note:'noData',icon:ShoppingBag},{key:'availableStock',value:'—',note:'localBase',icon:Warehouse},{key:'alerts',value:'0',note:'noAlerts',icon:CheckCircle2}];
 
 // Every workspace module renders through its own Arabic/French language boundary.
+// Each installed program only shows its own workspace (POSTE).
 export default function App() {
   const [language,setLanguage] = useState(()=>localStorage.getItem('soummam-language') || 'ar');
-  const [workspace,setWorkspace] = useState('achats');
+  const [workspace,setWorkspace] = useState(POSTE === 'ventes' ? 'ventes' : 'achats');
   const [active,setActive] = useState('overview');
   const [sidebarOpen,setSidebarOpen] = useState(false);
   const [query,setQuery] = useState('');
@@ -127,8 +131,8 @@ export default function App() {
       </div>
       <div className="workspace-label">{t.workspace}</div>
       <div className="workspace-switch">
-        <button className={workspace==='achats'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('achats')}><ShoppingCart size={17}/><span>{t.purchases}</span></button>
-        <button className={workspace==='ventes'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('ventes')}><Truck size={17}/><span>{t.sales}</span></button>
+        {POSTE==='achats'&&<button className={workspace==='achats'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('achats')}><ShoppingCart size={17}/><span>{t.purchases}</span></button>}
+        {POSTE==='ventes'&&<button className={workspace==='ventes'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('ventes')}><Truck size={17}/><span>{t.sales}</span></button>}
       </div>
       <div className="workspace-label menu-label">{t.mainMenu}</div>
       <label className="module-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></label>
