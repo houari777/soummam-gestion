@@ -1,16 +1,20 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import {MessageCircle,Send,Copy,Clock,AlertTriangle,FileText,UserRound,Truck,Wallet,ExternalLink} from 'lucide-react';
+import {readKey,writeKeys,localDay} from './storage.js';
+import {MessageCircle,Copy,Clock,AlertTriangle,FileText,UserRound,ExternalLink} from 'lucide-react';
 
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
-const money=value=>Number(value||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
+const HISTORY_KEY='soummam-whatsapp-history-v1';
 const digits=value=>String(value||'').replace(/\D/g,'');
+const money=value=>Number(value||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
+
+// Algerian numbers: 0550… or +213550… or 00213550… all become 213550…
 function normalizePhone(value){
   let n=digits(value);
-  if(n.startsWith('00')) n=n.slice(2);
-  if(n.startsWith('0')) n='213'+n.slice(1);
+  if(n.startsWith('00'))n=n.slice(2);
+  if(n.startsWith('0'))n='213'+n.slice(1);
   return n;
 }
+
 const templates={
   fr:{
     confirmation:'Bonjour {client},\nNous confirmons la réception de votre commande {order} du {date}.\nMontant : {total}.\nNous vous remercions pour votre confiance.\nSOUMMAM GESTION',
@@ -26,57 +30,72 @@ const templates={
   }
 };
 const templateNames={confirmation:'تأكيد الطلبية',delivery:'إشعار التوصيل',debt:'تذكير بالدين',statement:'كشف حساب'};
+
 export default function WhatsAppCenter({language:uiLanguage='ar'}){
- const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
- const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
- const [invoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
- const [payments]=useState(()=>read('soummam-sales-payments-v1',[]));
+ const [customers]=useState(()=>readKey('soummam-sales-customers-v1',[]));
+ const [orders]=useState(()=>readKey('soummam-sales-orders-v1',[]));
+ const [invoices]=useState(()=>readKey('soummam-sales-invoices-v1',[]));
+ const [payments]=useState(()=>readKey('soummam-sales-payments-v1',[]));
  const [customerId,setCustomerId]=useState('');
  const [kind,setKind]=useState('confirmation');
  const [language,setLanguage]=useState('fr');
  const [orderId,setOrderId]=useState('');
  const [invoiceId,setInvoiceId]=useState('');
  const [message,setMessage]=useState('');
- const [history,setHistory]=useState(()=>read('soummam-whatsapp-history-v1',[]));
+ const [history,setHistory]=useState(()=>readKey(HISTORY_KEY,[]));
  const [notice,setNotice]=useState('اختر الزبون ونوع الرسالة، ثم راجع النص قبل فتح WhatsApp.');
+
  const customer=customers.find(c=>String(c.id)===String(customerId));
  const customerOrders=orders.filter(o=>String(o.customerId)===String(customerId));
  const customerInvoices=invoices.filter(i=>String(i.customerId)===String(customerId));
  const order=customerOrders.find(o=>String(o.id)===String(orderId))||customerOrders[0];
  const invoice=customerInvoices.find(i=>String(i.id)===String(invoiceId))||customerInvoices[0];
+
  const paidFor=id=>payments.filter(p=>String(p.invoiceId)===String(id)).reduce((s,p)=>s+Number(p.amount||0),0);
  const invoiceBalance=i=>Math.max(0,Number(i.total||0)-paidFor(i.id));
- const account=useMemo(()=>{
-  const total=customerInvoices.reduce((s,i)=>s+Number(i.total||0),0);
-  const paid=customerInvoices.reduce((s,i)=>s+paidFor(i.id),0);
-  return {total,paid,balance:customerInvoices.reduce((s,i)=>s+invoiceBalance(i),0),count:customerInvoices.length};
- },[customerInvoices,payments]);
+ const account=useMemo(()=>({
+  total:customerInvoices.reduce((s,i)=>s+Number(i.total||0),0),
+  paid:customerInvoices.reduce((s,i)=>s+paidFor(i.id),0),
+  balance:customerInvoices.reduce((s,i)=>s+invoiceBalance(i),0),
+  count:customerInvoices.length
+ }),[customerInvoices,payments]);
+
+ // Each template reads the figures that belong to it:
+ // confirmation/delivery -> the chosen order; debt -> the chosen invoice; statement -> the whole account.
  const values={
-  client:customer?.name||'الزبون',order:order?.number||'—',date:order?.date||new Date().toLocaleDateString('fr-FR'),
-  total:money(kind==='confirmation'||kind==='delivery'?order?.total:invoice?.total||account.total),
-  invoice:invoice?.number||'—',paid:money(kind==='debt'&&invoice?paidFor(invoice.id):account.paid),
-  balance:money(kind==='debt'&&invoice?invoiceBalance(invoice):account.balance),count:String(account.count)
+  client:customer?.name||'الزبون',
+  order:order?.number||'—',
+  date:order?.date||localDay(),
+  total:money(kind==='confirmation'||kind==='delivery'?order?.total:kind==='debt'?invoice?.total:account.total),
+  invoice:invoice?.number||'—',
+  paid:money(kind==='debt'&&invoice?paidFor(invoice.id):account.paid),
+  balance:money(kind==='debt'&&invoice?invoiceBalance(invoice):account.balance),
+  count:String(account.count)
  };
  const renderTemplate=()=>templates[language][kind].replace(/\{(\w+)\}/g,(_,key)=>values[key]??'—');
  const refreshMessage=()=>setMessage(renderTemplate());
  const chooseCustomer=id=>{setCustomerId(id);setOrderId('');setInvoiceId('');setMessage('')};
+
  const persistHistory=entry=>{
   const next=[entry,...history].slice(0,100);
+  if(!writeKeys([[HISTORY_KEY,next]])){setNotice('تم فتح الرابط، لكن تعذر حفظ السجل المحلي.');return}
   setHistory(next);
-  try{localStorage.setItem('soummam-whatsapp-history-v1',JSON.stringify(next));}catch{}
  };
+
  const openWhatsApp=()=>{
   if(!customer){setNotice('اختر زبوناً أولاً.');return}
   const phone=normalizePhone(customer.phone);
-  if(!phone||phone.length<10||phone.length>15){setNotice('رقم هاتف الزبون غير صالح. أدخل رقماً جزائرياً مثل 0550123456 أو +213550123456.');return}
+  if(!phone||phone.length<12||phone.length>15){setNotice('رقم هاتف الزبون غير صالح. أدخل رقماً جزائرياً مثل 0550123456 أو +213550123456.');return}
   if(!message.trim()){setNotice('اكتب الرسالة أو أنشئ قالباً قبل المتابعة.');return}
   const url='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
-  window.open(url,'_blank');
+  window.open(url,'_blank','noopener,noreferrer');
   persistHistory({id:Date.now(),date:new Date().toISOString(),customerId:customer.id,customerName:customer.name,phone,kind,language,status:'Préparé / WhatsApp ouvert'});
   setNotice('تم فتح رابط WhatsApp وتجهيز النص. لم يتم تأكيد الإرسال؛ اضغط إرسال داخل WhatsApp.');
  };
+
  const copyMessage=()=>{if(!message.trim())return;navigator.clipboard?.writeText(message).then(()=>setNotice('تم نسخ نص الرسالة.')).catch(()=>setNotice('تعذر النسخ تلقائياً؛ يمكنك تحديد النص ونسخه يدوياً.'))};
  const titleFor=entry=>templateNames[entry.kind]||entry.kind;
+
  return <LanguageBoundary language={uiLanguage}><div className="wa-wrap">
   <div className="wa-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
   <div className="wa-disclaimer"><MessageCircle size={18}/><div><b>مركز تجهيز رسائل WhatsApp</b><small>يستعمل هذا الإصدار رابط wa.me فقط. لا يرسل الرسائل آلياً ولا يرفق PDF تلقائياً.</small></div></div>
