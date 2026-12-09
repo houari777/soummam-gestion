@@ -1,9 +1,13 @@
-import { app, BrowserWindow, Menu, dialog } from 'electron';
+import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEV_URL = process.env.VITE_DEV_SERVER_URL || 'http://127.0.0.1:5173';
+const APP_NAME = 'Soummam Gestion';
+// Matches only the automatic daily backups created by createAutomaticBackup().
+const AUTO_BACKUP_PATTERN = /^Soummam-Gestion-auto-\d{4}-\d{2}-\d{2}\.json$/;
 let mainWindow;
 
 const exportScript = `() => {
@@ -15,61 +19,65 @@ const exportScript = `() => {
   return data;
 }`;
 
+function backupDir() {
+  return path.join(app.getPath('userData'), 'backups');
+}
+
+async function readLocalData() {
+  return mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+}
+
+function buildBackup(data, automatic) {
+  return {
+    format: 'soummam-gestion-backup',
+    version: 1,
+    createdAt: new Date().toISOString(),
+    application: app.getName(),
+    ...(automatic ? { automatic: true } : {}),
+    data
+  };
+}
+
 async function backupData() {
   if (!mainWindow) return;
   try {
-    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    const data = await readLocalData();
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'Sauvegarder les données — Soummam Gestion',
       defaultPath: `Soummam-Gestion-backup-${new Date().toISOString().slice(0, 10)}.json`,
       filters: [{ name: 'Sauvegarde Soummam', extensions: ['json'] }]
     });
     if (result.canceled || !result.filePath) return;
-    const backup = {
-      format: 'soummam-gestion-backup',
-      version: 1,
-      createdAt: new Date().toISOString(),
-      application: app.getName(),
-      data
-    };
-    await fs.writeFile(result.filePath, JSON.stringify(backup, null, 2), 'utf8');
+    await fs.writeFile(result.filePath, JSON.stringify(buildBackup(data, false), null, 2), 'utf8');
     await dialog.showMessageBox(mainWindow, { type: 'info', message: 'Sauvegarde terminée.', detail: result.filePath });
   } catch (error) {
     await dialog.showMessageBox(mainWindow, { type: 'error', message: 'Échec de la sauvegarde.', detail: String(error) });
   }
 }
 
+async function pruneAutomaticBackups() {
+  const names = (await fs.readdir(backupDir())).filter(name => AUTO_BACKUP_PATTERN.test(name)).sort().reverse();
+  for (const oldFile of names.slice(30)) {
+    await fs.unlink(path.join(backupDir(), oldFile)).catch(() => {});
+  }
+}
+
 async function createAutomaticBackup() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
-    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    const data = await readLocalData();
     if (!data || Object.keys(data).length === 0) return;
-    const backupDir = path.join(app.getPath('userData'), 'backups');
-    await fs.mkdir(backupDir, { recursive: true });
+    await fs.mkdir(backupDir(), { recursive: true });
     const day = new Date().toISOString().slice(0, 10);
-    const filePath = path.join(backupDir, `Soummam-Gestion-auto-${day}.json`);
+    const filePath = path.join(backupDir(), `Soummam-Gestion-auto-${day}.json`);
     try {
       await fs.access(filePath);
-      return;
+      return; // Today's backup already exists.
     } catch {
-      // No backup exists for this day yet.
+      // No backup for today yet.
     }
-    const backup = {
-      format: 'soummam-gestion-backup',
-      version: 1,
-      createdAt: new Date().toISOString(),
-      application: app.getName(),
-      automatic: true,
-      data
-    };
-    await fs.writeFile(filePath, JSON.stringify(backup), { encoding: 'utf8', flag: 'wx' });
-    const files = (await fs.readdir(backupDir))
-      .filter(name => /^Soummam-Gestion-auto-\\d{4}-\\d{2}-\\d{2}\\.json$/.test(name))
-      .sort()
-      .reverse();
-    for (const oldFile of files.slice(30)) {
-      await fs.unlink(path.join(backupDir, oldFile)).catch(() => {});
-    }
+    await fs.writeFile(filePath, JSON.stringify(buildBackup(data, true)), { encoding: 'utf8', flag: 'wx' });
+    await pruneAutomaticBackups();
   } catch (error) {
     console.error('Automatic Soummam backup failed:', error);
   }
@@ -95,24 +103,44 @@ async function restoreData() {
       defaultId: 0,
       cancelId: 0,
       message: 'Remplacer les données locales par cette sauvegarde ?',
-      detail: 'Les données actuellement présentes sur ce poste seront remplacées. Faites une sauvegarde avant de continuer.'
+      detail: 'Une copie de l’état actuel sera créée automatiquement dans le dossier « backups » avant la restauration.'
     });
     if (confirmation.response !== 1) return;
+
+    // Keep a copy of the current state before touching anything.
+    const current = await readLocalData();
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    await fs.mkdir(backupDir(), { recursive: true });
+    await fs.writeFile(path.join(backupDir(), `Soummam-Gestion-avant-restauration-${stamp}.json`), JSON.stringify(buildBackup(current, false), null, 2), 'utf8');
+
     const safeData = {};
     for (const [key, value] of Object.entries(backup.data)) {
       if (typeof key !== 'string' || typeof value !== 'string') continue;
       safeData[key] = value;
     }
     const serialized = JSON.stringify(safeData);
-    await mainWindow.webContents.executeJavaScript(`
+    // Replace all keys; if any write fails, put the previous state back.
+    const result = await mainWindow.webContents.executeJavaScript(`
       (() => {
-        const restored = ${JSON.stringify(serialized)};
-        const data = JSON.parse(restored);
-        for (const key of Object.keys(localStorage)) localStorage.removeItem(key);
-        for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value);
-        return true;
+        const restored = JSON.parse(${JSON.stringify(serialized)});
+        const previous = {};
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          previous[key] = localStorage.getItem(key);
+        }
+        try {
+          for (const key of Object.keys(localStorage)) localStorage.removeItem(key);
+          for (const [key, value] of Object.entries(restored)) localStorage.setItem(key, value);
+          return true;
+        } catch (error) {
+          for (const key of Object.keys(localStorage)) localStorage.removeItem(key);
+          for (const [key, value] of Object.entries(previous)) localStorage.setItem(key, value);
+          return String(error);
+        }
       })()
     `);
+    if (result !== true) throw new Error('Restauration annulée, l’état précédent a été rétabli : ' + result);
+
     await dialog.showMessageBox(mainWindow, { type: 'info', message: 'Restauration terminée.', detail: 'Le programme va recharger les données restaurées.' });
     mainWindow.webContents.reload();
   } catch (error) {
@@ -121,6 +149,18 @@ async function restoreData() {
 }
 
 function installMenu() {
+  const viewItems = [
+    { role: 'reload' },
+    { role: 'togglefullscreen' },
+    { type: 'separator' },
+    { role: 'zoomIn' },
+    { role: 'zoomOut' },
+    { role: 'resetZoom' }
+  ];
+  // Developer tools are available only during development, never in the installed app.
+  if (!app.isPackaged) {
+    viewItems.push({ type: 'separator' }, { label: 'Outils de diagnostic', accelerator: 'Ctrl+Shift+I', click: () => mainWindow?.webContents.openDevTools({ mode: 'detach' }) });
+  }
   const template = [
     {
       label: 'Fichier',
@@ -132,9 +172,13 @@ function installMenu() {
       ]
     },
     { label: 'Édition', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
-    { label: 'Affichage', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { type: 'separator' }, { label: 'Outils de diagnostic', accelerator: 'Ctrl+Shift+I', click: () => mainWindow?.webContents.openDevTools({ mode: 'detach' }) }] }
+    { label: 'Affichage', submenu: viewItems }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function isAllowedNavigation(url) {
+  return url.startsWith('file://') || (!app.isPackaged && url.startsWith(DEV_URL));
 }
 
 function createWindow() {
@@ -145,6 +189,7 @@ function createWindow() {
     minHeight: 700,
     show: false,
     autoHideMenuBar: false,
+    title: APP_NAME,
     backgroundColor: '#f4f7f5',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -153,7 +198,20 @@ function createWindow() {
       sandbox: true
     }
   });
+
   mainWindow.once('ready-to-show', () => mainWindow.show());
+
+  // Links to web pages open in the default browser, never inside the app window.
+  // Blank windows are kept because the print pages are created that way.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === 'about:blank' || url === '') return { action: 'allow' };
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedNavigation(url)) event.preventDefault();
+  });
+
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
     console.error('[Soummam] did-fail-load:', { errorCode, errorDescription, validatedURL });
   });
@@ -165,12 +223,10 @@ function createWindow() {
   });
   mainWindow.webContents.once('did-finish-load', () => {
     createAutomaticBackup();
-    if (app.isPackaged) mainWindow.webContents.openDevTools({ mode: 'detach' });
   });
-  if (!app.isPackaged && process.env.VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL);
-  } else if (!app.isPackaged) {
-    mainWindow.loadURL('http://127.0.0.1:5173');
+
+  if (!app.isPackaged) {
+    mainWindow.loadURL(DEV_URL);
   } else {
     mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
