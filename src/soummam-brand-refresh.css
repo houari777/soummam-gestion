@@ -362,3 +362,123 @@ body{
   .sd-bar-track span{animation:none!important}
   .stat-card,.panel,.quick-action,.salesdash-kpis article{transition:none!important}
 }
+
+
+/* Consistent dairy styling across operational modules */
+.purchase-wrap,.billing-wrap,.moves-wrap,.contacts-wrap{
+  color:#20485c;
+}
+.purchase-notice,.billing-notice,.moves-notice{
+  display:flex;align-items:center;gap:10px;
+  border:1px solid #cfe8ef!important;border-inline-start:4px solid #1996ba!important;
+  border-radius:12px!important;background:linear-gradient(100deg,#effaff,#f8fcff 68%,#eff9f2)!important;
+  color:#315d70!important;padding:13px 16px!important;
+  box-shadow:0 4px 14px rgba(25,112,143,.045)!important;
+}
+.purchase-tabs{
+  display:flex;flex-wrap:wrap;gap:8px!important;
+  padding:7px!important;border:1px solid #dcebf0!important;border-radius:14px!important;
+  background:#f2f9fb!important;
+}
+.purchase-tabs button,.purchase-tabs [role="tab"]{
+  border-radius:10px!important;transition:all .18s ease!important;
+}
+.purchase-tabs button.active,.purchase-tabs [aria-selected="true"]{
+  background:#fff!important;color:#087fa5!important;border-color:#b9e2ec!important;
+  box-shadow:0 3px 10px rgba(20,115,145,.09)!important;
+}
+.purchase-panel{
+  border:1px solid #dcebf0!important;border-radius:16px!important;
+  background:linear-gradient(160deg,#fff 0%,#fff 78%,#f7fcfd 100%)!important;
+  box-shadow:0 7px 22px rgba(27,87,109,.055)!important;
+  padding:20px!important;transition:box-shadow .2s ease,border-color .2s ease!important;
+}
+.purchase-panel:hover{border-color:#c7e5ed!important;box-shadow:0 10px 27px rgba(27,87,109,.085)!important}
+.purchase-panel h3,.sd-panel-head h3{color:#174b63!important;font-weight:800!important}
+.purchase-panel p,.moves-help,.billing-help{color:#5e7b8b!important;line-height:1.75!important}
+.purchase-fields label,.moves-form label,.billing-pay-form label{
+  color:#385d70!important;font-weight:700!important;gap:7px!important;
+}
+.purchase-fields input,.purchase-fields select,.purchase-fields textarea,
+.purchase-search input,.billing-search input,.moves-form input,.moves-form select,
+.billing-pay-form input,.billing-pay-form select{
+  min-height:43px!important;border:1px solid #d3e5eb!important;border-radius:10px!important;
+  background:#fbfdfe!important;color:#20485c!important;padding:10px 12px!important;
+  transition:border-color .18s ease,box-shadow .18s ease,background .18s ease!important;
+}
+.purchase-fields input:focus,.purchase-fields select:focus,.purchase-fields textarea:focus,
+.purchase-search input:focus,.billing-search input:focus,.moves-form input:focus,
+.moves-form select:focus,.billing-pay-form input:focus,.billing-pay-form select:focus{
+  outline:none!important;border-color:#48abc6!important;background:#fff!important;
+  box-shadow:0 0 0 3px rgba(36,157,190,.13)!important;
+}
+.purchase-primary,.purchase-secondary,.billing-action{
+  min-height:42px!important;border-radius:10px!important;font-weight:750!important;
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease!important;
+}
+.purchase-primary{
+  color:#fff!important;background:linear-gradient(135deg,#1598bb,#087da7)!important;
+  border:1px solid #1289ad!important;box-shadow:0 5px 13px rgba(16,133,170,.18)!important;
+}
+.purchase-primary:hover{transform:translateY(-2px);box-shadow:0 8px 17px rgba(16,133,170,.22)!important}
+.purchase-secondary{
+  color:#28718a!important;background:#f0f8fa!important;border:1px solid #cfe5eb!important;
+}
+.purchase-secondary:hover{background:#e5f4f8!important;transform:translateY(-1px)}
+.purchase-table-scroll{
+  border:1px solid #e0edf1!important;border-radius:12px!important;overflow:auto!important;
+}
+.purchase-table{width:100%;border-collapse:separate!important;border-spacing:0!important}
+.purchase-table thead th{
+  position:sticky;top:0;z-index:1;background:#edf7fa!important;color:#315f73!important;
+  font-weight:800!important;border-bottom:1px solid #d7e9ee!important;
+  padding:13px 14px!important;white-space:nowrap;
+}
+.purchase-table tbody td{
+  color:#365b6e!important;border-bottom:1px solid #edf2f4!important;
+  padding:12px 14px!important;vertical-align:middle;
+}
+.purchase-table tbody tr:nth-child(even){background:#f9fcfd!important}
+.purchase-table tbody tr:hover{background:#eff9fb!important}
+.purchase-table tbody tr:last-child td{border-bottom:0!important}
+.purchase-table td b{color:#174d65!important}
+.purchase-status{
+  display:inline-flex;align-items:center;gap:5px;border-radius:99px!important;
+  padding:5px 10px!important;font-size:12px!important;font-weight:750!important;
+  background:#edf7fa!important;color:#24718a!important;border:1px solid #d7eaf0!important;
+}
+.purchase-status.checked{background:#eaf7ef!important;color:#21804a!important;border-color:#cce9d6!important}
+.purchase-empty{
+  border:1px dashed #cfe3e9!important;border-radius:12px!important;
+  background:#f8fcfd!important;color:#6a8795!important;padding:22px!important;text-align:center;
+}
+.purchase-footnote{color:#688594!important;line-height:1.7!important}
+.purchase-list-head h3{color:#194b62!important}
+.purchase-search,.billing-search{border:1px solid #dcebf0!important;border-radius:10px!important;background:#fff!important}
+.billing-kpis>div,.moves-stats>div{
+  border:1px solid #dcebf0!important;border-radius:14px!important;
+  background:linear-gradient(145deg,#fff,#f3fafc)!important;
+  box-shadow:0 5px 16px rgba(25,94,118,.05)!important;padding:16px!important;
+}
+.billing-kpis strong,.moves-stats strong{color:#087fa5!important;font-size:24px!important}
+.billing-kpis small,.moves-stats small{color:#638191!important}
+.billing-order,.billing-eligible{
+  border:1px solid #e0edf1!important;border-radius:12px!important;
+  background:#fbfdfe!important;transition:border-color .18s ease,box-shadow .18s ease!important;
+}
+.billing-order:hover,.billing-eligible:hover{border-color:#b9e0e9!important;box-shadow:0 5px 14px rgba(28,110,137,.07)!important}
+.sd-chart{padding:12px 6px 4px!important}
+.sd-bar-col b{color:#527486!important;font-size:11px!important}
+.sd-bar-col small{color:#607f90!important;font-weight:650!important}
+.sd-bar-track{min-height:90px!important}
+.sd-recent-list>div{border-bottom:1px solid #edf2f4!important;padding:11px 0!important}
+.sd-recent-list>div:last-child{border-bottom:0!important}
+@media(max-width:760px){
+  .purchase-panel{padding:15px!important}
+  .purchase-table thead th,.purchase-table tbody td{padding:10px!important}
+  .purchase-fields input,.purchase-fields select,.purchase-fields textarea{min-height:46px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .purchase-panel,.purchase-primary,.purchase-secondary,.billing-action,
+  .purchase-tabs button,.billing-order,.billing-eligible{transition:none!important}
+}
