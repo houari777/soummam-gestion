@@ -146,3 +146,105 @@ footer{font-size:12px!important;padding:23px 0 8px!important}
   .salesdash-wrap:before{min-height:130px;padding:17px;font-size:20px!important;background-position:center!important}
   .salesdash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+
+/* SOUMMAM workstation refinement — accessible, bilingual and direction-aware */
+:root{
+  --dairy-radius:16px;
+  --dairy-focus:0 0 0 3px rgba(8,127,189,.22);
+}
+html{scroll-behavior:smooth}
+body{font-size:16px!important;line-height:1.58!important;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit}
+button{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid #39a9cf!important;outline-offset:2px!important;box-shadow:var(--dairy-focus)!important
+}
+::selection{background:#c9effb;color:#104967}
+.sidebar{z-index:30}
+.nav-list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c4dce8 transparent}
+.nav-item{position:relative;display:flex;align-items:center;gap:11px;text-align:start}
+.nav-item:hover{transform:translateX(-2px);background:#f0f9fd!important;border-color:#d0e9f2!important}
+.is-ltr .nav-item:hover{transform:translateX(2px)}
+.nav-item.active{font-weight:800!important}
+.nav-item.active .active-dot{width:7px;height:7px;border-radius:50%;background:#0b91bf;box-shadow:0 0 0 4px #d9f2fa}
+.language-switch{display:flex;gap:4px;background:#f0f7fa!important;border:1px solid #d4e7ef!important}
+.language-switch button{flex:1;min-width:0;border-radius:8px!important;font-weight:750!important}
+.language-switch button.selected{background:#fff!important;color:#0878a8!important;box-shadow:0 2px 8px rgba(17,87,119,.12)!important}
+.topbar{position:sticky;top:0;z-index:20}
+.breadcrumb{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page-content{width:100%;margin-inline:auto}
+.page-heading{gap:16px}
+.page-heading h1{line-height:1.3!important}
+.welcome-card{position:relative;overflow:hidden;isolation:isolate}
+.welcome-card:after{content:"";position:absolute;inset:auto -7% -55% auto;width:360px;height:260px;border-radius:50%;background:radial-gradient(ellipse,rgba(73,187,220,.14),transparent 68%);z-index:-1;pointer-events:none}
+.welcome-art{pointer-events:none;inset-inline-end:3%;inset-inline-start:auto}
+.is-rtl .welcome-art{right:auto!important;left:3%!important}
+.is-ltr .welcome-art{left:auto!important;right:3%!important}
+.art-pill{box-shadow:0 8px 20px rgba(28,92,121,.10)!important}
+.stat-card,.panel,.module-language-boundary [class*="-card"]{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.stat-card:hover,.quick-action:hover{transform:translateY(-3px)}
+.panel{border-color:#d6e7ef!important}
+.module-language-boundary{min-width:0}
+.module-language-boundary h1,.module-language-boundary h2,.module-language-boundary h3{line-height:1.4}
+.module-language-boundary table{width:100%;min-width:620px}
+.module-language-boundary th{position:sticky;top:0;z-index:2}
+.module-language-boundary td{vertical-align:middle}
+.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{
+  min-width:0;max-width:100%;box-sizing:border-box
+}
+.module-language-boundary textarea{min-height:92px;resize:vertical}
+.module-language-boundary button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.module-language-boundary .empty-state,.module-language-boundary [class*="empty"]{line-height:1.7}
+.module-language-boundary [role="dialog"],.module-language-boundary [role="alertdialog"]{max-width:min(94vw,760px)}
+.salesdash-wrap:before{
+  content:"منتجات ألبان عالية الجودة  •  صومام معكم دائماً";
+  min-height:185px;padding:28px 32px;
+  background-position:center right!important;
+}
+.is-ltr .salesdash-wrap:before{content:"Produits laitiers de qualité  •  Soummam à vos côtés";background-position:center left!important}
+.sync-wrap{min-width:0}
+.sync-hero{gap:18px}
+.sync-hero h2{line-height:1.35}
+.sync-peer{min-width:0;gap:12px}
+.sync-peer>div{min-width:0;flex:1}
+.sync-peer small{overflow-wrap:anywhere}
+.sync-address,.sync-code-box span{overflow-wrap:anywhere;word-break:break-word}
+.sync-form label{display:flex;flex-direction:column;gap:8px}
+.sync-notice{overflow-wrap:anywhere}
+.is-rtl .sync-panel-head,.is-rtl .sync-peer,.is-rtl .sync-conflict{direction:rtl}
+.is-ltr .sync-panel-head,.is-ltr .sync-peer,.is-ltr .sync-conflict{direction:ltr}
+footer{line-height:1.8;text-align:center}
+@media(max-width:1100px){
+  .sidebar{width:270px!important}
+  .page-content{padding-inline:22px!important}
+  .welcome-card{min-height:270px!important}
+}
+@media(max-width:760px){
+  .topbar{position:relative}
+  .topbar-right .local-chip{display:none}
+  .page-content{padding:16px 12px 20px!important}
+  .page-heading{align-items:flex-start!important;flex-direction:column}
+  .date-pill{align-self:flex-start}
+  .welcome-card{min-height:290px!important}
+  .welcome-copy{max-width:100%;position:relative;z-index:2}
+  .welcome-art{opacity:.2!important;width:65%!important}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .lower-grid{grid-template-columns:1fr!important}
+  .sync-grid{grid-template-columns:1fr!important}
+  .sync-panel{padding:16px!important}
+  .sync-panel-head{align-items:flex-start;flex-wrap:wrap}
+  .sync-peer{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:420px){
+  .stats-grid{grid-template-columns:1fr 1fr!important}
+  .stat-card{min-width:0}
+  .stat-value{font-size:21px!important}
+  .welcome-card{padding:18px!important}
+  .welcome-copy h2{font-size:25px!important}
+  .sync-stats{grid-template-columns:1fr 1fr!important}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
