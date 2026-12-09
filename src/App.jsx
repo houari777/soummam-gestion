@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Nomenclature from './Nomenclature.jsx';
 import Purchases from './Purchases.jsx';
 import StockMovements from './StockMovements.jsx';
@@ -111,9 +111,17 @@ export default function App() {
   const [sidebarOpen,setSidebarOpen] = useState(false);
   const [query,setQuery] = useState('');
   const t=labels[language], rtl=language==='ar';
+  useEffect(()=>{
+    const root=document.documentElement;
+    root.lang=language;
+    root.dir=rtl?'rtl':'ltr';
+    root.dataset.language=language;
+    document.body.lang=language;
+    document.body.dir=rtl?'rtl':'ltr';
+  },[language,rtl]);
   const modules=workspaces[workspace].modules;
   const filtered=modules.filter(([key])=>t[key].toLowerCase().includes(query.toLowerCase()));
-  const changeLanguage=value=>{setLanguage(value);localStorage.setItem('soummam-language',value);};
+  const changeLanguage=value=>{if(value!=='ar'&&value!=='fr')return;setLanguage(value);try{localStorage.setItem('soummam-language',value);}catch{/* Keep the current session language when storage is unavailable. */}};
   const changeWorkspace=value=>{if (BUILD_ROLE !== 'combined') return; setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);};
   const setModule=key=>{setActive(key);setSidebarOpen(false);};
   const moduleMap={
