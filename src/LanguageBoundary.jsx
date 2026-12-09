@@ -656,7 +656,7 @@ function localizeNode(node,language){
   const originalChildren=node.props.children;
   const children=Children.map(originalChildren,child=>localizeNode(child,language));
   const props={};
-  for(const key of ['placeholder','title','aria-label']) if(typeof node.props[key]==='string') props[key]=translate(node.props[key],language);
+  for(const key of ['placeholder','title','alt','aria-label','aria-description','aria-valuetext']) if(typeof node.props[key]==='string') props[key]=translate(node.props[key],language);
   if(node.type==='option' && node.props.value===undefined && typeof originalChildren==='string') props.value=originalChildren.trim();
   return React.cloneElement(node,props,children);
 }
