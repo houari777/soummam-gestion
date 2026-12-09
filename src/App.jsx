@@ -52,7 +52,7 @@ const labels = {
     trace:'تتبع العمليات', traceNote:'سجل الحركات والتعديلات حسب الوظائف المتاحة.',
     planned:'قيد التجهيز', active:'مفعّل', moduleBuild:'قسم قيد التطوير', moduleText:'هذا القسم قيد الاستكمال. ستتم إضافة شاشات الإدخال وقواعد العمل والتخزين بعد اختبارها.',
     back:'العودة إلى لوحة القيادة', footer:'حل لإدارة المشتريات والمخزون والمبيعات والتوزيع',
-    language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام', sync:'مزامنة الجهازين', salesOverview:'متابعة المبيعات'
+    language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام', sync:'مزامنة الجهازين', salesOverview:'متابعة المبيعات', notifications:'الإشعارات'
   },
   fr: {
     brandSub:'Gestion de distribution des produits Soummam', workspace:'ESPACE DE TRAVAIL',
@@ -80,7 +80,7 @@ const labels = {
     trace:'Traçabilité des opérations', traceNote:'Historique des mouvements et modifications selon les fonctions disponibles.',
     planned:'En préparation', active:'Actif', moduleBuild:'Module en développement', moduleText:'Ce module est en cours de finalisation. Les écrans de saisie, les règles métier et le stockage seront ajoutés après validation.',
     back:'Retour au tableau de bord', footer:'Solution de gestion des achats, du stock, des ventes et de la distribution',
-    language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module', sync:'Synchronisation LAN', salesOverview:'Suivi commercial'
+    language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module', sync:'Synchronisation LAN', salesOverview:'Suivi commercial', notifications:'Notifications'
   }
 };
 
@@ -105,7 +105,7 @@ const stats = [{key:'articles',value:'—',note:'enterData',icon:Boxes},{key:'da
 const BUILD_ROLE = import.meta.env.VITE_WORKSTATION_ROLE === 'admin' || import.meta.env.VITE_WORKSTATION_ROLE === 'sales' ? import.meta.env.VITE_WORKSTATION_ROLE : 'combined';
 
 export default function App() {
-  const [language,setLanguage] = useState(()=>localStorage.getItem('soummam-language') || 'ar');
+  const [language,setLanguage] = useState(()=>{const saved=localStorage.getItem('soummam-language');return saved==='fr'?'fr':'ar';});
   const [workspace,setWorkspace] = useState(BUILD_ROLE === 'sales' ? 'ventes' : 'achats');
   const [active,setActive] = useState('overview');
   const [sidebarOpen,setSidebarOpen] = useState(false);
@@ -150,8 +150,8 @@ export default function App() {
       <div className="sidebar-bottom">
         <div className="offline-indicator"><span/>{t.local}</div>
         <div className="language-switch" aria-label={t.language}>
-          <button className={language==='ar'?'selected':''} onClick={()=>changeLanguage('ar')}>العربية</button>
-          <button className={language==='fr'?'selected':''} onClick={()=>changeLanguage('fr')}>FR</button>
+          <button type="button" lang="ar" aria-pressed={language==='ar'} className={language==='ar'?'selected':''} onClick={()=>changeLanguage('ar')}>العربية</button>
+          <button type="button" lang="fr" aria-pressed={language==='fr'} className={language==='fr'?'selected':''} onClick={()=>changeLanguage('fr')}>FR</button>
         </div>
         <div className="version">SOUMMAM GESTION <b>v0.1.0</b></div>
       </div>
@@ -160,7 +160,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={t.openMenu}><Menu size={20}/></button><div className="breadcrumb">Soummam <span>/</span>{t[active]}</div></div>
-        <div className="topbar-right"><div className="local-chip"><span/>{t.standalone} · {workspace==='achats'?t.purchases:t.sales}</div><button className="icon-btn" aria-label="Notifications"><Bell size={19}/></button><div className="avatar">S</div></div>
+        <div className="topbar-right"><div className="local-chip"><span/>{t.standalone} · {workspace==='achats'?t.purchases:t.sales}</div><button className="icon-btn" type="button" aria-label={t.notifications} title={t.notifications}><Bell size={19}/></button><div className="avatar">S</div></div>
       </header>
       <div className="page-content">
         <section className="page-heading"><div><div className="eyebrow">{workspace==='achats'?t.supplyArea:t.salesArea}</div><h1>{t[active]}</h1><p>{active==='overview'?(workspace==='achats'?t.purchases:t.sales):`${t.module} ${t[active]} ${t.workspaceSuffix}.`}</p></div><div className="date-pill"><CalendarDays size={16}/>{new Date().toLocaleDateString(rtl?'ar-DZ':'fr-FR',{day:'2-digit',month:'long',year:'numeric'})}</div></section>
