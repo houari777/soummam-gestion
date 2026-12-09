@@ -23,6 +23,9 @@ import {
 // 'achats' or 'ventes': fixed for each installed program at build time (see vite.config.js).
 const POSTE = __SOUMMAM_POSTE__;
 
+// Brand logo (public/logo.svg), original Soummam design.
+const Logo = ({ size }) => <img src="./logo.svg" alt="Soummam" width={size} height={size} />;
+
 const labels = {
   ar: {
     brandSub:'إدارة توزيع منتجات صومام', workspace:'مساحة العمل', purchases:'المشتريات والمخزون',
@@ -125,8 +128,8 @@ export default function App() {
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
       <div className="brand">
-        <div className="brand-mark"><Milk size={23}/></div>
-        <div className="brand-copy"><strong>SOUMMAM</strong><span>{t.brandSub}</span></div>
+        <div className="brand-mark"><Logo size={34}/></div>
+        <div className="brand-copy"><strong>SOUMMAM</strong><span>{POSTE==='ventes'?t.sales:t.purchases}</span></div>
         <button className="icon-btn mobile-close" onClick={()=>setSidebarOpen(false)} aria-label={t.close}><X size={18}/></button>
       </div>
       <div className="workspace-label">{t.workspace}</div>
@@ -157,7 +160,7 @@ export default function App() {
         {active!=='overview'&&moduleMap[active]?moduleMap[active]:active==='overview'&&workspace==='ventes'?<SalesDashboard language={language}/>:active==='overview'?<>
           <section className="welcome-card">
             <div className="welcome-copy"><div className="welcome-tag"><Gauge size={14}/>{t.distribution}</div><h2>{t.welcome}<br/><em>{t.purchases}</em></h2><p>{t.centralize}</p><button className="primary-btn" onClick={()=>setModule(modules[1][0])}>{t.access}<Plus size={16}/></button></div>
-            <div className="welcome-art" aria-hidden="true"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-box"><Milk size={65} strokeWidth={1.2}/></div><div className="art-pill pill-a"><CheckCircle2 size={15}/>{t.organized}</div><div className="art-pill pill-b"><Package size={15}/>{t.distribution}</div></div>
+            <div className="welcome-art" aria-hidden="true"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-box"><Logo size={110}/></div><div className="art-pill pill-a"><CheckCircle2 size={15}/>{t.organized}</div><div className="art-pill pill-b"><Package size={15}/>{t.distribution}</div></div>
           </section>
           <div className="section-heading"><div><h3>{t.indicators}</h3><p>{t.indicatorsNote}</p></div><span className="period-label">{t.today}</span></div>
           <section className="stats-grid">{stats.map(({key,value,note,icon:Icon},i)=><article className="stat-card" key={key}><div className={`stat-icon stat-${i}`}><Icon size={19}/></div><div className="stat-label">{t[key]}</div><div className="stat-value">{value}</div><div className="stat-note">{t[note]}</div></article>)}</section>
