@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Soummam">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6b4a"/>
+      <stop offset="1" stop-color="#102c25"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <path d="M512 200 L330.1 535 A210 210 0 1 0 693.9 535 Z" fill="#f6f9f7"/>
+  <path d="M660 470 Q760 380 860 420 Q830 520 700 500 Z" fill="#5d9469"/>
+  <path d="M680 472 L820 420" stroke="#2f6b4a" stroke-width="7" stroke-linecap="round"/>
+</svg>
