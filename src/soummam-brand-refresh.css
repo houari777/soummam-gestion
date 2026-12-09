@@ -351,7 +351,7 @@ body{
 @keyframes softBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes dairyAppear{from{opacity:0;scale:.96}to{opacity:1;scale:1}}
 @keyframes cardRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@keyframes barGrow{from{height:0}to{height:var(--bar-height,100%)}}
+@keyframes barGrow{from{transform:scaleY(.04)}to{transform:scaleY(1)}}
 @media(max-width:700px){
   .welcome-card:after{width:240px;height:240px}
   .welcome-art{filter:drop-shadow(0 7px 12px rgba(28,115,145,.1))}
