@@ -8,7 +8,9 @@
     "build": "vite build --base=./",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "dist:win": "npm run build && electron-builder --win nsis --publish never"
+    "dist:win": "node scripts/build-postes.mjs",
+    "dist:achats": "node scripts/build-postes.mjs achats",
+    "dist:ventes": "node scripts/build-postes.mjs ventes"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -24,37 +26,6 @@
     "wait-on": "^8.0.1"
   },
   "main": "electron/main.js",
-  "build": {
-    "appId": "dz.houari.soummamgestion",
-    "productName": "Soummam Gestion",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "electron/**/*",
-      "package.json"
-    ],
-    "asar": true,
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "artifactName": "Soummam-Gestion-Setup-${version}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Soummam Gestion"
-    }
-  },
   "description": "Application de gestion commerciale et distribution — Soummam Gestion",
   "author": "Houari Djebbouri"
 }
