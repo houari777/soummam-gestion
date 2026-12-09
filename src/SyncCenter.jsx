@@ -6,6 +6,25 @@ const emptyStatus = { listening: false, baseUrl: null, port: 43821, peers: [], p
 export default function SyncCenter({ language = 'ar' }) {
   const ar = language === 'ar';
   const tx = (fr, arabic) => ar ? arabic : fr;
+  const errorMessage = error => {
+    const raw = String(error?.message || error || '');
+    const known = {
+      'Failed to fetch': 'تعذر الاتصال بالجهاز الآخر. تحقق من الشبكة والعنوان والمنفذ.',
+      'Load failed': 'تعذر الاتصال بالجهاز الآخر. تحقق من الشبكة والعنوان والمنفذ.',
+      'NetworkError when attempting to fetch resource.': 'تعذر الاتصال بالجهاز الآخر. تحقق من الشبكة والعنوان والمنفذ.'
+    };
+    return ar ? (known[raw] || ('خطأ تقني: ' + raw)) : raw;
+  };
+  const aggregateLabel = value => {
+    const labels = {
+      product: tx('Produit', 'منتج'), stock: tx('Stock', 'مخزون'),
+      inventory: tx('Inventaire', 'جرد'), invoice: tx('Facture', 'فاتورة'),
+      order: tx('Commande', 'طلبية'), customer: tx('Client', 'زبون'),
+      supplier: tx('Fournisseur', 'مورد'), delivery: tx('Livraison', 'تسليم'),
+      payment: tx('Paiement', 'دفع')
+    };
+    return labels[String(value || '').toLowerCase()] || value;
+  };
   const formatDateTime = value => {
     if (!value) return tx('Jamais connecté', 'لم يتصل بعد');
     const date = new Date(value);
@@ -32,7 +51,7 @@ export default function SyncCenter({ language = 'ar' }) {
       const [nextStatus, nextConflicts] = await Promise.all([desktop.sync.status(), desktop.sync.conflicts()]);
       setStatus(nextStatus);
       setConflicts(Array.isArray(nextConflicts) ? nextConflicts : []);
-    } catch (error) { setNotice(String(error.message || error)); }
+    } catch (error) { setNotice(errorMessage(error)); }
   }, [desktop]);
 
   useEffect(() => {
@@ -44,7 +63,7 @@ export default function SyncCenter({ language = 'ar' }) {
   const generateCode = async () => {
     setBusy(true); setNotice('');
     try { setCode(await desktop.sync.createPairingCode()); }
-    catch (error) { setNotice(String(error.message || error)); }
+    catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); await refresh(); }
   };
 
@@ -56,7 +75,7 @@ export default function SyncCenter({ language = 'ar' }) {
       setNotice(tx('Appareil associé : ' + peer.displayName, 'تم ربط الجهاز: ' + peer.displayName));
       setRemoteCode(''); setCode(null);
       await refresh();
-    } catch (error) { setNotice(String(error.message || error)); }
+    } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   };
 
@@ -68,7 +87,7 @@ export default function SyncCenter({ language = 'ar' }) {
         ? result.errors.join(' · ')
         : tx('Synchronisation terminée. Événements confirmés : ' + result.acknowledged, 'اكتملت المزامنة. الأحداث المؤكدة: ' + result.acknowledged));
       await refresh();
-    } catch (error) { setNotice(String(error.message || error)); }
+    } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   };
 
@@ -79,7 +98,7 @@ export default function SyncCenter({ language = 'ar' }) {
       if (!changed) throw new Error(tx('Cet élément a déjà été traité ou n’est plus disponible.', 'تمت معالجة هذا العنصر مسبقاً أو لم يعد متاحاً.'));
       setNotice(tx('Événement remis en attente. La prochaine synchronisation le renverra.', 'أعيد الحدث إلى قائمة الانتظار وستتم إعادة إرساله في المزامنة القادمة.'));
       await refresh();
-    } catch (error) { setNotice(String(error.message || error)); }
+    } catch (error) { setNotice(errorMessage(error)); }
     finally { setBusy(false); }
   };
 
@@ -129,7 +148,7 @@ export default function SyncCenter({ language = 'ar' }) {
         <div className="sync-conflict-list">{conflicts.map(conflict=><article className="sync-conflict" key={conflict.conflictId}>
           <div className="sync-conflict-icon"><AlertTriangle size={18}/></div>
           <div className="sync-conflict-body">
-            <b>{conflict.aggregateType} · {conflict.aggregateId}</b>
+            <b>{aggregateLabel(conflict.aggregateType)} · {conflict.aggregateId}</b>
             <p>{conflict.reason}</p>
             <small>{conflict.createdAt ? formatDateTime(conflict.createdAt) : ''} · {conflict.eventId}</small>
             <div className="sync-conflict-actions">
