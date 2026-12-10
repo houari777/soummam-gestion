@@ -1,6 +1,7 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {readKey,writeKeys,isCorrupted,localDay,roundQty} from './storage.js';
+import {allocate,applyTakes} from './stockAllocation.js';
 import {ClipboardCheck,Save,Download,AlertTriangle,History} from 'lucide-react';
 
 const qty=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:3});
@@ -38,22 +39,11 @@ export default function Stocktake({language='ar'}){
 
   if(delta<0){
    const need=roundQty(-delta);
-   if(need>book){setNotice('الفرق السالب يتجاوز المخزون المتاح؛ راجع الدفعات قبل التسوية.');return;}
-   // Same FEFO order for selection and deduction. Counted stock is the truth, so expired lots are included.
-   const sorted=lots
-    .filter(l=>String(l.code)===code&&Number(l.remaining)>0)
-    .sort((a,b)=>String(a.expiry||'9999-12-31').localeCompare(String(b.expiry||'9999-12-31'))||String(a.receivedAt||'').localeCompare(String(b.receivedAt||'')));
-   let left=need;
-   const takes=new Map();
-   for(const lot of sorted){
-    if(left<=0)break;
-    const take=roundQty(Math.min(Number(lot.remaining),left));
-    if(take<=0)continue;
-    takes.set(lot.id,take);
-    left=roundQty(left-take);
-    allocations.push({lotId:lot.id,lot:lot.lot||'—',expiry:lot.expiry||'',quantity:take});
-   }
-   nextLots=lots.map(l=>takes.has(l.id)?{...l,remaining:roundQty(Number(l.remaining)-takes.get(l.id))}:l);
+   // Counted stock is the truth, so expired lots are included, in FEFO order.
+   const r=allocate({lots,code,quantity:need,policy:'FEFO',today:localDay(),includeExpired:true});
+   if(!r.ok){setNotice('الفرق السالب يتجاوز المخزون المتاح؛ راجع الدفعات قبل التسوية.');return;}
+   allocations=r.allocations;
+   nextLots=applyTakes(lots,r.takes);
   }else{
    const gain=roundQty(delta);
    nextLots=[...lots,{id:'COUNT-'+id,invoiceId:null,invoiceNumber:doc,supplier:'Ajustement inventaire',code,name:selected.name,quantity:gain,remaining:gain,unit:selected.unit,unitPrice:0,lot:'AJUSTEMENT+',expiry:'',receivedAt:new Date(date+'T12:00:00').toISOString(),source:'INVENTORY_ADJUSTMENT'}];
