@@ -31,7 +31,7 @@ test('parses Arabic quantity and product text without guessing unknown lines', (
   assert.equal(result.lines[0].code, 'BEUR-250');
   assert.equal(result.lines[0].quantity, 2);
   assert.equal(result.unknownLines.length, 2);
-  assert.equal(result.unknownLines[0].reason, 'unknown');
+  assert.equal(result.unknownLines[0].reason, 'unpriced');
 });
 
 test('matches exact barcodes and marks ambiguous short names for review', () => {
