@@ -482,3 +482,175 @@ body{
   .purchase-panel,.purchase-primary,.purchase-secondary,.billing-action,
   .purchase-tabs button,.billing-order,.billing-eligible{transition:none!important}
 }
+
+
+/* SOUMMAM reference identity — fresh green, navy and dairy white */
+:root{
+  --dairy-ink:#17376f;
+  --dairy-blue:#243f91;
+  --dairy-blue-deep:#172e73;
+  --dairy-sky:#35add7;
+  --dairy-line:#d8e9db;
+  --dairy-green:#168631;
+  --dairy-amber:#f1cf24;
+  --dairy-purple:#7d9f25;
+  --dairy-shadow:0 10px 28px rgba(24,80,44,.09);
+}
+html,body{background:#f5faf4!important;color:#17376f!important}
+body{background:radial-gradient(ellipse at 82% 0%,#e8f6e6 0,transparent 34%),linear-gradient(180deg,#fbfdf9,#f2f8ef)!important}
+.app-shell,.main-area,.page-content{background:transparent!important}
+.sidebar{background:linear-gradient(180deg,#fff,#f5fbf2)!important;border-inline-end:1px solid #dcebd8!important;box-shadow:6px 0 23px rgba(31,92,45,.07)!important}
+.brand{border-bottom:1px solid #e0eddc!important}
+.brand-mark{width:64px!important;height:54px!important;padding:0!important;border-radius:15px!important;background:#fff!important;border:1px solid #e0ebdd!important;box-shadow:0 5px 14px rgba(23,64,34,.08)!important}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain;padding:2px}
+.brand-mark:after{display:none!important}
+.brand-copy strong{color:#213d85!important;letter-spacing:.06em!important}
+.brand-copy span{color:#43814a!important}
+.workspace-label{color:#5b8060!important}
+.workspace-switch{background:#edf7e9!important;border:1px solid #dcebd5!important}
+.workspace-option{color:#52715a!important}
+.workspace-option.selected{color:#fff!important;background:linear-gradient(120deg,#168a32,#2a9d3a)!important;box-shadow:0 4px 11px rgba(19,128,44,.18)!important}
+.module-search{background:#fff!important;border-color:#d9e8d6!important}
+.nav-item{color:#375c45!important}
+.nav-item:hover{background:#eff8eb!important;color:#167c2e!important;border-color:#d8ead1!important}
+.nav-item.active{color:#136f28!important;background:linear-gradient(100deg,#e6f5df,#f5fbf1)!important;border:1px solid #cce5c2!important;box-shadow:inset 4px 0 0 #168b32,0 3px 10px rgba(26,119,42,.06)!important}
+.active-dot{background:#168b32!important}
+.offline-indicator{color:#208342!important}
+.offline-indicator span,.local-chip span{background:#269c43!important}
+.language-switch{border-color:#dcebd5!important}
+.language-switch button{color:#5e7860!important}
+.language-switch button.selected{color:#176d2b!important;background:#e9f6e4!important}
+.topbar{background:rgba(255,255,255,.96)!important;border-bottom:1px solid #e0ebdc!important;box-shadow:0 3px 15px rgba(34,91,40,.045)!important}
+.breadcrumb{color:#203d80!important}.breadcrumb span{color:#279a42!important}
+.local-chip{color:#1c8035!important;background:#eef8e9!important;border:1px solid #d6ebcc!important}
+.icon-btn{background:#fff!important;color:#294b85!important;border-color:#dce8d6!important}
+.icon-btn:hover{color:#14782d!important;border-color:#a8d29a!important}
+.avatar{background:linear-gradient(145deg,#e4f3de,#f8fcf4)!important;color:#1f4085!important;border-color:#cee4c7!important}
+.page-heading h1{color:#1d3d82!important}
+.page-heading p,.eyebrow{color:#638268!important}
+.eyebrow{letter-spacing:.08em!important}
+.date-pill,.period-label{color:#1d7b34!important;background:#eff8e9!important;border:1px solid #d5e9ca!important}
+.welcome-card{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  min-height:300px!important;border:1px solid #168331!important;border-radius:22px!important;
+  background:linear-gradient(112deg,#087324 0%,#18952f 58%,#80bd28 100%)!important;
+  box-shadow:0 14px 34px rgba(20,111,40,.18)!important;
+}
+.welcome-card:before{
+  content:"";position:absolute;z-index:-1;top:-64px;inset-inline:-4%;height:116px;
+  border-radius:0 0 50% 50%;background:#fff;opacity:.98;pointer-events:none
+}
+.welcome-card:after{
+  border-color:rgba(255,255,255,.12)!important;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 58px rgba(255,255,255,.025)!important
+}
+.welcome-copy h2{color:#fff!important;text-shadow:0 2px 10px rgba(0,50,10,.13)!important}
+.welcome-copy h2 em{color:#ffe328!important}
+.welcome-copy p{color:#f2ffe9!important}
+.welcome-tag{color:#fff!important;background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.35)!important}
+.welcome-art{
+  width:100%!important;min-height:255px!important;max-height:310px!important;
+  background:url('/assets/soummam-products-hero.svg') center/contain no-repeat!important;
+  filter:drop-shadow(0 13px 15px rgba(0,50,14,.16))!important;
+  animation:softBob 7s ease-in-out infinite,dairyAppear .8s both!important
+}
+.welcome-art>*{display:none!important}
+.primary-btn{background:linear-gradient(130deg,#fff,#f4ffe9)!important;color:#176d2a!important;border:1px solid #d2edc8!important;box-shadow:0 5px 14px rgba(0,50,10,.12)!important}
+.primary-btn:hover{background:#fff!important;transform:translateY(-2px)}
+.stats-grid .stat-card,.panel,.quick-action,.module-placeholder{
+  border:1px solid #dcebd7!important;background:linear-gradient(150deg,#fff,#fbfef9)!important;
+  box-shadow:0 7px 22px rgba(28,83,38,.055)!important
+}
+.stat-value{color:#167d2f!important}
+.stat-icon{background:#eaf6e4!important;color:#167d32!important;border:1px solid #d8ebd0!important}
+.stat-0{background:#e5f5eb!important;color:#13823a!important}
+.stat-1{background:#e6f5fc!important;color:#168db7!important}
+.stat-2{background:#f5f8df!important;color:#749b1d!important}
+.stat-3{background:#fff7d7!important;color:#987400!important}
+.section-heading h3,.panel-heading h3{color:#1f3f7e!important}
+.section-heading p,.panel-heading p{color:#63816a!important}
+.quick-action span{background:#eaf6e4!important;color:#16802e!important}
+.quick-action:hover{border-color:#acd49f!important;background:#f3faef!important}
+.module-placeholder h2{color:#1f3f7e!important}
+.salesdash-wrap{position:relative!important}
+.salesdash-wrap:before{
+  content:"";display:block;height:150px;margin:0 0 16px;border-radius:18px;
+  background:linear-gradient(90deg,rgba(5,105,26,.12),rgba(5,105,26,.02)),url('/assets/soummam-products-hero.svg') center 42%/cover no-repeat!important;
+  border:1px solid #d6e9d0;box-shadow:0 7px 20px rgba(31,94,39,.08)
+}
+.salesdash-head{background:linear-gradient(110deg,#fff,#f3faef 68%,#eaf7e4)!important;border:1px solid #dcebd6!important;box-shadow:0 5px 18px rgba(26,92,37,.055)!important}
+.salesdash-kpis article{background:linear-gradient(145deg,#fff,#f7fcf3)!important;border:1px solid #dcebd7!important}
+.salesdash-kpis article:nth-child(4n+1){border-top:4px solid #168b35!important}
+.salesdash-kpis article:nth-child(4n+2){border-top:4px solid #27a6d1!important}
+.salesdash-kpis article:nth-child(4n+3){border-top:4px solid #8ebc27!important}
+.salesdash-kpis article:nth-child(4n){border-top:4px solid #f0d324!important}
+.salesdash-kpis article b{color:#1d4484!important}
+.sd-icon{background:#eaf6e5!important;color:#198738!important}
+.sd-bar-track span{background:linear-gradient(180deg,#9acb2a,#188c35)!important}
+.sd-panel-head>svg{color:#168837!important}
+.purchase-panel,.module-language-boundary .card,.module-language-boundary .purchase-card{
+  border-color:#dcebd7!important;background:linear-gradient(160deg,#fff,#fbfef9)!important
+}
+.purchase-panel h3,.sd-panel-head h3,.purchase-list-head h3{color:#1e3e80!important}
+.purchase-notice,.billing-notice,.moves-notice{
+  background:linear-gradient(100deg,#edf8e8,#f8fff4 68%,#f1fbff)!important;
+  border-color:#d2e8c9!important;border-inline-start-color:#178832!important;color:#375d3e!important
+}
+.purchase-tabs{background:#f0f8eb!important;border-color:#dcebd3!important}
+.purchase-tabs button.active,.purchase-tabs [aria-selected="true"]{
+  background:#fff!important;color:#197b30!important;border-color:#b9ddb0!important;box-shadow:0 3px 10px rgba(18,113,36,.09)!important
+}
+.purchase-panel{border-color:#dcebd7!important;background:linear-gradient(160deg,#fff,#fbfef9)!important}
+.purchase-panel h3,.sd-panel-head h3{color:#1e3d7b!important}
+.purchase-fields input,.purchase-fields select,.purchase-fields textarea,
+.purchase-search input,.billing-search input,.moves-form input,.moves-form select,
+.billing-pay-form input,.billing-pay-form select,
+.module-language-boundary input,.module-language-boundary select,.module-language-boundary textarea{
+  border-color:#d7e7d2!important;color:#263f76!important;background:#fff!important
+}
+.purchase-fields input:focus,.purchase-fields select:focus,.purchase-fields textarea:focus,
+.purchase-search input:focus,.billing-search input:focus,.moves-form input:focus,
+.moves-form select:focus,.billing-pay-form input:focus,.billing-pay-form select:focus,
+.module-language-boundary input:focus,.module-language-boundary select:focus,.module-language-boundary textarea:focus{
+  border-color:#68b875!important;box-shadow:0 0 0 3px rgba(31,145,52,.13)!important
+}
+.purchase-primary,.module-language-boundary .purchase-primary,.module-language-boundary [class$="-primary"],.module-language-boundary [class*="-primary"]{
+  background:linear-gradient(135deg,#21983c,#10742d)!important;border-color:#158132!important;color:#fff!important;
+  box-shadow:0 5px 13px rgba(21,123,45,.17)!important
+}
+.purchase-primary:hover{filter:brightness(1.04);transform:translateY(-1px)}
+.purchase-secondary,.billing-action,.module-language-boundary .purchase-secondary{
+  color:#207b36!important;background:#f0f8eb!important;border-color:#d1e7c7!important
+}
+.purchase-table-scroll{border-color:#dcebd7!important}
+.purchase-table thead th{background:#eef7e9!important;color:#315c3b!important;border-bottom-color:#d8e9d1!important}
+.purchase-table tbody td{color:#405f47!important;border-bottom-color:#edf4e9!important}
+.purchase-table tbody tr:nth-child(even){background:#fbfef9!important}
+.purchase-table tbody tr:hover{background:#eff8eb!important}
+.purchase-table td b{color:#1d4380!important}
+.purchase-status,.module-language-boundary [class*="status"]{
+  border-radius:999px!important
+}
+.purchase-status.checked,.purchase-status.done{background:#e8f6e8!important;color:#1c7b35!important;border-color:#cce6c8!important}
+.purchase-empty{background:#fbfef9!important;border-color:#d4e8cf!important;color:#64816a!important}
+.purchase-footnote{color:#6a856d!important}
+.billing-kpis>div,.moves-stats>div{border-color:#dcebd7!important;background:linear-gradient(145deg,#fff,#f7fcf3)!important}
+.billing-kpis strong,.moves-stats strong{color:#198438!important}
+.sd-chart{background:linear-gradient(180deg,#fff,#fbfef8)!important;border-radius:14px}
+.sync-hero,.sync-panel{border-color:#dcebd7!important;background:linear-gradient(145deg,#fff,#f7fcf3)!important}
+.sync-hero h2,.sync-panel h3{color:#1f407f!important}
+.sync-primary,.sync-refresh{background:linear-gradient(135deg,#21983c,#10742d)!important;color:#fff!important;border-color:#158132!important}
+@media(max-width:1000px){
+  .welcome-card{grid-template-columns:1fr!important}
+  .welcome-art{min-height:215px!important}
+}
+@media(max-width:700px){
+  .sidebar{width:min(88vw,320px)!important}
+  .topbar{padding:10px 14px!important}
+  .page-content{padding:18px 14px!important}
+  .welcome-card{padding:24px!important}
+  .welcome-card:before{height:82px}
+  .salesdash-wrap:before{height:112px;background-position:center!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .welcome-art,.welcome-card:after,.stats-grid .stat-card,.salesdash-kpis article,.sd-bar-track span{animation:none!important;transition:none!important}
+}
