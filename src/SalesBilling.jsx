@@ -1,11 +1,13 @@
 import {useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {readKey,writeKeys,isCorrupted,localDay} from './storage.js';
-import {money,deliveryNoteBody,invoiceBody,printPages,blNumber,invoiceNumberFor} from './printDocs.js';
+import {nextDocNumber} from './numbering.js';
+import {money,deliveryNoteBody,invoiceBody,printPages,blNumber} from './printDocs.js';
 import {Printer,Plus,Save,Wallet,Receipt,Truck,AlertTriangle} from 'lucide-react';
 
 const INVOICES_KEY='soummam-sales-invoices-v1';
 const PAYMENTS_KEY='soummam-sales-payments-v1';
+const SEQ_KEY='soummam-sequences-v1';
 
 export default function SalesBilling({mode='Factures',language='ar'}){
  const [orders]=useState(()=>readKey('soummam-sales-orders-v1',[]));
@@ -13,6 +15,7 @@ export default function SalesBilling({mode='Factures',language='ar'}){
  const [routes]=useState(()=>readKey('soummam-delivery-routes-v1',[]));
  const [invoices,setInvoices]=useState(()=>readKey(INVOICES_KEY,[]));
  const [payments,setPayments]=useState(()=>readKey(PAYMENTS_KEY,[]));
+ const [seqs,setSeqs]=useState(()=>readKey(SEQ_KEY,{}));
  const [creditNotes]=useState(()=>readKey('soummam-sales-credit-notes-v1',[]));
  const [selected,setSelected]=useState('');
  const [pay,setPay]=useState({amount:'',date:localDay(),method:'Espèces',reference:'',notes:''});
@@ -32,16 +35,19 @@ export default function SalesBilling({mode='Factures',language='ar'}){
  const outstanding=invoices.reduce((s,i)=>s+balance(i),0);
  const failedOrders=orders.filter(o=>failedOrderIds.has(String(o.id)));
 
- const save=(nextInvoices,nextPayments)=>{
-  if(isCorrupted(INVOICES_KEY)||isCorrupted(PAYMENTS_KEY)){
-   setNotice('بيانات الفواتير أو التحصيلات تالفة على هذا الجهاز. لم يتم حفظ شيء. راجع الدعم التقني.');return false;
+ // Writes invoices, payments and sequence counters together; refuses if stored data was corrupted.
+ const save=(nextInvoices,nextPayments,nextSeqs)=>{
+  if([INVOICES_KEY,PAYMENTS_KEY,SEQ_KEY].some(isCorrupted)){
+   setNotice('بيانات الفواتير أو التحصيلات أو الترقيم تالفة على هذا الجهاز. لم يتم حفظ شيء. راجع الدعم التقني.');return false;
   }
   const entries=[];
   if(nextInvoices)entries.push([INVOICES_KEY,nextInvoices]);
   if(nextPayments)entries.push([PAYMENTS_KEY,nextPayments]);
+  if(nextSeqs)entries.push([SEQ_KEY,nextSeqs]);
   if(!writeKeys(entries)){setNotice('تعذر الحفظ المحلي. لم يتم تغيير أي بيانات. تحقق من مساحة التخزين.');return false;}
   if(nextInvoices)setInvoices(nextInvoices);
   if(nextPayments)setPayments(nextPayments);
+  if(nextSeqs)setSeqs(nextSeqs);
   setNotice('تم حفظ العملية على هذا الجهاز.');
   return true;
  };
@@ -49,17 +55,19 @@ export default function SalesBilling({mode='Factures',language='ar'}){
  const issueInvoice=order=>{
   if(failedOrderIds.has(String(order.id))){setNotice('لا يمكن فوترة طلبية فشل تسليمها. راجع الجولة أولاً.');return}
   if(invoiceForOrder(order.id)){setNotice('تم إصدار فاتورة لهذه الطلبية من قبل.');return}
-  const invoice={id:Date.now(),number:invoiceNumberFor(order),orderId:order.id,orderNumber:order.number,date:localDay(),customerId:order.customerId,lines:order.lines,total:Number(order.total)||0,status:'Émise',createdAt:new Date().toISOString()};
+  // Invoice numbers are sequential with no gaps; the counter is saved in the same write as the invoice.
+  const r=nextDocNumber(seqs,'FA',new Date().getFullYear());
+  const invoice={id:Date.now(),number:r.number,orderId:order.id,orderNumber:order.number,deliveryNote:order.deliveryNote||'',date:localDay(),customerId:order.customerId,lines:order.lines,total:Number(order.total)||0,status:'Émise',createdAt:new Date().toISOString()};
   // Payments collected on the delivery route for this order are attached to the new invoice.
   const nextPayments=payments.map(p=>(p.source==='ROUTE'&&p.invoiceId==null&&String(p.orderId)===String(order.id))?{...p,invoiceId:invoice.id,invoiceNumber:invoice.number}:p);
-  if(save([invoice,...invoices],nextPayments))setSelected(String(invoice.id));
+  if(save([invoice,...invoices],nextPayments,r.seqs))setSelected(String(invoice.id));
  };
 
  const recordPayment=invoice=>{
   const amount=Number(pay.amount),remaining=balance(invoice);
   if(!Number.isFinite(amount)||amount<=0||amount>remaining){setNotice('أدخل مبلغاً صحيحاً لا يتجاوز الرصيد المتبقي: '+money(remaining));return}
   const entry={id:Date.now(),source:'MANUAL',invoiceId:invoice.id,invoiceNumber:invoice.number,customerId:invoice.customerId,amount,date:pay.date,method:pay.method,reference:pay.reference,notes:pay.notes,createdAt:new Date().toISOString()};
-  if(save(null,[entry,...payments]))setPay({amount:'',date:localDay(),method:'Espèces',reference:'',notes:''});
+  if(save(null,[entry,...payments],null))setPay({amount:'',date:localDay(),method:'Espèces',reference:'',notes:''});
  };
 
  // Delivery notes: one order per page, each with a barcode of its BL number.
@@ -80,6 +88,6 @@ export default function SalesBilling({mode='Factures',language='ar'}){
   {mode!=='Livraisons & BL'?<section className="purchase-panel"><div className="purchase-list-head"><h3><Receipt size={17}/> {mode==='Encaissements & dettes'?'الفواتير والديون':'سجل الفواتير'}</h3><input className="billing-search" placeholder="بحث..." value={search} onChange={e=>setSearch(e.target.value)}/></div>{!visible.length?<p className="purchase-empty">لا توجد فواتير مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>الزبون</th><th>الإجمالي</th><th>المحصّل</th><th>إشعارات الدائن</th><th>المتبقي</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>{visible.map(i=><tr key={i.id}><td><b>{i.number}</b><small>{i.orderNumber}</small></td><td>{i.date}</td><td>{customer(i.customerId)?.name||'—'}</td><td>{money(i.total)}</td><td>{money(paidFor(i.id))}</td><td>{money(creditedFor(i.id))}</td><td><b>{money(balance(i))}</b></td><td><span className={'purchase-status '+(balance(i)===0?'done':paidFor(i.id)>0?'checked':'pending')}>{balance(i)===0?'Payée':paidFor(i.id)>0?'Partielle':'Impayée'}</span></td><td><div className="billing-actions"><button className="billing-action" onClick={()=>printInvoice(i)}><Printer size={13}/> طباعة</button>{balance(i)>0&&<button className="billing-action" onClick={()=>setSelected(String(i.id))}><Wallet size={13}/> تحصيل</button>}</div></td></tr>)}</tbody></table></div>}</section>:null}
   {selectedInvoice&&mode!=='Livraisons & BL'?<section className="purchase-panel"><h3><Wallet size={17}/> تسجيل تحصيل — {selectedInvoice.number}</h3><p className="billing-help">الرصيد الحالي: <b>{money(balance(selectedInvoice))}</b></p><div className="billing-pay-form"><label>المبلغ<input type="number" min="0.01" max={balance(selectedInvoice)} step="0.01" value={pay.amount} onChange={e=>setPay({...pay,amount:e.target.value})}/></label><label>التاريخ<input type="date" value={pay.date} onChange={e=>setPay({...pay,date:e.target.value})}/></label><label>طريقة الدفع<select value={pay.method} onChange={e=>setPay({...pay,method:e.target.value})}><option>Espèces</option><option>Virement</option><option>Chèque</option><option>Versement CCP</option><option>Autre</option></select></label><label>مرجع الدفع<input value={pay.reference} onChange={e=>setPay({...pay,reference:e.target.value})} placeholder="رقم الشيك أو التحويل"/></label><button className="purchase-primary" onClick={()=>recordPayment(selectedInvoice)}><Save size={14}/> حفظ التحصيل</button></div></section>:null}
   {mode==='Encaissements & dettes'?<section className="purchase-panel"><h3><Wallet size={17}/> سجل التحصيلات</h3>{!payments.length?<p className="purchase-empty">لا توجد تحصيلات.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الفاتورة</th><th>المبلغ</th><th>الطريقة</th><th>المصدر</th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.date}</td><td>{customer(p.customerId)?.name||'—'}</td><td>{p.invoiceNumber||'غير مخصص بعد'}</td><td><b>{money(p.amount)}</b></td><td>{p.method}</td><td>{p.source==='ROUTE'?'جولة توزيع':'يدوي'}</td></tr>)}</tbody></table></div>}</section>:null}
-  <div className="purchase-footnote">الفواتير والتحصيلات لا تغيّر المخزون تلقائياً. التحصيلات المسجلة في الجولات تُربط بالفاتورة عند إصدارها. يجب حفظ سندات الدفع الأصلية والتحقق من البيانات القانونية والضريبية قبل اعتماد المستندات رسمياً.</div>
+  <div className="purchase-footnote">أرقام الفواتير متسلسلة بلا فجوات (FA-V1-السنة-الرقم) وتُحفظ مع الفاتورة في كتابة واحدة. الفواتير والتحصيلات لا تغيّر المخزون تلقائياً. التحصيلات المسجلة في الجولات تُربط بالفاتورة عند إصدارها. يجب حفظ سندات الدفع الأصلية والتحقق من البيانات القانونية والضريبية قبل اعتماد المستندات رسمياً.</div>
  </div></LanguageBoundary>;
 }
