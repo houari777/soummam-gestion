@@ -824,3 +824,29 @@ test('Cash payment correction preserves physical cash while cash refunds require
   assert.equal(store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE action='cash.collection.corrected'").get().n,1);
   assert.equal(session.openingMinor,1000);
 });
+
+
+test('inventory issue honors FIFO as well as FEFO lot allocation', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'soummam-inventory-policy-'));
+  const store = openDatabase(dir);
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.setWorkstationRole('admin');
+  store.inventory.upsertItem({ code: 'YOG-1', name: 'Yogurt', unit: 'Carton' });
+  store.inventory.receive({ documentNumber: 'REC-OLD', documentDate: '2026-11-01', lines: [
+    { code: 'YOG-1', lotNumber: 'LOT-OLD', expiryDate: '2027-06-30', quantity: 5, unitCostMinor: 1000 }
+  ]});
+  store.inventory.receive({ documentNumber: 'REC-NEW', documentDate: '2026-12-01', lines: [
+    { code: 'YOG-1', lotNumber: 'LOT-NEW', expiryDate: '2027-01-15', quantity: 5, unitCostMinor: 1000 }
+  ]});
+  const fifo = store.inventory.issue({ documentNumber: 'ISS-FIFO', documentDate: '2026-12-08', policy: 'FIFO', lines: [
+    { code: 'YOG-1', quantity: 3 }
+  ]});
+  assert.equal(fifo.allocations[0].lotNumber, 'LOT-OLD');
+  const fefo = store.inventory.issue({ documentNumber: 'ISS-FEFO', documentDate: '2026-12-08', policy: 'FEFO', lines: [
+    { code: 'YOG-1', quantity: 3 }
+  ]});
+  assert.equal(fefo.allocations[0].lotNumber, 'LOT-NEW');
+  assert.throws(() => store.inventory.issue({ documentNumber: 'ISS-BAD', policy: 'LIFO', lines: [
+    { code: 'YOG-1', quantity: 1 }
+  ]}), /policy must be FEFO or FIFO/);
+});
