@@ -1,25 +1,27 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import {TrendingUp,Wallet,Receipt,Truck,Users,Clock,AlertTriangle,ArrowUpRight,PackageCheck,CalendarDays} from 'lucide-react';
-const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
+import {readKey,localDay} from './storage.js';
+import {TrendingUp,Wallet,Receipt,Truck,Users,Clock,AlertTriangle,CalendarDays,PackageCheck} from 'lucide-react';
+
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' DA';
 const dayKey=d=>String(d||'').slice(0,10);
-const today=()=>new Date().toISOString().slice(0,10);
+// Local calendar days: "today" and the 7-day chart follow the user's clock, not UTC.
+const today=()=>localDay();
 const monthKey=()=>today().slice(0,7);
+
 export default function SalesDashboard({language='ar'}){
  const ar=language==='ar';
  const tx=(fr,arText)=>ar?arText:fr;
- const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
- const [invoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
- const [payments]=useState(()=>read('soummam-sales-payments-v1',[]));
- const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
- const [creditNotes]=useState(()=>read('soummam-sales-credit-notes-v1',[]));
+ const [orders]=useState(()=>readKey('soummam-sales-orders-v1',[]));
+ const [invoices]=useState(()=>readKey('soummam-sales-invoices-v1',[]));
+ const [payments]=useState(()=>readKey('soummam-sales-payments-v1',[]));
+ const [customers]=useState(()=>readKey('soummam-sales-customers-v1',[]));
+ const [creditNotes]=useState(()=>readKey('soummam-sales-credit-notes-v1',[]));
  const [period,setPeriod]=useState('month');
  const inPeriod=date=>period==='all'||(period==='today'?dayKey(date)===today():dayKey(date).slice(0,7)===monthKey());
  const paidFor=id=>payments.filter(p=>String(p.invoiceId)===String(id)).reduce((s,p)=>s+Number(p.amount||0),0);
  const creditedFor=id=>creditNotes.filter(c=>String(c.invoiceId)===String(id)).reduce((s,c)=>s+Number(c.total||0),0);
  const balance=i=>Math.max(0,Number(i.total||0)-paidFor(i.id)-creditedFor(i.id));
- const filteredOrders=orders.filter(o=>inPeriod(o.date||o.createdAt));
  const filteredInvoices=invoices.filter(i=>inPeriod(i.date||i.createdAt));
  const filteredPayments=payments.filter(p=>inPeriod(p.date||p.createdAt));
  const filteredCredits=creditNotes.filter(c=>inPeriod(c.date||c.createdAt));
@@ -36,14 +38,14 @@ export default function SalesDashboard({language='ar'}){
   return Object.values(map).sort((a,b)=>b.total-a.total).slice(0,5);
  },[filteredInvoices,customers,payments,creditNotes]);
  const lastDays=useMemo(()=>{
-  return Array.from({length:7},(_,idx)=>{const d=new Date();d.setDate(d.getDate()-(6-idx));const key=d.toISOString().slice(0,10);const value=filteredInvoices.filter(i=>dayKey(i.date||i.createdAt)===key).reduce((s,i)=>s+Number(i.total||0),0);return {key,label:d.toLocaleDateString(ar?'ar-DZ':'fr-FR',{weekday:'short'}),value}});
- },[filteredInvoices,period]);
+  return Array.from({length:7},(_,idx)=>{const d=new Date();d.setDate(d.getDate()-(6-idx));const key=localDay(d);const value=invoices.filter(i=>dayKey(i.date||i.createdAt)===key).reduce((s,i)=>s+Number(i.total||0),0);return {key,label:d.toLocaleDateString(ar?'ar-DZ':'fr-FR',{weekday:'short'}),value}});
+ },[invoices,language]);
  const maxDay=Math.max(1,...lastDays.map(d=>d.value));
  const recentOrders=[...orders].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,6);
  const recentInvoices=[...invoices].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,5);
  const clientName=id=>customers.find(c=>String(c.id)===String(id))?.name||'—';
  const prepared=orders.filter(o=>o.status==='Préparée').length,loaded=orders.filter(o=>o.status==='Chargée').length,pending=orders.filter(o=>o.status==='À préparer').length;
- const periodLabel=period==='today'?(ar?'اليوم': 'Aujourd’hui'):period==='month'?(ar?'هذا الشهر':'Ce mois'):(ar?'منذ البداية':'Depuis le début');
+ const periodLabel=period==='today'?(ar?'اليوم':'Aujourd’hui'):period==='month'?(ar?'هذا الشهر':'Ce mois'):(ar?'منذ البداية':'Depuis le début');
  return <LanguageBoundary language={language}><div className="salesdash-wrap">
   <div className="salesdash-head"><div><b>{tx('Indicateurs de l’espace commercial','مؤشرات النشاط التجاري')}</b><small>{tx('Chiffres calculés à partir des données locales de ce poste uniquement.','الأرقام محسوبة من البيانات المحلية على هذا الجهاز فقط.')}</small></div><label><CalendarDays size={15}/><select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">{tx('Aujourd’hui','اليوم')}</option><option value="month">{tx('Ce mois','هذا الشهر')}</option><option value="all">{tx('Tout l’historique','كل السجل')}</option></select></label></div>
   <div className="salesdash-kpis">
@@ -71,6 +73,6 @@ export default function SalesDashboard({language='ar'}){
   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('Dernières commandes','أحدث الطلبات')}</h3><small>{tx('État des commandes et clients','حالة الطلبات والعملاء')}</small></div><PackageCheck size={18}/></div>
    {!recentOrders.length?<p className="purchase-empty">{tx('Aucune commande enregistrée.','لا توجد طلبات مسجلة.')}</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Commande','الطلب')}</th><th>{tx('Date','التاريخ')}</th><th>{tx('Client','العميل')}</th><th>{tx('Montant','المبلغ')}</th><th>{tx('Statut','الحالة')}</th></tr></thead><tbody>{recentOrders.map(o=><tr key={o.id}><td><b>{o.number}</b></td><td>{o.date}</td><td>{clientName(o.customerId)}</td><td>{money(o.total)}</td><td><span className="purchase-status checked">{o.status}</span></td></tr>)}</tbody></table></div>}
   </section>
-  <p className="purchase-footnote"><Clock size={13}/> {tx('Les données sont lues depuis le stockage local du navigateur. Les chiffres de cette page ne sont pas synchronisés avec le poste Achats & Stock. Les créances affichées correspondent au solde actuel de toutes les factures, indépendamment du filtre temporel.','تُقرأ البيانات من التخزين المحلي للمتصفح. هذه الأرقام غير متزامنة مع جهاز المشتريات والمخزون. الديون المعروضة تمثل الرصيد الحالي لجميع الفواتير بغض النظر عن الفترة المحددة.') }</p>
+  <p className="purchase-footnote"><Clock size={13}/> {tx('Les données sont lues depuis le stockage local du poste. Les chiffres de cette page ne sont pas synchronisés avec le poste Achats & Stock. Les créances affichées correspondent au solde actuel de toutes les factures, indépendamment du filtre temporel.','تُقرأ البيانات من التخزين المحلي للجهاز. هذه الأرقام غير متزامنة مع جهاز المشتريات والمخزون. الديون المعروضة تمثل الرصيد الحالي لجميع الفواتير بغض النظر عن الفترة المحددة.')}</p>
  </div></LanguageBoundary>;
 }
