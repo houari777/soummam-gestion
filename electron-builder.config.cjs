@@ -21,8 +21,8 @@ const poste = process.env.SOUMMAM_POSTE || 'achats';
 const settings = POSTES[poste];
 if (!settings) throw new Error(`Poste inconnu: ${poste}. Valeurs possibles: achats, ventes.`);
 
-// The Windows icon is added at build/icon.ico (see branding/ in the change notes).
-const iconPath = 'build/icon.ico';
+// build/icon.png is generated from public/logo.svg by scripts/make-icon.mjs; electron-builder converts it to .ico.
+const iconPath = 'build/icon.png';
 const hasIcon = fs.existsSync(iconPath);
 
 module.exports = {
@@ -41,7 +41,6 @@ module.exports = {
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: settings.shortcutName,
-    ...(hasIcon ? { installerIcon: iconPath, uninstallerIcon: iconPath } : {})
+    shortcutName: settings.shortcutName
   }
 };
