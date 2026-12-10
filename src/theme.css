@@ -1,0 +1,132 @@
+/* Unified visual system for every screen.
+   Loaded after styles.css so it wins, without changing the original file.
+   Fonts are system fonts so the app looks the same offline and in Arabic or French. */
+
+.soummam-app {
+  --ui-font: 'Segoe UI', Tahoma, 'Noto Sans Arabic', Arial, sans-serif;
+  --brand-green: #087b50;
+  --brand-green-deep: #064d3a;
+  --brand-green-soft: #e6f5ed;
+  --line: #d3e0d7;
+  --line-soft: #e6ece7;
+  --ink: #1e3229;
+  --ink-soft: #4c6356;
+  --ink-muted: #7a8c81;
+  --warn-bg: #fff6e3;
+  --warn-line: #efd9a6;
+  --warn-ink: #7a5d25;
+  --ok: #3f8153;
+  --danger: #b5483c;
+  font-family: var(--ui-font);
+  color: var(--ink);
+  font-size: 14px;
+}
+.soummam-app button, .soummam-app input, .soummam-app select, .soummam-app textarea {
+  font-family: var(--ui-font);
+}
+
+/* Headings and labels */
+.soummam-app .page-heading h1 { font-family: var(--ui-font); font-weight: 700; font-size: 26px; color: var(--ink); }
+.soummam-app .eyebrow { font-size: 11px; letter-spacing: 1px; color: var(--brand-green); }
+.soummam-app .panel h3, .soummam-app .purchase-panel h3, .soummam-app .routes-create-grid + h4, .soummam-app h4 {
+  font-family: var(--ui-font); font-weight: 700; color: var(--ink); font-size: 15px;
+}
+.soummam-app .purchase-panel h4, .soummam-app .routes-stop-head b, .soummam-app .nom-result-row b { font-size: 13px; }
+.soummam-app p, .soummam-app small { line-height: 1.6; }
+.soummam-app small { font-size: 11px; }
+
+/* Notices and footnotes share one look */
+.soummam-app .purchase-notice, .soummam-app .moves-notice, .soummam-app .dispatch-notice,
+.soummam-app .billing-notice, .soummam-app .returns-notice, .soummam-app .wa-notice,
+.soummam-app .surv-notice, .soummam-app .routes-notice, .soummam-app .nom-notice {
+  background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink);
+  font-size: 13px; padding: 12px 14px; border-radius: 10px; line-height: 1.6;
+}
+.soummam-app .purchase-footnote, .soummam-app .nom-disclaimer, .soummam-app .surv-help,
+.soummam-app .wa-footnote, .soummam-app .billing-help, .soummam-app .moves-help {
+  font-size: 12px; color: var(--ink-muted); line-height: 1.7;
+}
+
+/* Form controls */
+.soummam-app input:not([type="checkbox"]):not([type="radio"]),
+.soummam-app select, .soummam-app textarea {
+  font-size: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 10px; outline-color: var(--brand-green);
+}
+.soummam-app input[type="checkbox"], .soummam-app input[type="radio"] { accent-color: var(--brand-green); }
+.soummam-app .nom-search input, .soummam-app .purchase-search input, .soummam-app .module-search input {
+  border: 0; padding: 0; background: transparent;
+}
+.soummam-app label { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.soummam-app .purchase-fields label, .soummam-app .moves-form label, .soummam-app .billing-pay-form label,
+.soummam-app .dispatch-form label, .soummam-app .returns-form-head label, .soummam-app .wa-fields label,
+.soummam-app .surv-fields label, .soummam-app .routes-create-grid label, .soummam-app .stocktake-form label,
+.soummam-app .nom-fields label, .soummam-app .routes-stop-body label, .soummam-app .surv-event-form label {
+  font-size: 12px; font-weight: 600; color: var(--ink-soft); gap: 6px;
+}
+
+/* One button system */
+.soummam-app .purchase-primary, .soummam-app .nom-btn.primary, .soummam-app .wa-send {
+  background: var(--brand-green); border: 1px solid var(--brand-green); color: #fff;
+  border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600;
+}
+.soummam-app .purchase-primary:hover, .soummam-app .nom-btn.primary:hover, .soummam-app .wa-send:hover { background: var(--brand-green-deep); }
+.soummam-app .purchase-primary:disabled, .soummam-app .stocktake-wrap .purchase-primary:disabled { opacity: .45; cursor: not-allowed; }
+.soummam-app .purchase-secondary, .soummam-app .nom-btn.light, .soummam-app .billing-action,
+.soummam-app .dispatch-actions button, .soummam-app .purchase-actions button, .soummam-app .routes-actions button,
+.soummam-app .surv-actions .purchase-secondary, .soummam-app .nom-check-action .nom-btn {
+  background: #fff; border: 1px solid var(--line); color: var(--brand-green-deep);
+  border-radius: 8px; padding: 8px 11px; font-size: 12px; font-weight: 600;
+}
+.soummam-app .purchase-secondary:hover, .soummam-app .billing-action:hover, .soummam-app .dispatch-actions button:hover,
+.soummam-app .purchase-actions button:hover, .soummam-app .routes-actions button:hover { background: var(--brand-green-soft); }
+.soummam-app .purchase-delete, .soummam-app .nom-row-actions button, .soummam-app .nom-form-head button {
+  background: #f3f6f4; color: var(--ink-soft); border-radius: 7px;
+}
+.soummam-app .nom-row-actions button.danger { background: #fbe9e6; color: var(--danger); }
+.soummam-app .dispatch-actions select, .soummam-app .routes-select, .soummam-app .surv-filter select { font-size: 12px; }
+
+/* Tables */
+.soummam-app .purchase-table-scroll, .soummam-app .nom-table-scroll { border-radius: 10px; border: 1px solid var(--line-soft); }
+.soummam-app .purchase-table th, .soummam-app .nom-table th, .soummam-app .returns-table th {
+  font-size: 12px; font-weight: 700; color: var(--ink-soft); background: #f4f8f5; padding: 11px 12px;
+}
+.soummam-app .purchase-table td, .soummam-app .nom-table td, .soummam-app .returns-table td {
+  font-size: 13px; color: var(--ink); padding: 11px 12px; border-top: 1px solid var(--line-soft);
+}
+.soummam-app .purchase-table td small, .soummam-app .nom-table td small { font-size: 11px; color: var(--ink-muted); display: block; margin-top: 3px; }
+.soummam-app .purchase-table tbody tr:hover, .soummam-app .nom-table tbody tr:hover { background: #fafcfa; }
+.soummam-app .purchase-empty, .soummam-app .nom-empty { font-size: 13px; color: var(--ink-muted); }
+
+/* Status chips */
+.soummam-app .purchase-status { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; }
+.soummam-app .purchase-status.pending { background: #f7efd9; color: #7a5d25; }
+.soummam-app .purchase-status.checked { background: #e4eef9; color: #2f5f85; }
+.soummam-app .purchase-status.done { background: var(--brand-green-soft); color: var(--brand-green-deep); }
+
+/* Small KPI and summary tiles */
+.soummam-app .billing-kpis > div, .soummam-app .moves-stats > div, .soummam-app .surv-kpis > div,
+.soummam-app .nom-summary > div, .soummam-app .reports-route-grid > div, .soummam-app .stocktake-diff > div {
+  border-radius: 10px; border-color: var(--line-soft);
+}
+.soummam-app .billing-kpis small, .soummam-app .moves-stats small, .soummam-app .surv-kpis small,
+.soummam-app .nom-summary small, .soummam-app .stocktake-diff small, .soummam-app .reports-route-grid small { font-size: 12px; color: var(--ink-soft); }
+.soummam-app .billing-kpis b, .soummam-app .moves-stats strong, .soummam-app .surv-kpis b, .soummam-app .nom-summary strong,
+.soummam-app .stocktake-diff b, .soummam-app .reports-route-grid b { font-size: 17px; color: var(--ink); }
+
+/* Missing classes used by screens */
+.soummam-app .purchase-warn-row td { background: #fff9ec; }
+.soummam-app .purchase-muted, .soummam-app .moves-muted { font-size: 12px; color: var(--ink-muted); }
+.soummam-app .billing-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.soummam-app .scan-raw { white-space: pre-wrap; font-size: 12px; background: #f6f8f6; border-radius: 8px; padding: 12px; max-height: 260px; overflow: auto; }
+
+/* Accessible focus ring everywhere */
+.soummam-app button:focus-visible, .soummam-app input:focus-visible, .soummam-app select:focus-visible, .soummam-app textarea:focus-visible {
+  outline: 3px solid #9fd3b6; outline-offset: 2px;
+}
+
+/* Readable text on small screens */
+@media (max-width: 700px) {
+  .soummam-app { font-size: 14px; }
+  .soummam-app .purchase-table td, .soummam-app .nom-table td { font-size: 13px; }
+}
