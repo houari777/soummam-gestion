@@ -315,6 +315,7 @@ test('normalized inventory receipts and FEFO issues are atomic and auditable', t
   assert.equal(issued.allocations[1].quantity, 2);
   assert.equal(store.inventory.balances()[0].available, 8);
   assert.equal(store.inventory.movements().length, 4);
+  assert.equal(store.inventory.movements(20).find(row => row.documentNumber === 'ISS-001').allocationPolicy, 'FEFO');
   const movementId = store.db.prepare('SELECT movement_id FROM inventory_movements WHERE document_id=? LIMIT 1').get(issued.documentId).movement_id;
   assert.throws(() => store.db.prepare('UPDATE inventory_movements SET quantity=99 WHERE movement_id=?').run(movementId), /Inventory movements are immutable/);
 });
@@ -842,6 +843,7 @@ test('inventory issue honors FIFO as well as FEFO lot allocation', t => {
     { code: 'YOG-1', quantity: 3 }
   ]});
   assert.equal(fifo.allocations[0].lotNumber, 'LOT-OLD');
+  assert.equal(store.inventory.movements(20).find(row => row.documentNumber === 'ISS-FIFO').allocationPolicy, 'FIFO');
   const fefo = store.inventory.issue({ documentNumber: 'ISS-FEFO', documentDate: '2026-12-08', policy: 'FEFO', lines: [
     { code: 'YOG-1', quantity: 3 }
   ]});
