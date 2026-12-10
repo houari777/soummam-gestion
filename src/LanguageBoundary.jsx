@@ -637,15 +637,9 @@ const arToFr={
   "Caméra 01": "كاميرا 01",
   "Inconnue": "غير معروفة",
   "Non identifié": "غير محدد",
-  "Non renseigné": "غير مسجل",
   "Référence :": "السعر المرجعي:",
   "Écart inventaire physique": "فرق الجرد الفعلي",
   "Casse / perte constatée": "كسر / فقدان مثبت",
-  "Aucun véhicule enregistré.": "لا توجد مركبات مسجلة.",
-  "Aucun chauffeur enregistré.": "لا يوجد سائقون مسجلون.",
-  "Aucune facture enregistrée.": "لا توجد فواتير مسجلة.",
-  "Aucun retour fournisseur enregistré.": "لا توجد إرجاعات موردين مسجلة.",
-  "Aucun historique pour le moment.": "لا يوجد سجل حالياً.",
 };
 function translate(value,language){
   if(typeof value!=='string') return value;
@@ -662,7 +656,7 @@ function localizeNode(node,language){
   const originalChildren=node.props.children;
   const children=Children.map(originalChildren,child=>localizeNode(child,language));
   const props={};
-  for(const key of ['placeholder','title','aria-label']) if(typeof node.props[key]==='string') props[key]=translate(node.props[key],language);
+  for(const key of ['placeholder','title','alt','aria-label','aria-description','aria-valuetext']) if(typeof node.props[key]==='string') props[key]=translate(node.props[key],language);
   if(node.type==='option' && node.props.value===undefined && typeof originalChildren==='string') props.value=originalChildren.trim();
   return React.cloneElement(node,props,children);
 }

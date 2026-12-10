@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {ArrowDownToLine,AlertTriangle,CheckCircle2,ClipboardList,Package,RefreshCw} from 'lucide-react';
 
@@ -10,20 +10,40 @@ export default function StockMovements({language='ar'}){
   const [lots,setLots]=useState(()=>read('soummam-stock-lots-v1',[]));
   const [movements,setMovements]=useState(()=>read('soummam-stock-movements-v1',[]));
   const [policy,setPolicy]=useState('FEFO');
+  const [dbBalances,setDbBalances]=useState(null);
+  const [dbLots,setDbLots]=useState(null);
+  const [dbMovements,setDbMovements]=useState(null);
+  const desktopInventory=window.soummamDesktop?.inventory;
+  const refreshDatabase=async()=>{if(!desktopInventory)return;try{await desktopInventory.migrateLegacyLots();const [b,l,m]=await Promise.all([desktopInventory.balances(),desktopInventory.lots(1000),desktopInventory.movements(300)]);setDbBalances(b);setDbLots(l);setDbMovements(m)}catch(error){setNotice('تعذر قراءة مخزون SQLite: '+String(error?.message||error))}};
+  useEffect(()=>{refreshDatabase()},[]);
   const [form,setForm]=useState({code:'',quantity:'1',reason:'Préparation commande',document:'',date:today(),notes:''});
   const [notice,setNotice]=useState('Les sorties sont manuelles et traçables. Le stock de ce poste reste indépendant de l’autre ordinateur.');
-  const products=useMemo(()=>[...new Map(lots.map(l=>[l.code,{code:l.code,name:l.name,unit:l.unit||'Carton'}])).values()], [lots]);
-  const available=lots.reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
-  const lowLots=lots.filter(l=>Number(l.remaining)>0&&Number(l.remaining)<=5);
-  const expired=lots.filter(l=>Number(l.remaining)>0&&l.expiry&&l.expiry<today());
-  const nearExpiry=lots.filter(l=>Number(l.remaining)>0&&l.expiry&&l.expiry>=today()&&l.expiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10));
+  const visibleLots=dbLots||lots;
+  const visibleMovements=dbMovements?dbMovements.map(m=>({id:m.movementId,date:String(m.occurredAt||'').slice(0,10),name:m.name,code:m.code,quantity:m.quantity,reason:m.reason||m.movementType,document:m.documentNumber,policy:m.allocationPolicy||'—',allocations:[{lotId:m.movementId,lot:m.lotNumber,quantity:m.quantity,expiry:m.expiryDate||''}]})):movements;
+  const products=useMemo(()=>[...new Map(visibleLots.map(l=>[l.code,{code:l.code,name:l.name,unit:l.unit||'Carton'}])).values()], [visibleLots]);
+  const available=dbBalances?dbBalances.reduce((s,l)=>s+Math.max(0,Number(l.available)||0),0):lots.reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
+  const lowLots=visibleLots.filter(l=>Number(l.remaining)>0&&Number(l.remaining)<=5);
+  const expired=visibleLots.filter(l=>Number(l.remaining)>0&&l.expiry&&l.expiry<today());
+  const nearExpiry=visibleLots.filter(l=>Number(l.remaining)>0&&l.expiry&&l.expiry>=today()&&l.expiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10));
   const persist=(key,value,setter)=>{setter(value);try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
-  const issue=()=>{
+  const issue=async()=>{
     const qty=Number(form.quantity);
     if(!form.code||!Number.isFinite(qty)||qty<=0||!form.reason||!form.document.trim()){
       setNotice('حدد المقال والكمية والسبب ورقم الوثيقة قبل تسجيل الخروج.');return;
     }
-    const candidates=lots.filter(l=>l.code===form.code&&Number(l.remaining)>0).sort((a,b)=>{
+    if(desktopInventory){
+      try{
+        await desktopInventory.migrateLegacyLots();
+        const product=products.find(p=>p.code===form.code);
+        await desktopInventory.upsertItem({code:form.code,name:product?.name||form.code,unit:product?.unit||'Carton'});
+        const result=await desktopInventory.issue({documentNumber:form.document.trim(),documentDate:form.date,reason:form.reason+' · '+form.notes,policy,lines:[{code:form.code,quantity:qty}]});
+        await refreshDatabase();
+        setForm({...form,quantity:'1',document:'',notes:''});
+        setNotice('تم تسجيل الخروج في SQLite بنجاح. عدد تخصيصات الدفعات: '+result.allocations.length+'؛ طريقة الصرف: '+policy+'.');
+      }catch(error){setNotice('فشل تسجيل الخروج في SQLite: '+String(error?.message||error))}
+      return;
+    }
+    const candidates=visibleLots.filter(l=>l.code===form.code&&Number(l.remaining)>0).sort((a,b)=>{
       if(policy==='FEFO'){
         const ae=a.expiry||'9999-12-31',be=b.expiry||'9999-12-31';
         if(ae!==be)return ae.localeCompare(be);
@@ -34,7 +54,7 @@ export default function StockMovements({language='ar'}){
     if(qty>total){setNotice('الكمية المطلوبة أكبر من المتوفر. المتاح: '+total+' '+(products.find(p=>p.code===form.code)?.unit||'وحدة'));return;}
     let left=qty;
     const deductions=[];
-    const nextLots=lots.map(l=>{
+    const nextLots=visibleLots.map(l=>{
       const candidate=candidates.find(c=>c.id===l.id);
       if(!candidate||left<=0)return l;
       const take=Math.min(Number(l.remaining)||0,left);
@@ -72,11 +92,11 @@ export default function StockMovements({language='ar'}){
     </section>
     <section className="purchase-panel">
       <div className="purchase-list-head"><h3><Package size={17}/> الدفعات والتنبيهات</h3><span className="moves-muted">تاريخ اليوم: {today()}</span></div>
-      {!lots.length?<p className="purchase-empty">لا توجد دفعات بعد. سجّل فاتورة مورد ثم نفّذ عملية الاستلام.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المقال</th><th>الدفعة</th><th>الاستلام</th><th>الصلاحية</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>{lots.map(l=><tr key={l.id}><td><b>{l.name}</b><small>{l.code}</small></td><td>{l.lot||'—'}</td><td>{String(l.receivedAt||'').slice(0,10)||'—'}</td><td>{l.expiry||'—'}</td><td><b>{l.remaining} {l.unit}</b></td><td>{Number(l.remaining)<=0?'نفدت':l.expiry&&l.expiry<today()?'منتهية':l.expiry&&l.expiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)?'قريبة الانتهاء':Number(l.remaining)<=5?'مخزون منخفض':'عادية'}</td></tr>)}</tbody></table></div>}
+      {!visibleLots.length?<p className="purchase-empty">لا توجد دفعات بعد. سجّل فاتورة مورد ثم نفّذ عملية الاستلام.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المقال</th><th>الدفعة</th><th>الاستلام</th><th>الصلاحية</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>{visibleLots.map(l=><tr key={l.id}><td><b>{l.name}</b><small>{l.code}</small></td><td>{l.lot||'—'}</td><td>{String(l.receivedAt||'').slice(0,10)||'—'}</td><td>{l.expiry||'—'}</td><td><b>{l.remaining} {l.unit}</b></td><td>{Number(l.remaining)<=0?'نفدت':l.expiry&&l.expiry<today()?'منتهية':l.expiry&&l.expiry<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)?'قريبة الانتهاء':Number(l.remaining)<=5?'مخزون منخفض':'عادية'}</td></tr>)}</tbody></table></div>}
     </section>
     <section className="purchase-panel">
-      <div className="purchase-list-head"><h3><ClipboardList size={17}/> سجل حركات المخزون</h3><span className="moves-muted">{movements.length} عملية مسجلة</span></div>
-      {!movements.length?<p className="purchase-empty">لا توجد حركات خروج مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>المقال</th><th>الكمية</th><th>السبب</th><th>الوثيقة</th><th>طريقة الصرف</th><th>توزيع الدفعات</th></tr></thead><tbody>{movements.map(m=><tr key={m.id}><td>{m.date}</td><td><b>{m.name}</b><small>{m.code}</small></td><td>{m.quantity}</td><td>{m.reason}</td><td>{m.document}</td><td>{m.policy}</td><td>{(m.allocations||[]).map(a=><small key={a.lotId}>{a.lot}: {a.quantity} · {a.expiry||'بدون تاريخ'}</small>)}</td></tr>)}</tbody></table></div>}
+      <div className="purchase-list-head"><h3><ClipboardList size={17}/> سجل حركات المخزون</h3><span className="moves-muted">{visibleMovements.length} عملية مسجلة</span></div>
+      {!visibleMovements.length?<p className="purchase-empty">لا توجد حركات خروج مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>المقال</th><th>الكمية</th><th>السبب</th><th>الوثيقة</th><th>طريقة الصرف</th><th>توزيع الدفعات</th></tr></thead><tbody>{visibleMovements.map(m=><tr key={m.id}><td>{m.date}</td><td><b>{m.name}</b><small>{m.code}</small></td><td>{m.quantity}</td><td>{m.reason}</td><td>{m.document}</td><td>{m.policy}</td><td>{(m.allocations||[]).map(a=><small key={a.lotId}>{a.lot}: {a.quantity} · {a.expiry||'بدون تاريخ'}</small>)}</td></tr>)}</tbody></table></div>}
     </section>
     <p className="purchase-footnote"><CheckCircle2 size={13}/> سجل الحركات تراكمي ولا تُحذف منه العمليات السابقة. هذا المخزون محفوظ محلياً على جهاز المشتريات فقط، ولا تتم مزامنته مع جهاز المبيعات.</p>
   </div></LanguageBoundary>;

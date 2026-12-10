@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 430" fill="none">
+<defs>
+ <linearGradient id="milk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dff4ff"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#36b8df"/><stop offset="1" stop-color="#1677b5"/></linearGradient>
+ <linearGradient id="yog" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f4f8ff"/></linearGradient>
+ <linearGradient id="berry" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f68cac"/><stop offset="1" stop-color="#c83f77"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="12"/></filter>
+</defs>
+<ellipse cx="390" cy="376" rx="245" ry="25" fill="#357da0" opacity=".13" filter="url(#shadow)"/>
+<circle cx="545" cy="91" r="54" fill="#d9f4fb" opacity=".8"/><circle cx="170" cy="100" r="30" fill="#e7f7e9"/>
+<path d="M80 303c54-56 92-65 144-45 39 15 62 3 90-24 45-43 85-34 116 2 30 35 65 46 105 19 49-33 90-18 115 23" stroke="#91d5e6" stroke-width="8" stroke-linecap="round" opacity=".45"/>
+<!-- milk bottle -->
+<g transform="translate(180 60) rotate(-7 105 150)">
+ <ellipse cx="112" cy="322" rx="83" ry="13" fill="#5a9db6" opacity=".16"/>
+ <path d="M81 26h63v42l26 32v187c0 19-14 34-33 34H79c-19 0-33-15-33-34V100l27-32V26Z" fill="url(#milk)" stroke="#9dc9dc" stroke-width="4"/>
+ <path d="M81 24h63v30H81z" fill="#2d9ac5"/><path d="M79 5h67v24H79z" rx="7" fill="#1677a7"/>
+ <path d="M51 158c46 13 98 13 144 0v95c0 16-12 29-28 29H79c-16 0-28-13-28-29v-95Z" fill="url(#blue)"/>
+ <path d="M64 179c28 9 89 9 119 0" stroke="#fff" stroke-width="4" opacity=".45"/>
+ <text x="123" y="211" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" font-weight="700" fill="#fff">MILK</text>
+ <text x="123" y="235" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#e7f8ff">FRESH DAILY</text>
+ <path d="M92 90c15-13 31-13 45 0" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/>
+</g>
+<!-- yogurt cup -->
+<g transform="translate(390 150) rotate(7 100 100)">
+ <ellipse cx="105" cy="221" rx="94" ry="12" fill="#5a9db6" opacity=".16"/>
+ <path d="M31 45h150l-19 147c-2 15-14 26-29 26H78c-15 0-27-11-29-26L31 45Z" fill="url(#yog)" stroke="#b7d7e6" stroke-width="4"/>
+ <path d="M31 45h150l-5 33H36z" fill="#d7f0fa"/>
+ <path d="M43 101h126l-10 79H53z" fill="url(#berry)"/>
+ <text x="106" y="132" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#fff">YAOURT</text>
+ <text x="106" y="153" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#ffeaf1">FRAISE</text>
+ <path d="M83 173c12-20 32-20 45 0-14 17-31 17-45 0Z" fill="#fff" opacity=".85"/>
+ <path d="M18 39c48-13 128-13 176 0l-4 17c-49 13-119 13-168 0l-4-17Z" fill="#fff" stroke="#a9d1e1" stroke-width="4"/>
+</g>
+<!-- cheese -->
+<g transform="translate(530 272) rotate(-8)">
+ <path d="M0 42 83 0l88 48-84 47L0 42Z" fill="#ffd96f" stroke="#e7ad3d" stroke-width="4"/>
+ <path d="m0 42 87 53v56L0 98V42Z" fill="#f4bd4d" stroke="#e7ad3d" stroke-width="4"/>
+ <path d="m87 95 84-47v57l-84 46V95Z" fill="#ffe49a" stroke="#e7ad3d" stroke-width="4"/>
+ <circle cx="48" cy="65" r="9" fill="#e5a83e"/><circle cx="112" cy="76" r="7" fill="#e5a83e"/>
+</g>
+<g fill="#5ebbd4" opacity=".8"><circle cx="115" cy="204" r="8"/><circle cx="590" cy="183" r="7"/><circle cx="330" cy="70" r="6"/><circle cx="635" cy="260" r="10"/></g>
+<g fill="#f18baa"><circle cx="590" cy="120" r="9"/><circle cx="330" cy="315" r="7"/><circle cx="125" cy="270" r="6"/></g>
+</svg>

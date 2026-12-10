@@ -1,0 +1,25 @@
+appId: dz.houari.soummamgestion.sales
+extraMetadata:
+  soummamWorkstationRole: sales
+productName: Soummam Gestion Ventes
+directories:
+  output: release/sales
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+asarUnpack:
+  - "**/*.node"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Soummam-Ventes-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Soummam Ventes

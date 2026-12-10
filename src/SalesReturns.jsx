@@ -26,20 +26,29 @@ export default function SalesReturns({language='ar'}){
  const paid=selected?payments.filter(p=>String(p.invoiceId)===String(selected.id)).reduce((s,p)=>s+Number(p.amount||0),0):0;
  const previousCredits=selected?creditNotes.filter(c=>String(c.invoiceId)===String(selected.id)).reduce((s,c)=>s+Number(c.total||0),0):0;
  const invoiceBalance=selected?Math.max(0,Number(selected.total||0)-paid-previousCredits):0;
- const save=()=>{
+ const save=async()=>{
   if(!selected){setNotice('اختر الفاتورة الأصلية أولاً.');return}
   const valid=lines.filter(l=>Number(l.quantity)>0);
   if(!valid.length){setNotice('حدد كمية واحدة على الأقل للإرجاع.');return}
   if(valid.some(l=>Number(l.quantity)>Number(l.soldQty)-Number(l.returnedQty))){setNotice('كمية الإرجاع تتجاوز الكمية المباعة المتبقية لأحد المنتجات.');return}
   if(amount<=0){setNotice('قيمة الإرجاع غير صحيحة.');return}
-  const id=Date.now(),number='RET-'+String(id).slice(-8),creditNumber='AV-'+String(id).slice(-8);
-  const ret={id,number,date,invoiceId:selected.id,invoiceNumber:selected.number,customerId:selected.customerId,reason,notes,lines:valid.map(l=>({...l,quantity:Number(l.quantity)})),total:amount,createdAt:new Date().toISOString(),status:'Enregistré'};
-  const credit={id:id+1,number:creditNumber,returnId:id,invoiceId:selected.id,invoiceNumber:selected.number,customerId:selected.customerId,date,total:amount,reason,createdAt:new Date().toISOString()};
-  persist('soummam-sales-returns-v1',[ret,...returns],setReturns);
-  persist('soummam-sales-credit-notes-v1',[credit,...creditNotes],setCreditNotes);
-  setLines((selected.lines||[]).map((l,index)=>({lineIndex:index,code:l.code,name:l.name,unitPrice:Number(l.price)||0,soldQty:Number(l.quantity)||0,returnedQty:alreadyReturned(selected.id,index)+Number(valid.find(x=>x.lineIndex===index)?.quantity||0),quantity:'0',condition:'À contrôler'})));
-  setNotice('تم تسجيل الإرجاع وإنشاء إشعار دائن '+creditNumber+' بقيمة '+money(amount)+'.');
-  setNotes('');
+  try {
+   const desktop=window.soummamDesktop;
+   if(desktop?.isDesktop&&desktop.sales?.createReturn){
+    const result=await desktop.sales.createReturn({invoiceId:String(selected.id),date,reason,notes,
+     lines:valid.map(l=>({lineIndex:l.lineIndex,quantity:Number(l.quantity),condition:l.condition}))});
+    setReturns(result.returns);setCreditNotes(result.creditNotes);
+    setLines((selected.lines||[]).map((l,index)=>({lineIndex:index,code:l.code,name:l.name,unitPrice:Number(l.price)||0,soldQty:Number(l.quantity)||0,returnedQty:alreadyReturned(selected.id,index)+Number(valid.find(x=>x.lineIndex===index)?.quantity||0),quantity:'0',condition:'À contrôler'})));
+    setNotice('تم حفظ الإرجاع وإشعار الدائن '+result.credit.number+' داخل قاعدة بيانات جهاز المبيعات. ستتم مزامنته مع جهاز الإدارة.');
+    setNotes('');return;
+   }
+   const id=Date.now(),number='RET-'+String(id).slice(-8),creditNumber='AV-'+String(id).slice(-8);
+   const ret={id,number,date,invoiceId:selected.id,invoiceNumber:selected.number,customerId:selected.customerId,reason,notes,lines:valid.map(l=>({...l,quantity:Number(l.quantity)})),total:amount,createdAt:new Date().toISOString(),status:'Enregistré'};
+   const credit={id:id+1,number:creditNumber,returnId:id,invoiceId:selected.id,invoiceNumber:selected.number,customerId:selected.customerId,date,total:amount,reason,createdAt:new Date().toISOString()};
+   persist('soummam-sales-returns-v1',[ret,...returns],setReturns);
+   persist('soummam-sales-credit-notes-v1',[credit,...creditNotes],setCreditNotes);
+   setNotice('تم تسجيل الإرجاع وإنشاء إشعار الدائن '+creditNumber+' بقيمة '+money(amount)+'.');setNotes('');
+  } catch(error) { setNotice('تعذر حفظ الإرجاع: '+String(error?.message||error)); }
  };
  const printCredit=credit=>{const r=returns.find(x=>x.id===credit.returnId);if(!r)return;const c=customer(credit.customerId);const html='<html><head><meta charset="utf-8"><title>'+credit.number+'</title><style>body{font-family:Arial;padding:35px;color:#25372b}header{display:flex;justify-content:space-between;border-bottom:2px solid #365c42;padding-bottom:15px}h1{color:#365c42}table{width:100%;border-collapse:collapse;margin-top:25px}td,th{border:1px solid #ddd;padding:10px;text-align:left}th{background:#eef3eb}.total{text-align:right;font-size:18px;font-weight:bold;margin-top:20px}.foot{margin-top:60px;display:flex;justify-content:space-between}</style></head><body><header><div><h2>SOUMMAM GESTION</h2><small>Avoir client</small></div><div><h1>AVOIR</h1><b>'+credit.number+'</b></div></header><p><b>Client :</b> '+(c?.name||'—')+'<br><b>Facture :</b> '+credit.invoiceNumber+'<br><b>Date :</b> '+credit.date+'<br><b>Motif :</b> '+credit.reason+'</p><table><thead><tr><th>Code</th><th>Désignation</th><th>Qté retournée</th><th>Prix unitaire</th><th>Montant</th></tr></thead><tbody>'+r.lines.map(l=>'<tr><td>'+l.code+'</td><td>'+l.name+'</td><td>'+l.quantity+'</td><td>'+money(l.unitPrice)+'</td><td>'+money(l.quantity*l.unitPrice)+'</td></tr>').join('')+'</tbody></table><div class="total">Total avoir : '+money(credit.total)+'</div><div class="foot"><span>Signature client</span><span>Cachet et signature</span></div><script>window.onload=()=>window.print()</script></body></html>';const w=window.open('','_blank');if(!w){setNotice('اسمح بالنوافذ المنبثقة لطباعة إشعار الدائن.');return}w.document.write(html);w.document.close();};
  return <LanguageBoundary language={language}><div className="returns-wrap">

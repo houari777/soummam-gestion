@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" role="img" aria-labelledby="title">
+<title id="title">SOUMMAM</title>
+<defs>
+ <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#314c9a"/><stop offset="1" stop-color="#172d70"/></linearGradient>
+ <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#1599cf"/><stop offset="1" stop-color="#49c2e5"/></linearGradient>
+ <linearGradient id="lime" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#7fb71e"/><stop offset="1" stop-color="#b1d42a"/></linearGradient>
+</defs>
+<path d="M18 55C47 6 183-2 220 43c15 18 12 59-8 77-44 39-157 34-188-1C6 99 6 75 18 55Z" fill="#fff"/>
+<path d="M38 42C83 13 166 11 207 39c-26 12-62 11-93 3-26-7-52-8-76 0Z" fill="url(#sky)"/>
+<path d="M20 76c0-21 19-35 47-40 47-9 119-4 148 18 19 15 19 47-1 61-35 24-132 29-173 9C26 113 17 95 20 76Z" fill="url(#navy)"/>
+<path d="M48 115c34-17 75-13 105-6 21 5 39 6 58-1-17 23-58 29-94 26-31-2-54-9-69-19Z" fill="url(#lime)"/>
+<text x="120" y="92" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="800" letter-spacing="-2" fill="#fff">SOUMMAM</text>
+</svg>

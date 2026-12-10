@@ -8,12 +8,18 @@
     "build": "vite build --base=./",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "dist:win": "npm run build && electron-builder --win nsis --publish never"
+    "dist:win": "npm run build && electron-builder --win nsis --publish never",
+    "test": "node --test",
+    "build:admin": "vite build --mode admin --base=./",
+    "build:sales": "vite build --mode sales --base=./",
+    "dist:admin": "npm run build:admin && electron-builder --win nsis --publish never --config electron-builder.admin.yml",
+    "dist:sales": "npm run build:sales && electron-builder --win nsis --publish never --config electron-builder.sales.yml"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "better-sqlite3": "^11.7.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -53,7 +59,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Soummam Gestion"
-    }
+    },
+    "asarUnpack": [
+      "**/*.node"
+    ]
   },
   "description": "Application de gestion commerciale et distribution — Soummam Gestion",
   "author": "Houari Djebbouri"
