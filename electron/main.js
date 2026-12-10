@@ -9,54 +9,12 @@ import syncModule from './sync-service.cjs';
 
 const { openDatabase } = databaseModule;
 const { createSyncService } = syncModule;
+const workstationStorageModule = require('./workstation-storage.cjs');
 const require = createRequire(import.meta.url);
 const packageMetadata = require('../package.json');
 const workstationRole = ['admin', 'sales'].includes(packageMetadata.soummamWorkstationRole) ? packageMetadata.soummamWorkstationRole : 'combined';
-const adminStorageKeys = new Set([
-  'soummam-language',
-  'soummam-nomenclature-v1',
-  'soummam-suppliers-v1',
-  'soummam-purchase-invoices-v1',
-  'soummam-stock-lots-v1',
-  'soummam-stock-movements-v1',
-  'soummam-stock-counts-v1',
-  'soummam-supplier-returns-v1',
-  'soummam-supplier-payments-v1',
-  'soummam-replica-sales-customers-v1',
-  'soummam-replica-sales-orders-v1',
-  'soummam-replica-sales-invoices-v1',
-  'soummam-replica-sales-payments-v1',
-  'soummam-replica-sales-credit-notes-v1',
-  'soummam-replica-sales-credit-applications-v1',
-  'soummam-replica-sales-returns-v1',
-  'soummam-replica-sales-cash-ledger-v1',
-  'soummam-replica-sales-cash-sessions-v1'
-]);
-const salesStorageKeys = new Set([
-  'soummam-language',
-  'soummam-sales-customers-v1',
-  'soummam-sales-orders-v1',
-  'soummam-sales-vehicles-v1',
-  'soummam-sales-drivers-v1',
-  'soummam-sales-invoices-v1',
-  'soummam-sales-payments-v1',
-  'soummam-sales-credit-notes-v1',
-  'soummam-sales-credit-applications-v1',
-  'soummam-sales-returns-v1',
-  'soummam-sales-cash-ledger-v1',
-  'soummam-sales-cash-sessions-v1',
-  'soummam-delivery-routes-v1',
-  'soummam-surveillance-config-v1',
-  'soummam-surveillance-events-v1',
-  'soummam-whatsapp-history-v1',
-  'soummam-shared-catalog-v1',
-  'soummam-shared-stock-v1'
-]);
-function filterStorageForWorkstation(data) {
-  if (workstationRole === 'combined') return data;
-  const allowed = workstationRole === 'admin' ? adminStorageKeys : salesStorageKeys;
-  return Object.fromEntries(Object.entries(data).filter(([key]) => allowed.has(key)));
-}
+const workstationStorageModule = require('./workstation-storage.cjs');
+const filterStorageForWorkstation = data => workstationStorageModule.filterStorageForWorkstation(data, workstationRole);
 if (app.isPackaged && workstationRole !== 'combined') {
   const profileName = workstationRole === 'admin' ? 'Soummam-Gestion-Administration' : 'Soummam-Gestion-Ventes';
   app.setPath('userData', path.join(app.getPath('appData'), profileName));
