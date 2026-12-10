@@ -895,8 +895,8 @@ function openDatabase(userDataPath) {
     balances: () => db.prepare(`SELECT i.code,i.name,i.unit,COALESCE(SUM(CASE WHEN l.expiry_date IS NULL OR l.expiry_date>=date('now') THEN l.remaining_quantity ELSE 0 END),0) AS available
       FROM inventory_items i LEFT JOIN inventory_lots l ON l.item_id=i.item_id AND l.remaining_quantity>0
       WHERE i.active=1 GROUP BY i.item_id ORDER BY i.code`).all(),
-    movements: (limit=200) => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory cost movements are available only on Administration'); return db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,
-      i.code,i.name,l.lot_number AS lotNumber,m.movement_type AS movementType,m.quantity,m.unit_cost_minor AS unitCostMinor,m.occurred_at AS occurredAt,m.actor_id AS actorId
+    movements: (limit=200) => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory cost movements are available only on Administration'); return db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,d.document_date AS documentDate,d.notes AS reason,
+      i.code,i.name,l.lot_number AS lotNumber,l.expiry_date AS expiryDate,m.movement_type AS movementType,m.quantity,m.unit_cost_minor AS unitCostMinor,m.occurred_at AS occurredAt,m.actor_id AS actorId
       FROM inventory_movements m JOIN inventory_documents d ON d.document_id=m.document_id
       JOIN inventory_items i ON i.item_id=m.item_id JOIN inventory_lots l ON l.lot_id=m.lot_id
       ORDER BY m.occurred_at DESC LIMIT ?`).all(Math.max(1,Math.min(1000,Number(limit)||200))); }
