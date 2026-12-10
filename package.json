@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build --base=./",
     "preview": "vite preview",
+    "test": "vitest run",
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "dist:win": "node scripts/build-postes.mjs",
     "dist:achats": "node scripts/build-postes.mjs achats",
@@ -22,6 +23,8 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.5",
+    "vitest": "^2.1.8",
+    "jsdom": "^25.0.1",
     "electron": "^34.0.0",
     "electron-builder": "^25.1.8",
     "concurrently": "^9.1.2",
