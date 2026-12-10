@@ -1,16 +1,21 @@
-import {useMemo,useState} from 'react';
+import {useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import {Plus,Trash2,Save,ClipboardList,Truck,PackageCheck,FileDown,CheckCircle2,AlertTriangle} from 'lucide-react';
-const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
-const today=()=>new Date().toISOString().slice(0,10);
+import {readKey,writeKeys,isCorrupted,localDay} from './storage.js';
+import {Plus,Trash2,Save,Truck,PackageCheck,FileDown,CheckCircle2,AlertTriangle} from 'lucide-react';
+
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
 const blankLine=()=>({code:'',name:'',quantity:'1',price:'0'});
+const ORDERS_KEY='soummam-sales-orders-v1';
+const CUSTOMERS_KEY='soummam-sales-customers-v1';
+const VEHICLES_KEY='soummam-sales-vehicles-v1';
+const DRIVERS_KEY='soummam-sales-drivers-v1';
+
 export default function SalesDispatch({mode='Commandes & préparation',language='ar'}){
- const [orders,setOrders]=useState(()=>read('soummam-sales-orders-v1',[]));
- const [customers,setCustomers]=useState(()=>read('soummam-sales-customers-v1',[]));
- const [vehicles,setVehicles]=useState(()=>read('soummam-sales-vehicles-v1',[]));
- const [drivers,setDrivers]=useState(()=>read('soummam-sales-drivers-v1',[]));
- const [form,setForm]=useState({number:'',date:today(),customerId:'',notes:''});
+ const [orders,setOrders]=useState(()=>readKey(ORDERS_KEY,[]));
+ const [customers,setCustomers]=useState(()=>readKey(CUSTOMERS_KEY,[]));
+ const [vehicles,setVehicles]=useState(()=>readKey(VEHICLES_KEY,[]));
+ const [drivers,setDrivers]=useState(()=>readKey(DRIVERS_KEY,[]));
+ const [form,setForm]=useState({number:'',date:localDay(),customerId:'',notes:''});
  const [lines,setLines]=useState([blankLine()]);
  const [customerForm,setCustomerForm]=useState({name:'',phone:'',address:''});
  const [vehicleForm,setVehicleForm]=useState({registration:'',label:''});
@@ -18,37 +23,67 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const [showCustomer,setShowCustomer]=useState(false);
  const [notice,setNotice]=useState('قاعدة المبيعات محلية ومستقلة. لا تخصم هذه الوحدة من مخزون حاسوب المشتريات تلقائياً.');
  const [search,setSearch]=useState('');
- const persist=(key,value,setter)=>{setter(value);try{localStorage.setItem(key,JSON.stringify(value));setNotice('تم الحفظ على هذا الحاسوب.')}catch{setNotice('تعذر الحفظ المحلي.')}};
+
+ // Writes one collection; the screen changes only after the write succeeds.
+ const persist=(key,value,setter,okText='تم الحفظ على هذا الحاسوب.')=>{
+  if(isCorrupted(key)){setNotice('البيانات المحفوظة تالفة على هذا الجهاز. لم يتم حفظ شيء. راجع الدعم التقني.');return false}
+  if(!writeKeys([[key,value]])){setNotice('تعذر الحفظ المحلي. لم يتغير شيء. تحقق من مساحة التخزين.');return false}
+  setter(value);setNotice(okText);return true;
+ };
+
  const customer=id=>customers.find(c=>String(c.id)===String(id));
  const total=lines.reduce((s,l)=>s+(Number(l.quantity)||0)*(Number(l.price)||0),0);
  const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>i===j?{...r,[k]:v}:r));
- const addCustomer=e=>{e.preventDefault();if(!customerForm.name.trim())return;persist('soummam-sales-customers-v1',[...customers,{...customerForm,id:Date.now()}],setCustomers);setCustomerForm({name:'',phone:'',address:''});setShowCustomer(false)};
- const addVehicle=e=>{e.preventDefault();if(!vehicleForm.registration.trim())return;persist('soummam-sales-vehicles-v1',[...vehicles,{...vehicleForm,id:Date.now()}],setVehicles);setVehicleForm({registration:'',label:''})};
- const addDriver=e=>{e.preventDefault();if(!driverForm.name.trim())return;persist('soummam-sales-drivers-v1',[...drivers,{...driverForm,id:Date.now()}],setDrivers);setDriverForm({name:'',phone:''})};
- const saveOrder=()=>{
-  if(!form.number.trim()||!form.customerId||!lines.length||lines.some(l=>!l.code.trim()||!l.name.trim()||Number(l.quantity)<=0||Number(l.price)<0)){setNotice('أدخل رقم الطلب والزبون، وأكمل رمز واسم وكمية وسعر كل مادة.');return}
-  const order={id:Date.now(),...form,lines:lines.map(l=>({...l,quantity:Number(l.quantity),price:Number(l.price)})),total,status:'À préparer',createdAt:new Date().toISOString()};
-  persist('soummam-sales-orders-v1',[order,...orders],setOrders);
-  setForm({number:'',date:today(),customerId:'',notes:''});setLines([blankLine()]);
+
+ const addCustomer=e=>{
+  e.preventDefault();
+  if(!customerForm.name.trim())return;
+  if(persist(CUSTOMERS_KEY,[...customers,{...customerForm,id:Date.now()}],setCustomers)){setCustomerForm({name:'',phone:'',address:''});setShowCustomer(false)}
  };
+ const addVehicle=e=>{
+  e.preventDefault();
+  if(!vehicleForm.registration.trim())return;
+  if(persist(VEHICLES_KEY,[...vehicles,{...vehicleForm,id:Date.now()}],setVehicles))setVehicleForm({registration:'',label:''});
+ };
+ const addDriver=e=>{
+  e.preventDefault();
+  if(!driverForm.name.trim())return;
+  if(persist(DRIVERS_KEY,[...drivers,{...driverForm,id:Date.now()}],setDrivers))setDriverForm({name:'',phone:''});
+ };
+
+ const saveOrder=()=>{
+  if(!form.number.trim()||!form.customerId||!lines.length||lines.some(l=>!l.code.trim()||!l.name.trim()||Number(l.quantity)<=0||Number(l.price)<0)){
+   setNotice('أدخل رقم الطلب والزبون، وأكمل رمز واسم وكمية وسعر كل مادة.');return;
+  }
+  // Order numbers are unique; a repeated number would produce duplicate invoices and delivery notes.
+  if(orders.some(o=>String(o.number).trim().toLowerCase()===form.number.trim().toLowerCase())){
+   setNotice('رقم هذه الطلبية مستعمل من قبل. اختر رقماً آخر.');return;
+  }
+  const order={id:Date.now(),...form,number:form.number.trim(),lines:lines.map(l=>({...l,quantity:Number(l.quantity),price:Number(l.price)})),total,status:'À préparer',createdAt:new Date().toISOString()};
+  if(persist(ORDERS_KEY,[order,...orders],setOrders)){setForm({number:'',date:localDay(),customerId:'',notes:''});setLines([blankLine()])}
+ };
+
  const changeStatus=(order,status,extra={})=>{
   const next=orders.map(o=>o.id===order.id?{...o,...extra,status,updatedAt:new Date().toISOString()}:o);
-  persist('soummam-sales-orders-v1',next,setOrders);
+  persist(ORDERS_KEY,next,setOrders);
  };
+
  const loadOrder=order=>{
   if(order.status!=='Préparée'){setNotice('يجب تحضير الطلبية قبل تسجيل تحميلها.');return}
   const vehicle=vehicles.find(v=>String(v.id)===String(order.vehicleId));
   const driver=drivers.find(d=>String(d.id)===String(order.driverId));
   if(!vehicle||!driver){setNotice('اختر سيارة وسائقاً قبل تأكيد التحميل.');return}
   const updated=orders.map(o=>o.id===order.id?{...o,status:'Chargée',loadedAt:new Date().toISOString(),deliveryNote:'BL-'+String(o.number),vehicleId:vehicle.id,driverId:driver.id}:o);
-  persist('soummam-sales-orders-v1',updated,setOrders);
+  persist(ORDERS_KEY,updated,setOrders);
  };
+
  const exportStockRequest=order=>{
   const payload={type:'DEMANDE_SORTIE_STOCK',orderNumber:order.number,date:order.date,customer:customer(order.customerId)?.name||'',lines:order.lines.map(l=>({code:l.code,name:l.name,quantity:l.quantity,unitPrice:l.price})),createdAt:new Date().toISOString(),instruction:'Importer ou saisir cette demande sur le poste Achats & Stock après vérification physique des disponibilités.'};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='demande-stock-'+order.number.replace(/[^a-z0-9-_]/gi,'_')+'.json';a.click();URL.revokeObjectURL(url);
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='demande-stock-'+String(order.number).replace(/[^a-z0-9-_]/gi,'_')+'.json';a.click();URL.revokeObjectURL(url);
   setNotice('تم تجهيز ملف طلب خروج المخزون. يجب مراجعته على حاسوب المشتريات؛ لم يتم خصم أي كمية هنا.');
  };
+
  const visible=orders.filter(o=>(o.number+' '+(customer(o.customerId)?.name||'')).toLowerCase().includes(search.toLowerCase()));
  const isFleet=mode==='Vendeurs & véhicules',isLoads=mode==='Chargements';
  return <LanguageBoundary language={language}><div className="dispatch-wrap">
