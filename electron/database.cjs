@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 const EVENT_SCHEMA_VERSION = 1;
 
 const ADMIN_OUTBOUND = new Map([
@@ -183,6 +183,7 @@ function openDatabase(userDataPath) {
       document_type TEXT NOT NULL CHECK(document_type IN ('RECEIPT','ISSUE','ADJUSTMENT','RETURN')),
       document_number TEXT NOT NULL,
       document_date TEXT NOT NULL,
+      allocation_policy TEXT CHECK(allocation_policy IS NULL OR allocation_policy IN ('FEFO','FIFO')),
       source_reference TEXT,
       notes TEXT,
       actor_id TEXT,
@@ -379,6 +380,9 @@ function openDatabase(userDataPath) {
   if (!peerColumns.has('remote_url')) db.exec('ALTER TABLE sync_peers ADD COLUMN remote_url TEXT');
   if (!peerColumns.has('secret_ciphertext')) db.exec('ALTER TABLE sync_peers ADD COLUMN secret_ciphertext TEXT');
 
+  const documentColumns = new Set(db.prepare('PRAGMA table_info(inventory_documents)').all().map(column => column.name));
+  if (!documentColumns.has('allocation_policy')) db.exec('ALTER TABLE inventory_documents ADD COLUMN allocation_policy TEXT CHECK(allocation_policy IS NULL OR allocation_policy IN (\'FEFO\',\'FIFO\'))');
+
   const itemColumns = new Set(db.prepare('PRAGMA table_info(inventory_items)').all().map(column => column.name));
   for (const [column, definition] of [
     ['barcode', 'TEXT NOT NULL DEFAULT \'\''],
@@ -573,8 +577,8 @@ function openDatabase(userDataPath) {
       const now = new Date().toISOString();
       const create = db.transaction(() => {
         const documentId = crypto.randomUUID();
-        db.prepare(`INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,source_reference,notes,actor_id,created_at)
-          VALUES(?,'ISSUE',?,?,NULL,?,?,?)`).run(documentId,String(documentNumber).trim(),String(documentDate),String(reason),actorId,now);
+        db.prepare(`INSERT INTO inventory_documents(document_id,document_type,document_number,document_date,allocation_policy,source_reference,notes,actor_id,created_at)
+          VALUES(?,'ISSUE',?,?,?,NULL,?,?,?)`).run(documentId,String(documentNumber).trim(),String(documentDate),allocationPolicy,String(reason),actorId,now);
         const allocations = [];
         for (const line of lines) {
           const code = String(line.code || '').trim();
@@ -895,7 +899,7 @@ function openDatabase(userDataPath) {
     balances: () => db.prepare(`SELECT i.code,i.name,i.unit,COALESCE(SUM(CASE WHEN l.expiry_date IS NULL OR l.expiry_date>=date('now') THEN l.remaining_quantity ELSE 0 END),0) AS available
       FROM inventory_items i LEFT JOIN inventory_lots l ON l.item_id=i.item_id AND l.remaining_quantity>0
       WHERE i.active=1 GROUP BY i.item_id ORDER BY i.code`).all(),
-    movements: (limit=200) => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory cost movements are available only on Administration'); return db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,d.document_date AS documentDate,d.notes AS reason,
+    movements: (limit=200) => { if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Inventory cost movements are available only on Administration'); return db.prepare(`SELECT m.movement_id AS movementId,d.document_type AS documentType,d.document_number AS documentNumber,d.document_date AS documentDate,d.notes AS reason,d.allocation_policy AS allocationPolicy,
       i.code,i.name,l.lot_number AS lotNumber,l.expiry_date AS expiryDate,m.movement_type AS movementType,m.quantity,m.unit_cost_minor AS unitCostMinor,m.occurred_at AS occurredAt,m.actor_id AS actorId
       FROM inventory_movements m JOIN inventory_documents d ON d.document_id=m.document_id
       JOIN inventory_items i ON i.item_id=m.item_id JOIN inventory_lots l ON l.lot_id=m.lot_id
