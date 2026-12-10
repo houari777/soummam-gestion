@@ -1,12 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Soummam">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2f6b4a"/>
-      <stop offset="1" stop-color="#102c25"/>
-    </linearGradient>
-  </defs>
-  <rect width="1024" height="1024" rx="230" fill="url(#bg)"/>
-  <path d="M512 200 L330.1 535 A210 210 0 1 0 693.9 535 Z" fill="#f6f9f7"/>
-  <path d="M660 470 Q760 380 860 420 Q830 520 700 500 Z" fill="#5d9469"/>
-  <path d="M680 472 L820 420" stroke="#2f6b4a" stroke-width="7" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 645 370" role="img" aria-label="SOUMMAM">
+  <!-- Vector redraw of the Soummam logo (blue wave, navy oval, green wave, wordmark). -->
+  <path d="M96 88 C200 18, 432 14, 556 78 C470 58, 326 58, 214 94 C172 106, 128 104, 96 88 Z" fill="#2fa8df"/>
+  <path d="M44 186 C44 98, 160 62, 322 62 C484 62, 600 98, 600 186 C600 274, 484 308, 322 308 C160 308, 44 274, 44 186 Z" fill="#ffffff"/>
+  <path d="M62 186 C62 110, 170 80, 322 80 C474 80, 582 110, 582 186 C582 262, 474 290, 322 290 C170 290, 62 262, 62 186 Z" fill="#273884"/>
+  <path d="M150 262 C236 306, 420 310, 520 252 C470 290, 360 296, 250 276 C212 270, 176 268, 150 262 Z" fill="#8cc63f"/>
+  <path d="M176 258 C244 282, 396 288, 490 250 C440 272, 350 276, 270 264 Z" fill="#2f8f3a"/>
+  <text x="322" y="196" text-anchor="middle" dominant-baseline="middle" font-family="'Trebuchet MS','Arial Rounded MT Bold',Arial,sans-serif" font-size="104" font-weight="800" letter-spacing="1" fill="#ffffff">SOUMMAM</text>
 </svg>
