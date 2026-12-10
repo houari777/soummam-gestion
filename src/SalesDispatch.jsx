@@ -5,13 +5,14 @@ import {nextDocNumber} from './numbering.js';
 import {Plus,Trash2,Save,Truck,PackageCheck,FileDown,CheckCircle2,AlertTriangle,Pencil} from 'lucide-react';
 
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
-const blankLine=()=>({code:'',name:'',quantity:'1',price:'0'});
+const blankLine=()=>({code:'',name:'',quantity:'1',price:'0',fromList:false});
 const blankCustomer=()=>({name:'',phone:'',address:'',pro:false,rc:'',nif:'',nis:'',ai:''});
 const ORDERS_KEY='soummam-sales-orders-v1';
 const CUSTOMERS_KEY='soummam-sales-customers-v1';
 const VEHICLES_KEY='soummam-sales-vehicles-v1';
 const DRIVERS_KEY='soummam-sales-drivers-v1';
 const SEQ_KEY='soummam-sequences-v1';
+const LIST_KEY='soummam-price-list-v1';
 
 export default function SalesDispatch({mode='Commandes & préparation',language='ar'}){
  const [orders,setOrders]=useState(()=>readKey(ORDERS_KEY,[]));
@@ -19,6 +20,7 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const [vehicles,setVehicles]=useState(()=>readKey(VEHICLES_KEY,[]));
  const [drivers,setDrivers]=useState(()=>readKey(DRIVERS_KEY,[]));
  const [seqs,setSeqs]=useState(()=>readKey(SEQ_KEY,{}));
+ const [priceList]=useState(()=>readKey(LIST_KEY,null));
  const [form,setForm]=useState({number:'',date:localDay(),customerId:'',notes:''});
  const [lines,setLines]=useState([blankLine()]);
  const [customerForm,setCustomerForm]=useState(blankCustomer());
@@ -40,7 +42,24 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
 
  const customer=id=>customers.find(c=>String(c.id)===String(id));
  const total=lines.reduce((s,l)=>s+(Number(l.quantity)||0)*(Number(l.price)||0),0);
- const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>i===j?{...r,[k]:v}:r));
+
+ // When a code or barcode matches the imported price list, the name and price are filled in from it.
+ // The price list holds selling prices only (HT); the program never sees purchase costs.
+ const findListed=code=>{
+  const c=String(code||'').trim().toLowerCase();
+  if(!c||!priceList)return null;
+  return priceList.products.find(p=>p.code.toLowerCase()===c||(p.barcode&&String(p.barcode)===String(code).trim()))||null;
+ };
+ const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>{
+  if(i!==j)return r;
+  const next={...r,[k]:v};
+  if(k==='code'){
+   const hit=findListed(v);
+   if(hit)return {...next,code:hit.code,name:hit.name,price:String(hit.salePrice),fromList:true};
+   return {...next,fromList:false};
+  }
+  return next;
+ }));
 
  const saveCustomer=e=>{
   e.preventDefault();
@@ -75,7 +94,7 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
   }else{
    const r=nextDocNumber(seqs,'CMD',year);number=r.number;nextSeqs=r.seqs;
   }
-  const order={id:Date.now(),...form,number,lines:lines.map(l=>({...l,quantity:Number(l.quantity),price:Number(l.price)})),total,status:'À préparer',createdAt:new Date().toISOString()};
+  const order={id:Date.now(),...form,number,lines:lines.map(l=>({code:l.code,name:l.name,quantity:Number(l.quantity),price:Number(l.price),fromList:!!l.fromList})),total,priceListVersion:priceList?.version||'',status:'À préparer',createdAt:new Date().toISOString()};
   const nextOrders=[order,...orders];
   if(persistMany([[ORDERS_KEY,nextOrders],[SEQ_KEY,nextSeqs]],()=>{setOrders(nextOrders);setSeqs(nextSeqs)},'تم حفظ الطلبية '+number+'.')){setForm({number:'',date:localDay(),customerId:'',notes:''});setLines([blankLine()])}
  };
@@ -146,8 +165,10 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
     {customerForm.pro&&<><input placeholder="السجل التجاري RC" value={customerForm.rc} onChange={e=>setCustomerForm({...customerForm,rc:e.target.value})}/><input placeholder="NIF" value={customerForm.nif} onChange={e=>setCustomerForm({...customerForm,nif:e.target.value})}/><input placeholder="NIS" value={customerForm.nis} onChange={e=>setCustomerForm({...customerForm,nis:e.target.value})}/><input placeholder="رقم المادة AI" value={customerForm.ai} onChange={e=>setCustomerForm({...customerForm,ai:e.target.value})}/></>}
     <button className="purchase-primary">{editingCustomer?'تحديث الزبون':'حفظ الزبون'}</button>
    </form>}
-   <h4>مواد الطلبية</h4><div className="dispatch-lines-head"><span>Code article</span><span>Désignation</span><span>Qté</span><span>Prix unitaire DA</span><span></span></div>
-   {lines.map((l,i)=><div className="dispatch-line" key={i}><input placeholder="Code" value={l.code} onChange={e=>updateLine(i,'code',e.target.value)}/><input placeholder="اسم المنتج" value={l.name} onChange={e=>updateLine(i,'name',e.target.value)}/><input type="number" min="0.01" step="0.01" value={l.quantity} onChange={e=>updateLine(i,'quantity',e.target.value)}/><input type="number" min="0" step="0.01" value={l.price} onChange={e=>updateLine(i,'price',e.target.value)}/><button className="purchase-delete" onClick={()=>setLines(rows=>rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>)}
+   <h4>مواد الطلبية</h4>
+   <p className="billing-help">{priceList?'قائمة الأسعار المستوردة تملأ الاسم والسعر عند كتابة الرمز أو مسح الباركود (نسخة '+String(priceList.version).slice(0,10)+').':'لم تُستورد قائمة أسعار بعد. استوردها من قسم «قائمة الأسعار» لتعبئة الأسعار تلقائياً.'}</p>
+   <div className="dispatch-lines-head"><span>Code article / code-barres</span><span>Désignation</span><span>Qté</span><span>Prix unitaire DA</span><span></span></div>
+   {lines.map((l,i)=><div className="dispatch-line" key={i}><input placeholder="Code" value={l.code} onChange={e=>updateLine(i,'code',e.target.value)}/><input placeholder="اسم المنتج" value={l.name} onChange={e=>updateLine(i,'name',e.target.value)}/><input type="number" min="0.01" step="0.01" value={l.quantity} onChange={e=>updateLine(i,'quantity',e.target.value)}/><input type="number" min="0" step="0.01" value={l.price} onChange={e=>updateLine(i,'price',e.target.value)} title={l.fromList?'سعر من قائمة الأسعار':''}/><button className="purchase-delete" onClick={()=>setLines(rows=>rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>)}
    <div className="purchase-line-footer"><button className="purchase-secondary" onClick={()=>setLines(rows=>[...rows,blankLine()])}><Plus size={14}/> إضافة مادة</button><b>المجموع: {money(total)}</b><button className="purchase-primary" onClick={saveOrder}><Save size={14}/> حفظ الطلبية</button></div>
   </section>:null}
   {!isFleet&&!isLoads&&customers.length>0?<section className="purchase-panel"><h3>الزبائن المسجلون</h3><div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>الاسم</th><th>النوع</th><th>NIF</th><th>الهاتف</th><th></th></tr></thead><tbody>{customers.map(c=><tr key={c.id}><td><b>{c.name}</b><small>{c.address||'—'}</small></td><td>{c.pro?'مهني':'مستهلك'}</td><td>{c.nif||'—'}</td><td>{c.phone||'—'}</td><td><button className="billing-action" onClick={()=>editCustomer(c)}><Pencil size={13}/> تعديل</button></td></tr>)}</tbody></table></div></section>:null}
