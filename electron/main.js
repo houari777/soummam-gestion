@@ -9,11 +9,10 @@ import syncModule from './sync-service.cjs';
 
 const { openDatabase } = databaseModule;
 const { createSyncService } = syncModule;
-const workstationStorageModule = require('./workstation-storage.cjs');
 const require = createRequire(import.meta.url);
+const workstationStorageModule = require('./workstation-storage.cjs');
 const packageMetadata = require('../package.json');
 const workstationRole = ['admin', 'sales'].includes(packageMetadata.soummamWorkstationRole) ? packageMetadata.soummamWorkstationRole : 'combined';
-const workstationStorageModule = require('./workstation-storage.cjs');
 const filterStorageForWorkstation = data => workstationStorageModule.filterStorageForWorkstation(data, workstationRole);
 if (app.isPackaged && workstationRole !== 'combined') {
   const profileName = workstationRole === 'admin' ? 'Soummam-Gestion-Administration' : 'Soummam-Gestion-Ventes';
