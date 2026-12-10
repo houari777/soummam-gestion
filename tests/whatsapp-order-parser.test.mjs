@@ -31,7 +31,7 @@ test('parses Arabic quantity and product text without guessing unknown lines', (
   assert.equal(result.lines[0].code, 'BEUR-250');
   assert.equal(result.lines[0].quantity, 2);
   assert.equal(result.unknownLines.length, 2);
-  assert.equal(result.unknownLines[0].reason, 'unpriced');
+  assert.equal(result.unknownLines[0].reason, 'unknown');
 });
 
 test('matches exact barcodes and marks ambiguous short names for review', () => {
@@ -50,5 +50,5 @@ test('matches exact barcodes and marks ambiguous short names for review', () => 
 test('does not accept products without approved prices', () => {
   const result = parseIncomingOrder('2 Fromage', [{ code: 'F1', name: 'Fromage', salePrice: 0 }]);
   assert.equal(result.ready, false);
-  assert.equal(result.unknownLines[0].reason, 'unknown');
+  assert.equal(result.unknownLines[0].reason, 'unpriced');
 });
