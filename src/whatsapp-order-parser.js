@@ -18,7 +18,7 @@ export function normalizeOrderText(value) {
 }
 
 function parseQuantityLine(raw) {
-  const line = String(raw || '').trim().replace(/^[\s•*\-–]+/, '');
+  const line = String(raw || '').replace(/[٠-٩]/g, digit => String(DIGITS.indexOf(digit))).replace(/[۰-۹]/g, digit => String(PERSIAN_DIGITS.indexOf(digit))).trim().replace(/^[\s•*\-–]+/, '');
   const leading = line.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)?\s+(.+)$/i);
   if (leading) return { quantity: Number(leading[1].replace(',', '.')), description: leading[2].trim() };
   const trailing = line.match(/^(.+?)\s*(?:x|×|\*)\s*(\d+(?:[.,]\d+)?)$/i);
