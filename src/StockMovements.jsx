@@ -1,20 +1,10 @@
 import {useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {readKey,writeKeys,isCorrupted,localDay,roundQty} from './storage.js';
+import {allocate,applyTakes} from './stockAllocation.js';
 import {ArrowDownToLine,AlertTriangle,CheckCircle2,ClipboardList,Package} from 'lucide-react';
 
 const daysFromToday=n=>localDay(new Date(Date.now()+n*86400000));
-
-// Order in which lots are consumed. The same order is used for selection AND deduction.
-function sortLots(lots,policy){
-  return [...lots].sort((a,b)=>{
-    if(policy==='FEFO'){
-      const ae=a.expiry||'9999-12-31',be=b.expiry||'9999-12-31';
-      if(ae!==be)return ae.localeCompare(be);
-    }
-    return String(a.receivedAt||'').localeCompare(String(b.receivedAt||''));
-  });
-}
 
 export default function StockMovements({language='ar'}){
   const [lots,setLots]=useState(()=>readKey('soummam-stock-lots-v1',[]));
@@ -35,34 +25,19 @@ export default function StockMovements({language='ar'}){
     if(isCorrupted('soummam-stock-lots-v1')||isCorrupted('soummam-stock-movements-v1')){
       setNotice('بيانات المخزون تالفة على هذا الجهاز. لم يتم تسجيل أي خروج. راجع الدعم التقني قبل المتابعة.');return;
     }
-    const qty=roundQty(form.quantity);
-    if(!form.code||!Number.isFinite(qty)||qty<=0||!form.reason||!form.document.trim()){
+    if(!form.code||!form.reason||!form.document.trim()){
       setNotice('حدد المقال والكمية والسبب ورقم الوثيقة قبل تسجيل الخروج.');return;
     }
-
-    // Expired lots are never issued.
-    const candidates=sortLots(
-      lots.filter(l=>l.code===form.code&&Number(l.remaining)>0&&!(l.expiry&&l.expiry<today)),
-      policy
-    );
-    const total=roundQty(candidates.reduce((s,l)=>s+Number(l.remaining),0));
-    if(qty>total){
-      setNotice('الكمية المطلوبة أكبر من المتوفر غير المنتهي. المتاح: '+total+' '+(products.find(p=>p.code===form.code)?.unit||'وحدة'));return;
+    // Allocation rules (FEFO/FIFO, expired lots excluded) live in stockAllocation.js and are tested there.
+    const r=allocate({lots,code:form.code,quantity:form.quantity,policy,today});
+    if(!r.ok){
+      if(r.reason==='quantity')setNotice('أدخل كمية صحيحة أكبر من صفر.');
+      else setNotice('الكمية المطلوبة أكبر من المتوفر غير المنتهي. المتاح: '+r.available+' '+(products.find(p=>p.code===form.code)?.unit||'وحدة'));
+      return;
     }
-
-    // Allocate in policy order, then apply the same allocation to the lots.
-    let left=qty;
-    const takes=new Map();
-    const deductions=[];
-    for(const lot of candidates){
-      if(left<=0)break;
-      const take=roundQty(Math.min(Number(lot.remaining),left));
-      if(take<=0)continue;
-      takes.set(lot.id,take);
-      left=roundQty(left-take);
-      deductions.push({lotId:lot.id,lot:lot.lot||'—',expiry:lot.expiry||'',quantity:take,unitPrice:Number(lot.unitPrice)||0});
-    }
-    const nextLots=lots.map(l=>takes.has(l.id)?{...l,remaining:roundQty(Number(l.remaining)-takes.get(l.id))}:l);
+    const qty=roundQty(form.quantity);
+    const deductions=r.allocations.map(a=>({...a,unitPrice:Number(lots.find(l=>l.id===a.lotId)?.unitPrice)||0}));
+    const nextLots=applyTakes(lots,r.takes);
     const movement={id:Date.now(),type:'SORTIE',code:form.code,name:products.find(p=>p.code===form.code)?.name||form.code,quantity:qty,reason:form.reason,document:form.document.trim(),date:form.date,notes:form.notes,policy,allocations:deductions,createdAt:new Date().toISOString()};
     const nextMovements=[movement,...movements];
 
