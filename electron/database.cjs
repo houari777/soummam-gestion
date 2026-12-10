@@ -565,9 +565,11 @@ function openDatabase(userDataPath) {
       });
       return create();
     },
-    issue: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), reason = '', actorId = null, lines }) => {
+    issue: ({ documentNumber, documentDate = new Date().toISOString().slice(0,10), reason = '', policy = 'FEFO', actorId = null, lines }) => {
       if (getMeta.get('workstation_role')?.value !== 'admin') throw new Error('Only Administration can issue stock');
       if (!String(documentNumber || '').trim() || !Array.isArray(lines) || !lines.length || lines.length > 500) throw new TypeError('Issue number and lines are required');
+      const allocationPolicy = String(policy || 'FEFO').toUpperCase();
+      if (!['FEFO','FIFO'].includes(allocationPolicy)) throw new TypeError('Issue policy must be FEFO or FIFO');
       const now = new Date().toISOString();
       const create = db.transaction(() => {
         const documentId = crypto.randomUUID();
@@ -582,7 +584,7 @@ function openDatabase(userDataPath) {
           if (!item) throw new Error('Unknown inventory item ' + code);
           const lots = db.prepare(`SELECT lot_id, lot_number, expiry_date, remaining_quantity, unit_cost_minor FROM inventory_lots
             WHERE item_id=? AND remaining_quantity>0 AND (expiry_date IS NULL OR expiry_date>=?)
-            ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, received_date, created_at`).all(item.item_id,String(documentDate));
+            ORDER BY ${allocationPolicy === 'FIFO' ? 'received_date, created_at, CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date' : 'CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, received_date, created_at'}`).all(item.item_id,String(documentDate));
           const available = lots.reduce((sum,lot)=>sum+lot.remaining_quantity,0);
           if (requested > available + 1e-9) throw new Error('Insufficient stock for ' + code + ': available ' + available);
           let left = requested;
