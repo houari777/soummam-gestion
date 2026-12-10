@@ -143,7 +143,7 @@ export default function App() {
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
       <div className="brand">
-        <div className="brand-mark"><Milk size={23}/></div>
+        <div className="brand-mark"><img src="/assets/soummam-logo.svg" alt="SOUMMAM" /></div>
         <div className="brand-copy"><strong>SOUMMAM</strong><span>{t.brandSub}</span></div>
         <button className="icon-btn mobile-close" onClick={()=>setSidebarOpen(false)} aria-label={t.close}><X size={18}/></button>
       </div>
