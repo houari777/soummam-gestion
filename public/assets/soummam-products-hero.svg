@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" fill="none">
+<defs>
+ <linearGradient id="field" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0c7b25"/><stop offset=".55" stop-color="#28a332"/><stop offset="1" stop-color="#8fc52b"/></linearGradient>
+ <linearGradient id="greenBottle" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#47c46a"/><stop offset=".55" stop-color="#15963c"/><stop offset="1" stop-color="#066d2a"/></linearGradient>
+ <linearGradient id="blueBottle" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#78e0f3"/><stop offset=".38" stop-color="#23addb"/><stop offset="1" stop-color="#1683b9"/></linearGradient>
+ <linearGradient id="darkBottle" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#315e40"/><stop offset=".5" stop-color="#123c27"/><stop offset="1" stop-color="#061e16"/></linearGradient>
+ <linearGradient id="cup" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#d9e7dc"/></linearGradient>
+ <linearGradient id="yellow" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f7d827"/><stop offset="1" stop-color="#f3e95c"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="9"/></filter>
+ <g id="mark"><ellipse cx="0" cy="0" rx="55" ry="22" fill="#fff"/><ellipse cx="0" cy="0" rx="51" ry="18" fill="#243b86"/><path d="M-39 7c22-10 48-8 77-1-15 12-60 13-77 1Z" fill="#9bc42b"/><text y="5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">SOUMMAM</text></g>
+</defs>
+<path d="M17 78C118 13 213 28 319 56c125 33 252-26 422 3v296H17Z" fill="url(#field)" opacity=".96"/>
+<path d="M0 99c135-47 221-14 326 6 141 28 276-41 434-5" stroke="#c6e88b" stroke-width="3" opacity=".35"/>
+<g opacity=".12" stroke="#e1f4c7" stroke-width="7" stroke-linecap="round"><path d="M500 35l25 72m24-85 25 76m22-89 25 77M570 181l110-29m-98 58 112-29"/></g>
+<ellipse cx="410" cy="385" rx="292" ry="24" fill="#123d1d" opacity=".25" filter="url(#shadow)"/>
+<ellipse cx="410" cy="383" rx="280" ry="20" fill="#fff" opacity=".9"/>
+<!-- yogurt cup -->
+<g transform="translate(92 224) rotate(-5 72 88)">
+ <path d="M22 35h101l-11 110c-2 14-11 23-24 23H59c-13 0-22-9-24-23L22 35Z" fill="url(#cup)" stroke="#d2e7d6" stroke-width="3"/>
+ <path d="M27 65h91l-8 76H36Z" fill="url(#greenBottle)"/>
+ <path d="M13 27c33-12 94-12 119 0l-3 18c-31 12-86 12-113 0Z" fill="#f8ffff" stroke="#c9e0d1" stroke-width="3"/>
+ <use href="#mark" transform="translate(72 93) scale(.55)"/>
+ <text x="72" y="132" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="800" fill="#fff">ACTI+</text>
+ <path d="M53 149c12-17 28-17 40 0-13 12-27 12-40 0Z" fill="#e33d48"/>
+</g>
+<!-- small bottle -->
+<g transform="translate(245 163) rotate(4 74 110)">
+ <path d="M49 12h50v32l20 29v137c0 17-13 30-30 30H59c-17 0-30-13-30-30V73l20-29Z" fill="url(#greenBottle)" stroke="#c2e9c8" stroke-width="3"/>
+ <rect x="47" y="0" width="54" height="24" rx="7" fill="#f6fff8" stroke="#d9e7df" stroke-width="3"/>
+ <use href="#mark" transform="translate(74 104) scale(.58)"/>
+ <text x="74" y="154" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" font-weight="800" fill="#fff">ACTI+</text>
+ <text x="74" y="174" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="url(#yellow)">BIFIDUS ACTIF</text>
+</g>
+<!-- blue milk bottle -->
+<g transform="translate(390 82) rotate(-2 100 150)">
+ <path d="M68 17h65v40l26 39v205c0 20-15 34-35 34H64c-20 0-35-14-35-34V96l26-39V17Z" fill="url(#blueBottle)" stroke="#d7f7ff" stroke-width="4"/>
+ <rect x="66" y="0" width="68" height="30" rx="8" fill="#fff" stroke="#dcefe7" stroke-width="3"/>
+ <path d="M32 153c52 20 108 20 149 0v113c0 23-13 39-37 39H69c-23 0-37-16-37-39Z" fill="url(#greenBottle)"/>
+ <use href="#mark" transform="translate(106 189) scale(.67)"/>
+ <text x="106" y="246" text-anchor="middle" font-family="Arial,sans-serif" font-size="33" font-weight="700" fill="#fff">L'Ben</text>
+ <text x="106" y="272" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="800" fill="url(#yellow)">AU BIFIDUS ACTIF</text>
+ <g fill="#b7dc32"><circle cx="106" cy="290" r="4"/><circle cx="92" cy="280" r="3"/><circle cx="120" cy="280" r="3"/><circle cx="82" cy="269" r="2.5"/><circle cx="130" cy="269" r="2.5"/></g>
+</g>
+<!-- dark raib bottle -->
+<g transform="translate(565 103) rotate(3 85 143)">
+ <path d="M51 20h62v37l23 36v207c0 21-14 34-34 34H61c-20 0-34-13-34-34V93l24-36Z" fill="url(#darkBottle)" stroke="#c7e5c8" stroke-width="3"/>
+ <rect x="50" y="0" width="64" height="27" rx="7" fill="#fafffb" stroke="#d7e8dd" stroke-width="3"/>
+ <path d="M30 162c39 17 92 16 133 0v110c0 21-12 36-33 36H64c-21 0-34-15-34-36Z" fill="#127a35"/>
+ <use href="#mark" transform="translate(96 187) scale(.62)"/>
+ <text x="96" y="252" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="700" fill="#fff">Raïb</text>
+ <path d="M69 279h55m-46 12h38m-31 12h24" stroke="url(#yellow)" stroke-width="5" stroke-linecap="round"/>
+</g>
+<path d="M24 400c180 14 350 8 512 0 82-4 146-1 224 6" stroke="#fff" stroke-width="3" opacity=".8"/>
+</svg>
