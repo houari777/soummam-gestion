@@ -12,12 +12,13 @@ import Surveillance from './Surveillance.jsx';
 import SalesDashboard from './SalesDashboard.jsx';
 import DeliveryRoutes from './DeliveryRoutes.jsx';
 import SalesReports from './SalesReports.jsx';
+import ScannedInvoiceImport from './ScannedInvoiceImport.jsx';
 import {
   Activity, Archive, ArrowDownToLine, ArrowLeftRight, BarChart3, Bell,
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
   FileCheck2, FileText, Gauge, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingBag, ShoppingCart, Truck, Users, Wallet,
-  Warehouse, X, Languages, Milk
+  Warehouse, X, Languages, Milk, ScanLine
 } from 'lucide-react';
 
 // 'achats' or 'ventes': fixed for each installed program at build time (see vite.config.js).
@@ -31,7 +32,7 @@ const labels = {
     brandSub:'إدارة توزيع منتجات صومام', workspace:'مساحة العمل', purchases:'المشتريات والمخزون',
     sales:'المبيعات والتوزيع', mainMenu:'القائمة الرئيسية', overview:'لوحة القيادة',
     nomenclature:'الأصناف والأسعار', stocktake:'الجرد والفروقات', suppliers:'الموردون',
-    supplierInvoices:'فواتير الموردين', receiving:'استلام البضائع', stockLots:'المخزون والدفعات',
+    supplierInvoices:'فواتير الموردين', supplierScan:'استيراد فاتورة ممسوحة', receiving:'استلام البضائع', stockLots:'المخزون والدفعات',
     movements:'حركات المخزون', supplierReturns:'إرجاع إلى المورد', purchaseReports:'تقارير المشتريات',
     customers:'الزبائن', counterSales:'مبيعات المحل', orders:'الطلبيات والتحضير',
     loading:'تحميل البضائع', drivers:'السائقون والمركبات', routes:'الجولات والتوصيل',
@@ -58,7 +59,7 @@ const labels = {
     brandSub:'Gestion de distribution des produits Soummam', workspace:'ESPACE DE TRAVAIL',
     purchases:'Achats & Stock', sales:'Ventes & Distribution', mainMenu:'MENU PRINCIPAL',
     overview:'Vue générale', nomenclature:'Articles & tarifs', stocktake:'Inventaire & écarts',
-    suppliers:'Fournisseurs', supplierInvoices:'Factures fournisseurs', receiving:'Réceptions',
+    suppliers:'Fournisseurs', supplierInvoices:'Factures fournisseurs', supplierScan:'Import facture scannée', receiving:'Réceptions',
     stockLots:'Stock & lots', movements:'Mouvements de stock', supplierReturns:'Retours fournisseurs',
     purchaseReports:'Rapports achats', customers:'Clients', counterSales:'Ventes comptoir',
     orders:'Commandes & préparation', loading:'Chargements', drivers:'Chauffeurs & véhicules',
@@ -87,7 +88,7 @@ const labels = {
 const workspaces = {
   achats: { modules: [
     ['overview','LayoutDashboard'],['nomenclature','ClipboardList'],['stocktake','ClipboardList'],
-    ['suppliers','Building2'],['supplierInvoices','FileText'],['receiving','ArrowDownToLine'],
+    ['suppliers','Building2'],['supplierInvoices','FileText'],['supplierScan','ScanLine'],['receiving','ArrowDownToLine'],
     ['stockLots','Warehouse'],['movements','ArrowLeftRight'],['supplierReturns','ArrowLeftRight'],
     ['purchaseReports','BarChart3']
   ]},
@@ -98,7 +99,7 @@ const workspaces = {
     ['customerReturns','ArrowLeftRight'],['whatsapp','Bell'],['surveillance','Activity'],['reports','BarChart3']
   ]}
 };
-const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity};
+const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ScanLine};
 const stats = [{key:'articles',value:'—',note:'enterData',icon:Boxes},{key:'dailyOps',value:'—',note:'noData',icon:ShoppingBag},{key:'availableStock',value:'—',note:'localBase',icon:Warehouse},{key:'alerts',value:'0',note:'noAlerts',icon:CheckCircle2}];
 
 // Every workspace module renders through its own Arabic/French language boundary.
@@ -118,6 +119,7 @@ export default function App() {
   const moduleMap={
     nomenclature:<Nomenclature language={language}/>, movements:<StockMovements language={language}/>, stocktake:<Stocktake language={language}/>,
     supplierReturns:<SupplierReturns language={language}/>, supplierInvoices:<Purchases language={language} mode="Factures fournisseurs"/>,
+    supplierScan:<ScannedInvoiceImport language={language}/>,
     receiving:<Purchases language={language} mode="Réceptions"/>,stockLots:<Purchases language={language} mode="Stock & lots"/>,
     orders:<SalesDispatch language={language} mode="Commandes & préparation"/>,loading:<SalesDispatch language={language} mode="Chargements"/>,
     drivers:<SalesDispatch language={language} mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes language={language}/>,
