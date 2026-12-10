@@ -18,7 +18,7 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   const status = store.getStatus();
   assert.equal(status.engine, 'sqlite');
   assert.equal(status.connected, true);
-  assert.equal(status.schemaVersion, 11);
+  assert.equal(status.schemaVersion, 12);
   assert.equal(status.workstationRole, 'unconfigured');
   assert.equal(status.pendingEvents, 0);
   assert.equal(status.openConflicts, 0);
@@ -27,6 +27,8 @@ test('creates an independent SQLite database and initializes sync ledgers', t =>
   for (const table of ['app_kv_store','app_meta','audit_log','sync_outbox','sync_inbox','sync_peers','sync_conflicts']) {
     assert.ok(tables.includes(table), 'missing table: ' + table);
   }
+  const documentColumns = store.db.prepare('PRAGMA table_info(inventory_documents)').all().map(row => row.name);
+  assert.ok(documentColumns.includes('allocation_policy'));
 });
 
 test('outbox prevents duplicate origin sequence numbers', t => {
