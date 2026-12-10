@@ -709,3 +709,16 @@ body{background:radial-gradient(ellipse at 82% 0%,#e8f6e6 0,transparent 34%),lin
  .wa-unknown-lines>div{flex-direction:column;gap:3px}
  .wa-inbound-confirm{align-items:stretch;flex-direction:column}
 }
+
+
+/* Dispatch orders: approved product and price fields stay read-only */
+.dispatch-line input[readonly]{
+  background:#f4faf1!important;color:#315d39!important;
+  border-color:#d6e8cf!important;font-weight:650
+}
+.dispatch-line input[list]{
+  border-color:#b8d9ac!important;background:#fff!important
+}
+.dispatch-line input:focus{
+  border-color:#61ad6b!important;box-shadow:0 0 0 3px rgba(31,145,52,.12)!important
+}
