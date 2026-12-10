@@ -19,7 +19,7 @@ export default function StockMovements({language='ar'}){
   const [form,setForm]=useState({code:'',quantity:'1',reason:'Préparation commande',document:'',date:today(),notes:''});
   const [notice,setNotice]=useState('Les sorties sont manuelles et traçables. Le stock de ce poste reste indépendant de l’autre ordinateur.');
   const visibleLots=dbLots||lots;
-  const visibleMovements=dbMovements?dbMovements.map(m=>({id:m.movementId,date:String(m.occurredAt||'').slice(0,10),name:m.name,code:m.code,quantity:m.quantity,reason:m.reason||m.movementType,document:m.documentNumber,policy:'—',allocations:[{lotId:m.movementId,lot:m.lotNumber,quantity:m.quantity,expiry:m.expiryDate||''}]})):movements;
+  const visibleMovements=dbMovements?dbMovements.map(m=>({id:m.movementId,date:String(m.occurredAt||'').slice(0,10),name:m.name,code:m.code,quantity:m.quantity,reason:m.reason||m.movementType,document:m.documentNumber,policy:m.allocationPolicy||'—',allocations:[{lotId:m.movementId,lot:m.lotNumber,quantity:m.quantity,expiry:m.expiryDate||''}]})):movements;
   const products=useMemo(()=>[...new Map(visibleLots.map(l=>[l.code,{code:l.code,name:l.name,unit:l.unit||'Carton'}])).values()], [visibleLots]);
   const available=dbBalances?dbBalances.reduce((s,l)=>s+Math.max(0,Number(l.available)||0),0):lots.reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
   const lowLots=visibleLots.filter(l=>Number(l.remaining)>0&&Number(l.remaining)<=5);
