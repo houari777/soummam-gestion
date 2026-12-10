@@ -1,6 +1,7 @@
 // Shared printing helpers for delivery notes, invoices and route sheets.
 // Every value that comes from user data is escaped before it is written into the print window.
 import JsBarcode from 'jsbarcode';
+import { amountInWordsDZD } from './amountWords.js';
 
 export const money = n => Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' DA';
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,32 +22,47 @@ export const blNumber = order => order.deliveryNote || 'BL-' + order.number;
 export const invoiceNumberFor = order => 'FAC-' + order.number;
 
 const baseStyle = `
-  body{font-family:Arial,sans-serif;color:#202b24;margin:0;padding:28px}
+  body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;color:#1f2f22;margin:0;padding:28px}
   .page{page-break-after:always;min-height:95vh}
   .page:last-child{page-break-after:auto}
-  header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #315a40;padding-bottom:14px}
-  h1{font-size:22px;color:#315a40;margin:0}
+  header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #218c1d;padding-bottom:14px}
+  h1{font-size:22px;color:#273884;margin:0}
+  h2{color:#218c1d;margin:0}
   small{color:#66756b}
   .meta{margin:20px 0;line-height:1.8;font-size:13px}
   table{width:100%;border-collapse:collapse;margin-top:18px}
-  th,td{border:1px solid #d6dfd6;padding:8px;text-align:left;font-size:12px}
-  th{background:#edf3eb}
-  .total{text-align:right;font-size:17px;font-weight:bold;margin-top:18px}
+  th,td{border:1px solid #d3e0cd;padding:8px;text-align:left;font-size:12px}
+  th{background:#faf8ec}
+  .total{text-align:right;font-size:17px;font-weight:bold;margin-top:18px;color:#24412c}
+  .words{font-size:12px;margin-top:12px;color:#4d6150}
   .sign{display:flex;justify-content:space-between;margin-top:60px;font-size:12px}
   .bc{margin-top:18px;text-align:right}
   @media print{body{padding:0}}
 `;
 
-function pageShell(title, body) {
+function pageShell(body) {
   return '<section class="page">' + body + '</section>';
+}
+
+// Tax identity lines for a professional customer (RC, NIF, NIS, AI). Consumers only show their name.
+function identityLines(customer) {
+  if (!customer) return '';
+  if (!customer.pro) return '<b>Type :</b> consommateur final<br>';
+  const parts = [
+    customer.rc && 'RC ' + customer.rc,
+    customer.nif && 'NIF ' + customer.nif,
+    customer.nis && 'NIS ' + customer.nis,
+    customer.ai && 'AI ' + customer.ai
+  ].filter(Boolean);
+  return '<b>Identifiants :</b> ' + esc(parts.join(' · ') || 'à compléter') + '<br>';
 }
 
 export function deliveryNoteBody(order, customer) {
   const number = blNumber(order);
   const rows = (order.lines || []).map(l =>
     '<tr><td>' + esc(l.code) + '</td><td>' + esc(l.name) + '</td><td>' + esc(l.quantity) + '</td></tr>').join('');
-  return pageShell('BL', `
-    <header><div><h2>SOUMMAM GESTION</h2><small>Bon de livraison</small></div><div><h1>BON DE LIVRAISON</h1><b>${esc(number)}</b></div></header>
+  return pageShell(`
+    <header><div><h2>SOUMMAM</h2><small>Bon de livraison</small></div><div><h1>BON DE LIVRAISON</h1><b>${esc(number)}</b></div></header>
     <div class="meta"><b>Client :</b> ${esc(customer?.name || '—')}<br><b>Adresse :</b> ${esc(customer?.address || '—')}<br><b>Téléphone :</b> ${esc(customer?.phone || '—')}<br><b>Commande :</b> ${esc(order.number)} · <b>Date :</b> ${esc(order.date)}</div>
     <table><thead><tr><th>Code</th><th>Désignation</th><th>Quantité</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="bc">${barcodeSvg(number)}</div>
@@ -56,11 +72,18 @@ export function deliveryNoteBody(order, customer) {
 export function invoiceBody(invoice, customer) {
   const rows = (invoice.lines || []).map(l =>
     '<tr><td>' + esc(l.code) + '</td><td>' + esc(l.name) + '</td><td>' + esc(l.quantity) + '</td><td>' + money(l.price) + '</td><td>' + money(Number(l.quantity) * Number(l.price)) + '</td></tr>').join('');
-  return pageShell('FACTURE', `
-    <header><div><h2>SOUMMAM GESTION</h2><small>Document commercial</small></div><div><h1>FACTURE</h1><b>${esc(invoice.number)}</b></div></header>
-    <div class="meta"><b>Client :</b> ${esc(customer?.name || '—')}<br><b>Adresse :</b> ${esc(customer?.address || '—')}<br><b>Téléphone :</b> ${esc(customer?.phone || '—')}<br><b>Date :</b> ${esc(invoice.date)}</div>
-    <table><thead><tr><th>Code</th><th>Désignation</th><th>Quantité</th><th>Prix unitaire</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>
+  let words = '';
+  try {
+    words = amountInWordsDZD(invoice.total);
+  } catch {
+    words = '';
+  }
+  return pageShell(`
+    <header><div><h2>SOUMMAM</h2><small>Document commercial</small></div><div><h1>FACTURE</h1><b>${esc(invoice.number)}</b></div></header>
+    <div class="meta"><b>Client :</b> ${esc(customer?.name || '—')}<br>${identityLines(customer)}<b>Adresse :</b> ${esc(customer?.address || '—')}<br><b>Téléphone :</b> ${esc(customer?.phone || '—')}<br><b>Date :</b> ${esc(invoice.date)}</div>
+    <table><thead><tr><th>Code</th><th>Désignation</th><th>Quantité</th><th>Prix unitaire HT</th><th>Total HT</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="total">Total TTC : ${money(invoice.total)}</div>
+    ${words ? '<div class="words">' + esc(words) + '</div>' : ''}
     <div class="bc">${barcodeSvg(invoice.number)}</div>
     <div class="sign"><span>Signature client</span><span>Cachet et signature</span></div>`);
 }
