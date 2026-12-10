@@ -1,17 +1,24 @@
 import { useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
+import { readKey, writeKeys, isCorrupted, localDay, roundQty } from './storage.js';
 import { RotateCcw, Save, FileText, AlertTriangle, Package } from 'lucide-react';
-const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-const today = () => new Date().toISOString().slice(0, 10);
+
 const money = n => Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' DA';
 
+const LOTS_KEY = 'soummam-stock-lots-v1';
+const MOVES_KEY = 'soummam-stock-movements-v1';
+const RETURNS_KEY = 'soummam-supplier-returns-v1';
+const INVOICES_KEY = 'soummam-purchase-invoices-v1';
+const SUPPLIERS_KEY = 'soummam-suppliers-v1';
+
 export default function SupplierReturns({language='ar'}) {
-  const [invoices] = useState(() => read('soummam-purchase-invoices-v1', []));
-  const [suppliers] = useState(() => read('soummam-suppliers-v1', []));
-  const [lots, setLots] = useState(() => read('soummam-stock-lots-v1', []));
-  const [returns, setReturns] = useState(() => read('soummam-supplier-returns-v1', []));
+  const [invoices, setInvoices] = useState(() => readKey(INVOICES_KEY, []));
+  const [suppliers] = useState(() => readKey(SUPPLIERS_KEY, []));
+  const [lots, setLots] = useState(() => readKey(LOTS_KEY, []));
+  const [movements, setMovements] = useState(() => readKey(MOVES_KEY, []));
+  const [returns, setReturns] = useState(() => readKey(RETURNS_KEY, []));
   const [invoiceId, setInvoiceId] = useState('');
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(localDay());
   const [reason, setReason] = useState('Produit endommagé');
   const [document, setDocument] = useState('');
   const [notes, setNotes] = useState('');
@@ -24,42 +31,41 @@ export default function SupplierReturns({language='ar'}) {
   const lines = invoiceLots.map(l => ({ ...l, quantity: quantities[l.id] ?? '0' }));
   const total = lines.reduce((sum, l) => sum + Number(l.quantity || 0) * Number(l.unitPrice || 0), 0);
 
-  const persist = (key, value, setter) => {
-    try { localStorage.setItem(key, JSON.stringify(value)); setter(value); return true; }
-    catch { setNotice('تعذر حفظ العملية. تحقق من مساحة التخزين ثم أعد المحاولة.'); return false; }
-  };
   const chooseInvoice = id => { setInvoiceId(id); setQuantities({}); setDocument(''); setNotes(''); };
 
   const save = () => {
+    if (isCorrupted(LOTS_KEY) || isCorrupted(MOVES_KEY) || isCorrupted(RETURNS_KEY)) {
+      setNotice('بيانات المخزون أو الإرجاعات تالفة على هذا الجهاز. لم يتم حفظ شيء. راجع الدعم التقني.');
+      return;
+    }
     if (!selected || selected.status !== 'Réceptionnée') { setNotice('يجب اختيار فاتورة مورد تم استلامها فعلياً.'); return; }
     if (!document.trim()) { setNotice('أدخل رقم وثيقة الإرجاع أو محضر التسليم.'); return; }
     const valid = lines.filter(l => Number(l.quantity) > 0);
     if (!valid.length) { setNotice('أدخل كمية واحدة على الأقل للإرجاع.'); return; }
-    if (valid.some(l => !Number.isFinite(Number(l.quantity)) || Number(l.quantity) > Number(l.remaining))) { setNotice('إحدى الكميات تتجاوز المتبقي في الدفعة. لم يتم تعديل المخزون.'); return; }
+    if (valid.some(l => !Number.isFinite(Number(l.quantity)) || Number(l.quantity) > Number(l.remaining))) {
+      setNotice('إحدى الكميات تتجاوز المتبقي في الدفعة. لم يتم تعديل المخزون.');
+      return;
+    }
 
     const id = Date.now(), number = 'RFS-' + String(id).slice(-8);
-    const allocations = valid.map(l => ({ lotId: l.id, code: l.code, name: l.name, lot: l.lot || '—', expiry: l.expiry || '', quantity: Number(l.quantity), unit: l.unit || 'Carton', unitPrice: Number(l.unitPrice) || 0 }));
-    const nextLots = lots.map(l => { const line = allocations.find(a => a.lotId === l.id); return line ? { ...l, remaining: Number(l.remaining) - line.quantity } : l; });
+    const allocations = valid.map(l => ({ lotId: l.id, code: l.code, name: l.name, lot: l.lot || '—', expiry: l.expiry || '', quantity: roundQty(l.quantity), unit: l.unit || 'Carton', unitPrice: Number(l.unitPrice) || 0 }));
+    const nextLots = lots.map(l => {
+      const line = allocations.find(a => a.lotId === l.id);
+      return line ? { ...l, remaining: roundQty(Number(l.remaining) - line.quantity) } : l;
+    });
     const record = { id, number, date, invoiceId: selected.id, invoiceNumber: selected.number, supplierId: selected.supplierId, supplierName: supplier(selected.supplierId)?.name || '—', reason, document: document.trim(), notes, allocations, total, status: 'Enregistré', createdAt: new Date().toISOString() };
-    const movement = { id: id + 1, type: 'RETOUR_FOURNISSEUR', code: 'MULTI', name: 'Retour fournisseur ' + number, quantity: allocations.reduce((s, a) => s + a.quantity, 0), reason, document: document.trim(), date, notes, policy: 'LOT DIRECT', allocations: allocations.map(a => ({ ...a, quantity: -a.quantity })), createdAt: new Date().toISOString() };
-    const oldMovements = read('soummam-stock-movements-v1', []);
-    const writes = [
-      ['soummam-stock-lots-v1', nextLots],
-      ['soummam-supplier-returns-v1', [record, ...returns]],
-      ['soummam-stock-movements-v1', [movement, ...oldMovements]]
-    ];
-    const previous = writes.map(([key]) => [key, localStorage.getItem(key)]);
-    try {
-      for (const [key, value] of writes) localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      for (const [key, value] of previous) {
-        try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch {}
-      }
-      setNotice('تعذر حفظ العملية بالكامل. تم التراجع عن التغييرات المحلية؛ تحقق من مساحة التخزين.');
+    const movement = { id: id + 1, type: 'RETOUR_FOURNISSEUR', code: 'MULTI', name: 'Retour fournisseur ' + number, quantity: roundQty(allocations.reduce((s, a) => s + a.quantity, 0)), reason, document: document.trim(), date, notes, policy: 'LOT DIRECT', allocations: allocations.map(a => ({ ...a, quantity: -a.quantity })), createdAt: new Date().toISOString() };
+    const nextReturns = [record, ...returns];
+    const nextMovements = [movement, ...movements];
+
+    // Lots, movements and the return record are saved together; on failure nothing changes.
+    if (!writeKeys([[LOTS_KEY, nextLots], [MOVES_KEY, nextMovements], [RETURNS_KEY, nextReturns]])) {
+      setNotice('تعذر حفظ العملية بالكامل. لم يتغير المخزون؛ تحقق من مساحة التخزين.');
       return;
     }
     setLots(nextLots);
-    setReturns([record, ...returns]);
+    setMovements(nextMovements);
+    setReturns(nextReturns);
     setQuantities({}); setDocument(''); setNotes('');
     setNotice('تم تسجيل ' + number + ' وتخفيض الكميات من الدفعات المحددة. القيمة تقديرية ولا تُسجل كتسوية مالية للمورد.');
   };
