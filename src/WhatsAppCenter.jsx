@@ -128,10 +128,7 @@ export default function WhatsAppCenter({language:uiLanguage='ar'}){
    <div className="purchase-list-head"><h3><ScanSearch size={17}/> استقبال طلبية من رسالة WhatsApp</h3><span className="purchase-status checked">{catalog.length} منتجات مسعّرة</span></div>
    <p className="purchase-footnote">الصق نص الرسالة الواردة هنا. يحلل النظام السطور الواضحة فقط باستعمال كتالوج الإدارة والأسعار المعتمدة. الأسطر غير المفهومة تبقى للمراجعة؛ لا يتم إنشاء طلبية حتى تؤكد الزبون وكل المواد.</p>
    <label className="wa-inbound-label">نص الرسالة المنسوخ من WhatsApp
-    <textarea rows="5" value={incomingText} onChange={e=>{setIncomingText(e.target.value);setParsedIncoming(null);}} placeholder={'مثال:
-2 lait 1L
-12 yaourt nature 125g
-أو: ٢ حليب 1 لتر'} />
+    <textarea rows="5" value={incomingText} onChange={e=>{setIncomingText(e.target.value);setParsedIncoming(null);}} placeholder="مثال: 2 lait 1L · 12 yaourt nature 125g · ٢ حليب 1 لتر" />
    </label>
    <div className="purchase-actions"><button type="button" className="purchase-primary" disabled={!catalog.length||!incomingText.trim()} onClick={parseInboundMessage}><ScanSearch size={15}/> تحليل الرسالة ومطابقة المنتجات</button><span className="purchase-footnote">{catalog.length?'كتالوج الإدارة متوفر على جهاز المبيعات.':'لا توجد قائمة منتجات مسعّرة. زامن جهاز المبيعات أولاً.'}</span></div>
    {parsedIncoming&&<div className="wa-parse-results">
