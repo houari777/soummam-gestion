@@ -13,6 +13,7 @@
     "dist:ventes": "node scripts/build-postes.mjs ventes"
   },
   "dependencies": {
+    "jsbarcode": "^3.11.6",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
