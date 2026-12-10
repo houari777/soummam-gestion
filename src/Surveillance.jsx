@@ -1,24 +1,33 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
+import {readKey,writeKeys,isCorrupted} from './storage.js';
 import {Camera, ShieldCheck, WifiOff, Settings2, ExternalLink, Plus, Save, AlertTriangle, ClipboardList, CircleHelp} from 'lucide-react';
 
 const KEY='soummam-surveillance-config-v1';
 const EVENT_KEY='soummam-surveillance-events-v1';
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const initialCameras=()=>Array.from({length:8},(_,i)=>({id:i+1,name:'Caméra '+String(i+1).padStart(2,'0'),zone:['Entrée principale','Zone de vente','Caisse','Réserve','Réception marchandises','Dépôt','Parking','Sortie / quai'][i],enabled:true}));
 const initialConfig={dvrBrand:'Inconnue',dvrModel:'Non identifié',dvrIp:'',webPort:'',protocol:'unknown',channels:'8',notes:'8 caméras analogiques déclarées. DVR à identifier.'};
 const eventTypes=['Mouvement inhabituel','Ouverture / fermeture','Accès zone stock','Incident caisse','Réception / expédition','Vérification vidéo','Autre'];
+
 export default function Surveillance({language='ar'}){
- const [config,setConfig]=useState(()=>({...initialConfig,...read(KEY,{})}));
- const [cameras,setCameras]=useState(()=>{const saved=read(KEY,{}).cameras;return Array.isArray(saved)&&saved.length?saved:initialCameras()});
- const [events,setEvents]=useState(()=>read(EVENT_KEY,[]));
+ const stored=readKey(KEY,{});
+ const [config,setConfig]=useState(()=>({...initialConfig,...stored}));
+ const [cameras,setCameras]=useState(()=>Array.isArray(stored.cameras)&&stored.cameras.length?stored.cameras:initialCameras());
+ const [events,setEvents]=useState(()=>readKey(EVENT_KEY,[]));
  const [eventForm,setEventForm]=useState({cameraId:'1',type:eventTypes[0],date:new Date().toISOString().slice(0,16),description:'',action:'À vérifier'});
  const [notice,setNotice]=useState('Configuration initiale : 8 caméras analogiques. Le modèle du DVR reste à identifier.');
  const [eventFilter,setEventFilter]=useState('كل الحالات');
+
+ const corrupted=()=>isCorrupted(KEY)||isCorrupted(EVENT_KEY);
+
  const save=()=>{
-  try{localStorage.setItem(KEY,JSON.stringify({...config,cameras}));setNotice('Configuration locale enregistrée sur ce poste. Les mots de passe ne sont pas enregistrés.')}
-  catch{setNotice('Impossible d’enregistrer la configuration locale.')}
+  if(corrupted()){setNotice('بيانات المراقبة تالفة على هذا الجهاز. لم يتم حفظ شيء. راجع الدعم التقني.');return}
+  // Passwords are never part of this configuration.
+  const {password,...safe}=config;
+  if(!writeKeys([[KEY,{...safe,cameras}]])){setNotice('تعذر حفظ الإعدادات. لم يتغير شيء.');return}
+  setNotice('تم حفظ الإعدادات محلياً على هذا الجهاز. لا تُحفظ كلمات المرور.');
  };
+
  const updateCamera=(id,field,value)=>setCameras(rows=>rows.map(c=>c.id===id?{...c,[field]:value}:c));
  const dvrUrl=useMemo(()=>{
   const host=config.dvrIp.trim();
@@ -30,15 +39,29 @@ export default function Surveillance({language='ar'}){
   if(!dvrUrl){setNotice('أدخل عنوان IP الخاص بجهاز DVR أولاً.');return}
   window.open(dvrUrl,'_blank','noopener,noreferrer');
  };
+
+ const saveEvents=next=>{
+  if(corrupted()){setNotice('بيانات المراقبة تالفة على هذا الجهاز. لم يتم حفظ شيء. راجع الدعم التقني.');return false}
+  if(!writeKeys([[EVENT_KEY,next]])){setNotice('تعذر حفظ سجل الملاحظات. لم يتغير شيء.');return false}
+  setEvents(next);
+  return true;
+ };
+
  const addEvent=e=>{
   e.preventDefault();
   if(!eventForm.description.trim()){setNotice('اكتب وصفاً مختصراً للحادثة أو الملاحظة.');return}
   const camera=cameras.find(c=>String(c.id)===String(eventForm.cameraId));
   const entry={...eventForm,id:Date.now(),cameraName:camera?.name||'غير محددة',createdAt:new Date().toISOString()};
-  const next=[entry,...events];
-  try{localStorage.setItem(EVENT_KEY,JSON.stringify(next));setEvents(next);setEventForm(v=>({...v,description:''}));setNotice('تم تسجيل الملاحظة محلياً. يجب مراجعة التسجيل يدوياً من DVR.')}
-  catch{setNotice('تعذر حفظ سجل الملاحظات.')}
+  if(saveEvents([entry,...events])){
+   setEventForm(v=>({...v,description:''}));
+   setNotice('تم تسجيل الملاحظة محلياً. يجب مراجعة التسجيل يدوياً من DVR.');
+  }
  };
+
+ const changeAction=(id,action)=>{
+  saveEvents(events.map(x=>x.id===id?{...x,action}:x));
+ };
+
  const filteredEvents=events.filter(e=>eventFilter==='كل الحالات'||e.action===eventFilter);
  return <LanguageBoundary language={language}><div className="surv-wrap">
   <div className="surv-notice"><AlertTriangle size={16}/><span>{notice}</span></div>
@@ -85,7 +108,7 @@ export default function Surveillance({language='ar'}){
     <button className="purchase-primary"><Plus size={14}/> تسجيل الملاحظة</button>
    </form>
    <div className="surv-filter"><span>سجل الملاحظات ({filteredEvents.length})</span><select value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option>كل الحالات</option><option>À vérifier</option><option>Vérifié</option><option>Sans suite</option></select></div>
-   {!filteredEvents.length?<p className="purchase-empty">لا توجد ملاحظات مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>القناة</th><th>النوع</th><th>الوصف</th><th>الإجراء</th></tr></thead><tbody>{filteredEvents.map(e=><tr key={e.id}><td>{e.date?.replace('T',' ')}</td><td>{e.cameraName}</td><td>{e.type}</td><td>{e.description}</td><td><select value={e.action} onChange={ev=>{const next=events.map(x=>x.id===e.id?{...x,action:ev.target.value}:x);setEvents(next);localStorage.setItem(EVENT_KEY,JSON.stringify(next));}}><option>À vérifier</option><option>Vérifié</option><option>Sans suite</option></select></td></tr>)}</tbody></table></div>}
+   {!filteredEvents.length?<p className="purchase-empty">لا توجد ملاحظات مسجلة.</p>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>التاريخ</th><th>القناة</th><th>النوع</th><th>الوصف</th><th>الإجراء</th></tr></thead><tbody>{filteredEvents.map(e=><tr key={e.id}><td>{e.date?.replace('T',' ')}</td><td>{e.cameraName}</td><td>{e.type}</td><td>{e.description}</td><td><select value={e.action} onChange={ev=>changeAction(e.id,ev.target.value)}><option>À vérifier</option><option>Vérifié</option><option>Sans suite</option></select></td></tr>)}</tbody></table></div>}
   </section>
   <div className="purchase-footnote">البرنامج حالياً يسجل إعدادات وملاحظات يدوية فقط. لا يسجل الفيديو ولا يكتشف الحركة ولا يرسل تنبيهات تلقائية. لا تفتح منافذ DVR مباشرة على الإنترنت؛ استخدم شبكة محلية أو VPN آمن، وغيّر كلمة المرور الافتراضية.</div>
  </div></LanguageBoundary>;
