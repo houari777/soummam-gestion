@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {Plus,Trash2,Save,ClipboardList,Truck,PackageCheck,FileDown,CheckCircle2,AlertTriangle} from 'lucide-react';
+import {findSalesCatalogProduct,normalizeSalesCatalog,prepareCounterSaleLines} from './sales-catalog.js';
 const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
 const today=()=>new Date().toISOString().slice(0,10);
 const money=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' DA';
@@ -10,7 +11,7 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const [customers,setCustomers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [vehicles,setVehicles]=useState(()=>read('soummam-sales-vehicles-v1',[]));
  const [drivers,setDrivers]=useState(()=>read('soummam-sales-drivers-v1',[]));
- const [products,setProducts]=useState(()=>read('soummam-shared-catalog-v1',[]));
+ const [products,setProducts]=useState(()=>normalizeSalesCatalog(read('soummam-shared-catalog-v1',[])));
  const [stockAvailability,setStockAvailability]=useState(()=>read('soummam-shared-stock-v1',[]));
  const [form,setForm]=useState({number:'',date:today(),customerId:'',notes:''});
  const [lines,setLines]=useState([blankLine()]);
@@ -22,24 +23,24 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const [search,setSearch]=useState('');
  const persist=(key,value,setter)=>{setter(value);try{localStorage.setItem(key,JSON.stringify(value));setNotice('تم الحفظ على هذا الحاسوب.')}catch{setNotice('تعذر الحفظ المحلي.')}};
  const customer=id=>customers.find(c=>String(c.id)===String(id));
- const total=lines.reduce((s,l)=>s+(Number(l.quantity)||0)*(Number(l.price)||0),0);
+ const productForCode=code=>findSalesCatalogProduct(products,code);
+ const total=lines.reduce((s,l)=>s+(Number(l.quantity)||0)*(productForCode(l.code)?.salePrice||0),0);
  useEffect(()=>{
   const unsubscribe=window.soummamDesktop?.sync?.onProjectionUpdated?.(({targetKey,value})=>{
    try{
     const parsed=value===null?[]:JSON.parse(value);
-    if(targetKey==='soummam-shared-catalog-v1'&&Array.isArray(parsed))setProducts(parsed);
+    if(targetKey==='soummam-shared-catalog-v1'&&Array.isArray(parsed))setProducts(normalizeSalesCatalog(parsed));
     if(targetKey==='soummam-shared-stock-v1'&&Array.isArray(parsed))setStockAvailability(parsed);
    }catch(error){console.error('[SOUMMAM] Invalid synchronized sales projection:',error)}
   });
   return ()=>unsubscribe?.();
  },[]);
- const productForCode=code=>products.find(p=>String(p.code).toLowerCase()===String(code).trim().toLowerCase()||(p.barcode&&String(p.barcode)===String(code).trim()));
  const availableForCode=code=>Number(stockAvailability.find(item=>item.code===code)?.available||0);
  const updateLine=(i,k,v)=>setLines(rows=>rows.map((r,j)=>{
   if(j!==i)return r;
   if(k==='code'){
    const product=productForCode(v);
-   return product?{...r,code:v,name:product.name,price:Number(product.salePrice)>0?String(product.salePrice):r.price}:{...r,code:v};
+   return product?{...r,code:product.code,name:product.name,price:String(product.salePrice)}:{...r,code:v,name:'',price:''};
   }
   return {...r,[k]:v};
  }));
@@ -47,8 +48,12 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
  const addVehicle=e=>{e.preventDefault();if(!vehicleForm.registration.trim())return;persist('soummam-sales-vehicles-v1',[...vehicles,{...vehicleForm,id:Date.now()}],setVehicles);setVehicleForm({registration:'',label:''})};
  const addDriver=e=>{e.preventDefault();if(!driverForm.name.trim())return;persist('soummam-sales-drivers-v1',[...drivers,{...driverForm,id:Date.now()}],setDrivers);setDriverForm({name:'',phone:''})};
  const saveOrder=()=>{
-  if(!form.number.trim()||!form.customerId||!lines.length||lines.some(l=>!l.code.trim()||!l.name.trim()||Number(l.quantity)<=0||Number(l.price)<0)){setNotice('أدخل رقم الطلب والزبون، وأكمل رمز واسم وكمية وسعر كل مادة.');return}
-  const order={id:Date.now(),...form,lines:lines.map(l=>({...l,quantity:Number(l.quantity),price:Number(l.price)})),total,status:'À préparer',createdAt:new Date().toISOString()};
+  if(!form.number.trim()||!form.customerId){setNotice('أدخل رقم الطلبية واختر الزبون.');return}
+  let approvedLines;
+  try{approvedLines=prepareCounterSaleLines(lines,products)}
+  catch(error){setNotice('تم رفض الطلبية: '+String(error?.message||error));return}
+  const approvedTotal=approvedLines.reduce((sum,line)=>sum+line.quantity*line.price,0);
+  const order={id:Date.now(),...form,lines:approvedLines,total:approvedTotal,status:'À préparer',createdAt:new Date().toISOString(),source:'manual'};
   persist('soummam-sales-orders-v1',[order,...orders],setOrders);
   setForm({number:'',date:today(),customerId:'',notes:''});setLines([blankLine()]);
  };
@@ -85,6 +90,7 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
   </section>:null}
   {!isFleet&&!isLoads?<section className="purchase-panel">
    <h3><Plus size={17}/> إنشاء طلبية زبون</h3>
+   <div className="purchase-notice"><CheckCircle2 size={16}/><span>الاسم والسعر يؤخذان من كتالوج الإدارة المتزامن. لا يمكن إضافة مادة غير مسعّرة أو تغيير سعرها من جهاز المبيعات. لا يتم خصم المخزون هنا.</span></div>
    <div className="dispatch-form dispatch-order-head">
     <label>رقم الطلبية<input value={form.number} onChange={e=>setForm({...form,number:e.target.value})} placeholder="CMD-2026-001"/></label>
     <label>التاريخ<input type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></label>
@@ -92,9 +98,9 @@ export default function SalesDispatch({mode='Commandes & préparation',language=
     <button className="purchase-secondary" onClick={()=>setShowCustomer(v=>!v)}><Plus size={14}/> زبون جديد</button>
    </div>
    {showCustomer&&<form className="dispatch-form dispatch-customer-form" onSubmit={addCustomer}><input required placeholder="اسم الزبون" value={customerForm.name} onChange={e=>setCustomerForm({...customerForm,name:e.target.value})}/><input placeholder="الهاتف" value={customerForm.phone} onChange={e=>setCustomerForm({...customerForm,phone:e.target.value})}/><input placeholder="العنوان" value={customerForm.address} onChange={e=>setCustomerForm({...customerForm,address:e.target.value})}/><button className="purchase-primary">حفظ الزبون</button></form>}
-   <h4>مواد الطلبية</h4><datalist id="soummam-sales-product-codes">{products.map(product=><option key={product.id||product.code} value={product.code}>{product.name}</option>)}</datalist><div className="dispatch-lines-head"><span>Code article</span><span>Désignation</span><span>Qté</span><span>Prix unitaire DA</span><span></span></div>
-   {lines.map((l,i)=><div className="dispatch-line" key={i}><input list="soummam-sales-product-codes" placeholder="Code" value={l.code} title={productForCode(l.code)?("Disponible : "+availableForCode(productForCode(l.code).code)):""} onChange={e=>updateLine(i,'code',e.target.value)}/><input placeholder="اسم المنتج" value={l.name} onChange={e=>updateLine(i,'name',e.target.value)}/><input type="number" min="0.01" step="0.01" value={l.quantity} onChange={e=>updateLine(i,'quantity',e.target.value)}/><input type="number" min="0" step="0.01" value={l.price} onChange={e=>updateLine(i,'price',e.target.value)}/><button className="purchase-delete" onClick={()=>setLines(rows=>rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>)}
-   <div className="purchase-line-footer"><button className="purchase-secondary" onClick={()=>setLines(rows=>[...rows,blankLine()])}><Plus size={14}/> إضافة مادة</button><b>المجموع: {money(total)}</b><button className="purchase-primary" onClick={saveOrder}><Save size={14}/> حفظ الطلبية</button></div>
+   <h4>مواد الطلبية</h4><datalist id="soummam-sales-product-codes">{products.flatMap(product=>[<option key={product.code} value={product.code}>{product.name}</option>,product.barcode?<option key={product.barcode} value={product.barcode}>{product.name}</option>:null])}</datalist><div className="dispatch-lines-head"><span>Code / barre</span><span>Désignation approuvée</span><span>Qté</span><span>Prix approuvé DA</span><span></span></div>
+   {lines.map((l,i)=><div className="dispatch-line" key={i}><input list="soummam-sales-product-codes" placeholder="Code" value={l.code} title={productForCode(l.code)?("Disponible : "+availableForCode(productForCode(l.code).code)):""} onChange={e=>updateLine(i,'code',e.target.value)}/><input placeholder="اسم المنتج من الكتالوج" value={l.name} readOnly/><input type="number" min="0.01" step="0.01" value={l.quantity} onChange={e=>updateLine(i,'quantity',e.target.value)}/><input type="number" value={l.price} readOnly/><button className="purchase-delete" onClick={()=>setLines(rows=>rows.filter((_,j)=>j!==i))}><Trash2 size={14}/></button></div>)}
+   <div className="purchase-line-footer"><button className="purchase-secondary" onClick={()=>setLines(rows=>[...rows,blankLine()])}><Plus size={14}/> إضافة مادة</button><b>المجموع: {money(total)}</b><button className="purchase-primary" disabled={!products.length||!form.number.trim()||!form.customerId} onClick={saveOrder}><Save size={14}/> حفظ الطلبية</button></div>
   </section>:null}
   <section className="purchase-panel">
    <div className="purchase-list-head"><h3>{isLoads?'الطلبيات الجاهزة للتحميل':'سجل الطلبيات'}</h3><div className="purchase-search"><input placeholder="بحث برقم الطلبية أو الزبون" value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
