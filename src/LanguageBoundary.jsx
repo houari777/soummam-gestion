@@ -371,11 +371,9 @@ const arToFr={
   "Immatriculation": "رقم التسجيل",
   "Description / type": "الوصف / النوع",
   "Enregistrer le véhicule": "حفظ السيارة",
-  "Aucun véhicule enregistré.": "لا توجد سيارات مسجلة.",
   "Ajouter un chauffeur": "إضافة سائق",
   "Nom du chauffeur": "اسم السائق",
   "Enregistrer le chauffeur": "حفظ السائق",
-  "Aucun chauffeur enregistré.": "لا يوجد سائقون مسجلون.",
   "Créer une commande client": "إنشاء طلبية زبون",
   "N° de commande": "رقم الطلبية",
   "Client": "الزبون",
@@ -422,7 +420,6 @@ const arToFr={
   "Factures et créances": "الفواتير والديون",
   "Historique des factures": "سجل الفواتير",
   "Rechercher...": "بحث...",
-  "Aucune facture enregistrée.": "لا توجد فواتير مسجلة.",
   "Facture": "الفاتورة",
   "Encaissé": "المحصّل",
   "Avoirs": "إشعارات الدائن",
@@ -462,7 +459,6 @@ const arToFr={
   "Valeur estimée :": "القيمة التقديرية:",
   "Confirmer le retour et mettre à jour le stock": "تأكيد الإرجاع وتحديث المخزون",
   "Historique des retours fournisseurs": "سجل إرجاعات الموردين",
-  "Aucun retour fournisseur enregistré.": "لا توجد إرجاعات موردين مسجلة.",
   "Tournées enregistrées": "الجولات المسجلة",
   "Visites de la tournée sélectionnée": "زيارات الجولة المختارة",
   "Visites réussies": "زيارات ناجحة",
@@ -493,7 +489,6 @@ const arToFr={
   "Dernière commande": "آخر طلبية",
   "Choisir une facture": "اختر الفاتورة",
   "Restant": "متبقٍ",
-  "Non renseigné": "غير مسجل",
   "Commandes :": "الطلبات:",
   "Factures :": "الفواتير:",
   "Solde :": "الرصيد:",
@@ -504,7 +499,6 @@ const arToFr={
   "Ouvrir WhatsApp": "فتح WhatsApp",
   "Préparé / lien ouvert": "تم التجهيز / فتح الرابط",
   "Historique des messages préparés": "سجل الرسائل المجهزة",
-  "Aucun historique pour le moment.": "لا يوجد سجل بعد.",
   "Modèle": "الموديل",
   "Le programme enregistre actuellement uniquement des paramètres et des observations manuelles. Il n’enregistre pas la vidéo, ne détecte pas les mouvements et n’envoie pas d’alertes automatiques. N’exposez pas directement les ports DVR sur Internet ; utilisez un réseau local ou un VPN sécurisé et changez le mot de passe par défaut.": "البرنامج حالياً يسجل إعدادات وملاحظات يدوية فقط. لا يسجل الفيديو ولا يكتشف الحركة ولا يرسل تنبيهات تلقائية. لا تفتح منافذ DVR مباشرة على الإنترنت؛ استخدم شبكة محلية أو VPN آمن، وغيّر كلمة المرور الافتراضية.",
   "Caméras enregistrées": "الكاميرات المسجلة",
@@ -657,6 +651,9 @@ function translate(value,language){
 }
 function localizeNode(node,language){
   if(typeof node==='string') return translate(node,language);
+  // User data opts out explicitly: names/codes must never be translated
+  // just because they happen to match a dictionary entry.
+  if(isValidElement(node) && node.props['data-no-translate']) return node;
   if(Array.isArray(node)) return Children.map(node,child=>localizeNode(child,language));
   if(!isValidElement(node)) return node;
   const originalChildren=node.props.children;
