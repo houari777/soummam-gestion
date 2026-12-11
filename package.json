@@ -16,16 +16,17 @@
     "dist:win:sales": "node scripts/dist-post.mjs sales"
   },
   "dependencies": {
+    "better-sqlite3": "^12.11.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.5",
+    "concurrently": "^9.1.2",
     "electron": "^34.0.0",
     "electron-builder": "^25.1.8",
-    "concurrently": "^9.1.2",
+    "vite": "^6.0.5",
     "wait-on": "^8.0.1"
   },
   "main": "electron/main.js",
@@ -43,7 +44,10 @@
       "src/lib/phase4.js",
       "src/lib/access.js",
       "src/lib/phase5.js",
-      "src/lib/post.js"
+      "src/lib/post.js",
+      "node_modules/better-sqlite3/**/*",
+      "node_modules/bindings/**/*",
+      "node_modules/file-uri-to-path/**/*"
     ],
     "asar": true,
     "win": {
@@ -63,7 +67,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Soummam Gestion"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**/*"
+    ]
   },
   "description": "Application de gestion commerciale et distribution — Soummam Gestion",
   "author": "Houari Djebbouri"

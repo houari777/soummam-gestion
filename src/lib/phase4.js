@@ -538,6 +538,12 @@ export function snapshotStorage(storage) {
  */
 export function applyRestoreToStorage(storage, data) {
   const safety = snapshotStorage(storage);
+  // SQLite-backed storage replaces the whole database in one transaction;
+  // a failure leaves the current database untouched.
+  if (typeof storage.replaceAll === 'function') {
+    storage.replaceAll(data);
+    return safety;
+  }
   const keysOf = () => Object.keys(snapshotStorage(storage));
   try {
     for (const key of keysOf()) storage.removeItem(key);

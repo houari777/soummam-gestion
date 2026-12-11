@@ -12,17 +12,17 @@ Application de gestion commerciale pour une activité de vente et distribution d
   encaissements, retours, WhatsApp et surveillance.
 
 Chaque programme a son propre installateur, son appId, son dossier de
-données (`userData`) et son espace de clés (`soummam-purchasing-*` /
-`soummam-sales-*`) : deux bases locales séparées, même sur un seul PC.
-Elles se synchronisent sur le réseau local (appairage par code secret,
-propriété des données par poste, file d'attente hors ligne, application
-idempotente, conflits visibles par le propriétaire). Guide complet en
-arabe : [docs/SYNC_LAN_AR.md](docs/SYNC_LAN_AR.md). Le stockage reste
-`localStorage`, pas encore SQLite.
+données (`userData`) et sa propre base **SQLite**
+(`soummam-purchasing.sqlite` / `soummam-sales.sqlite`) : deux bases
+locales séparées, même sur un seul PC. Elles se synchronisent sur le
+réseau local (appairage par code secret, propriété des données par
+poste, file d'attente hors ligne, application idempotente, conflits
+visibles par le propriétaire). Guide complet en arabe :
+[docs/SYNC_LAN_AR.md](docs/SYNC_LAN_AR.md).
 
 ## Application Windows (Electron)
 
-L'application peut être lancée comme une fenêtre de bureau Electron. Les données existantes sont conservées dans le stockage local du profil Electron sur chaque ordinateur.
+L'application peut être lancée comme une fenêtre de bureau Electron. Les données vivent dans le fichier SQLite du profil Electron de chaque programme ; au premier lancement, l'ancien `localStorage` est importé une fois, après validation, sans être effacé.
 
 ### Développement
 
@@ -100,7 +100,13 @@ rien n’est remplacé en silence.
 ## Architecture et limites actuelles
 
 - Interface React + Vite intégrée dans Electron.
-- Stockage actuel via `localStorage` du profil Chromium/Electron ; ce n'est pas encore une base SQLite.
+- Stockage **SQLite** (better-sqlite3 12.x, module natif `asarUnpack`é,
+  reconstruit pour Electron 34) : un fichier par programme dans
+  `userData`, tables par entité avec colonnes indexées et enregistrements
+  JSON, écritures multi-collections en une transaction, WAL +
+  `foreign_keys` + `busy_timeout`, contrôle d'intégrité à l'ouverture.
+  Le renderer n'accède jamais au fichier : pont IPC synchrone étroit,
+  payloads validés et bornés dans le processus principal.
 - Les deux programmes s'installent et se sauvegardent séparément ; la synchronisation LAN ne remplace pas les sauvegardes chiffrées.
 - WhatsApp nécessite une action de l'utilisateur et une connexion adaptée.
 - Les caméras analogiques nécessitent un DVR compatible ; le logiciel ne prétend pas fournir un flux vidéo universel sans connaître le modèle.
@@ -150,12 +156,12 @@ données quand le rôle ne les permet pas, même si l'écran était atteint.
 
 **Limite à connaître** : c'est une protection au niveau de l'application sur
 un seul poste, pas une sécurité serveur. Les comptes, le journal d'audit et
-les données vivent dans le `localStorage` de ce poste ; toute personne pouvant
+les données vivent dans le fichier SQLite de ce poste ; toute personne pouvant
 lire ou modifier les fichiers de l'ordinateur peut contourner cette
 protection. Les sauvegardes manuelles sont chiffrées par mot de passe et
 les quotidiennes protégées par le coffre du système quand il est
 disponible (voir plus haut), mais les données vivantes du poste restent
-dans son `localStorage`. Verrouillez la session Windows et conservez les
+dans son fichier SQLite, non chiffré au repos. Verrouillez la session Windows et conservez les
 sauvegardes et leurs mots de passe en lieux sûrs et séparés. Si le mot de passe propriétaire est perdu, il n'y a
 pas de récupération intégrée : restaurez une sauvegarde dont vous connaissez
 un compte propriétaire, ou repartez d'un profil vierge.

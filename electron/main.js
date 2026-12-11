@@ -8,11 +8,12 @@ import {
   MAX_BACKUP_BYTES, buildBackupPayload, filterBackupData,
 } from '../src/lib/phase4.js';
 import { newId, todayAlgiers } from '../src/lib/phase5.js';
-import { getPostConfig, resolvePost, scopedStorageKey, setCurrentPost } from '../src/lib/post.js';
+import { getPostConfig, resolvePost, setCurrentPost } from '../src/lib/post.js';
 import {
   DEFAULT_SYNC_PORT, createSyncServer, hashPairingCode, isPrivateIpv4,
   lanAddresses, listenOnLan, syncRequest,
 } from './sync-server.js';
+import { openSqliteStore } from './sqlite-store.js';
 
 // Which split program is this? Build-time electron/post-config.json (written
 // by scripts/dist-post.mjs), or SOUMMAM_POST in development.
@@ -63,8 +64,12 @@ let sessionRole = null;
 let sessionUsername = null;
 const KNOWN_ROLES = new Set(['owner', 'purchases', 'sales', 'viewer']);
 
+// Audit entries from the main process go straight into the SQLite
+// database (one transaction with archive overflow), never localStorage.
+let store = null;
+
 async function appendAuditInRenderer(action, details = {}, entity = 'backup') {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!store) return;
   const entry = {
     id: newId('audit-'),
     at: new Date().toISOString(),
@@ -78,32 +83,22 @@ async function appendAuditInRenderer(action, details = {}, entity = 'backup') {
     details,
   };
   try {
-    await mainWindow.webContents.executeJavaScript((`
-      (() => {
-        const key = '__AUDIT_KEY__';
-        const raw = localStorage.getItem(key);
-        let entries = [];
-        if (raw) {
-          try { entries = JSON.parse(raw); } catch { return false; }
-          if (!Array.isArray(entries)) return false;
-        }
-        entries.unshift(${JSON.stringify(entry)});
-        const archiveKey = '__AUDIT_ARCHIVE_KEY__';
-        let archive = [];
-        const rawArchive = localStorage.getItem(archiveKey);
-        if (rawArchive) {
-          try { archive = JSON.parse(rawArchive); } catch { return false; }
-          if (!Array.isArray(archive)) return false;
-        }
-        if (entries.length > 2000) {
-          archive = [...entries.slice(2000), ...archive];
-          entries = entries.slice(0, 2000);
-          localStorage.setItem(archiveKey, JSON.stringify(archive));
-        }
-        localStorage.setItem(key, JSON.stringify(entries));
-        return true;
-      })()
-    `).replaceAll('__AUDIT_KEY__', scopedStorageKey('soummam-audit-log-v1', POST)).replaceAll('__AUDIT_ARCHIVE_KEY__', scopedStorageKey('soummam-audit-archive-v1', POST)));
+    const parse = (raw) => {
+      if (!raw) return [];
+      const value = JSON.parse(raw);
+      if (!Array.isArray(value)) throw new Error('audit-not-a-collection');
+      return value;
+    };
+    let entries = [entry, ...parse(store.getRaw('soummam-audit-log-v1'))];
+    let archive = parse(store.getRaw('soummam-audit-archive-v1'));
+    const batch = [];
+    if (entries.length > 2000) {
+      archive = [...entries.slice(2000), ...archive];
+      entries = entries.slice(0, 2000);
+      batch.push(['soummam-audit-archive-v1', JSON.stringify(archive)]);
+    }
+    batch.push(['soummam-audit-log-v1', JSON.stringify(entries)]);
+    store.writeRawMany(batch);
   } catch (error) {
     console.error('[Soummam] audit append failed:', error);
   }
@@ -120,18 +115,6 @@ async function requireOwner(actionLabel) {
   }
   return false;
 }
-
-const exportScript = `() => {
-  const data = {};
-  const prefix = ${JSON.stringify(POST_CONFIG.storagePrefix)};
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    if (key && key.startsWith(prefix)) {
-      data['soummam-' + key.slice(prefix.length)] = localStorage.getItem(key);
-    }
-  }
-  return data;
-}`;
 
 // ------------------------------------------------------------- backups ---
 // Phase 4. Manual export/restore live in the owner-only backup centre in
@@ -206,9 +189,9 @@ async function pruneBackups(pattern, keep) {
 }
 
 async function createAutomaticBackup() {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (!store) return;
   try {
-    const data = await mainWindow.webContents.executeJavaScript(`(${exportScript})()`);
+    const data = store.snapshotRaw();
     if (!data || Object.keys(data).length === 0) return;
     const dir = await ensureBackupDirectory();
     const day = todayAlgiers();
@@ -544,6 +527,34 @@ function registerSyncIpc() {
 }
 
 
+
+// -------------------------------------------------------- SQLite store ---
+// The database file lives in this program's userData directory and is
+// opened only here. Renderer access is the narrow synchronous bridge in
+// preload.cjs; every payload is sender-checked and validated again by
+// the store (known keys, shapes, size limits) before any transaction.
+function registerStorageIpc() {
+  const guard = (event) => Boolean(mainWindow) && event.sender === mainWindow.webContents && Boolean(store);
+  const reply = (event, fn) => {
+    if (!guard(event)) { event.returnValue = { ok: false, error: 'storage-unavailable' }; return; }
+    try {
+      event.returnValue = fn();
+    } catch (error) {
+      console.error('[Soummam] storage operation failed:', error);
+      event.returnValue = { ok: false, error: String(error.code || error.message || error) };
+    }
+  };
+  ipcMain.on('soummam:storage-status', (event) => reply(event, () => ({ ok: true, ...store.status() })));
+  ipcMain.on('soummam:storage-snapshot', (event) => reply(event, () => ({ ok: true, data: store.snapshotRaw() })));
+  ipcMain.on('soummam:storage-write-many', (event, entries) => reply(event, () => store.writeRawMany(entries)));
+  ipcMain.on('soummam:storage-replace-all', (event, data) => {
+    // Whole-database restore stays owner-only, like every backup action.
+    if (!ownerIpc(event)) { event.returnValue = { ok: false, error: 'owner-only' }; return; }
+    reply(event, () => store.replaceAllRaw(data));
+  });
+  ipcMain.on('soummam:storage-import-legacy', (event, data) => reply(event, () => store.importLegacyRaw(data)));
+}
+
 function installMenu() {
   const template = [
     {
@@ -686,6 +697,19 @@ function createWindow() {
 
 app.whenReady().then(() => {
   app.setAppUserModelId(POST_CONFIG.appId);
+  try {
+    store = openSqliteStore({ userDataDir: app.getPath('userData'), post: POST });
+    console.log('[Soummam] SQLite database:', store.filePath);
+  } catch (error) {
+    console.error('[Soummam] cannot open SQLite database:', error);
+    dialog.showErrorBox(
+      POST_CONFIG.productName,
+      `Impossible d'ouvrir la base de données SQLite.\n${String(error.message || error)}\n\nAucune donnée n'a été modifiée. Restaurez une sauvegarde ou contactez le support.`,
+    );
+    app.quit();
+    return;
+  }
+  registerStorageIpc();
   ipcMain.on('soummam:session-role', (event, payload) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) return;
     sessionRole = KNOWN_ROLES.has(payload?.role) ? payload.role : null;
@@ -704,3 +728,10 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => {
+  if (syncServerHandle) syncServerHandle.close().catch(() => {});
+  if (store) {
+    try { store.close(); } catch (error) { console.error('[Soummam] database close failed:', error); }
+    store = null;
+  }
+});

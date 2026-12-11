@@ -169,3 +169,24 @@ uniquement des données d'essai, jamais les données réelles du dépôt.
 Réserves et anomalies constatées :
 
 -
+
+
+## SQLite storage checks (feature/sqlite-storage)
+
+- [ ] Fresh install of each program creates exactly one database file in
+      its own `%APPDATA%` folder (`soummam-purchasing.sqlite` /
+      `soummam-sales.sqlite`); the two programs never share a file.
+- [ ] Upgrade from the localStorage build: first launch imports existing
+      data once (customers/products/users/audit visible), a second launch
+      does not duplicate anything, and the old profile data still exists.
+- [ ] Create/edit records in both programs, quit, relaunch: everything
+      persists; kill the process mid-write and confirm no half-saved
+      multi-record operation appears.
+- [ ] Encrypted manual backup + restore round-trip on each program;
+      restoring the other program's backup is refused; daily automatic
+      backup appears in `backups/` and restores on the same device.
+- [ ] Two-device LAN sync still works end to end over SQLite (pairing,
+      auto-sync, offline queue, conflict surfacing).
+- [ ] Installer contains the native module unpacked
+      (`resources/app.asar.unpacked/node_modules/better-sqlite3`) and the
+      app starts without a native-module error on clean Windows x64.

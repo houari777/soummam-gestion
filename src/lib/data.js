@@ -1,4 +1,4 @@
-// Single data layer for every localStorage collection in Soummam Gestion.
+// Single data layer for every collection in Soummam Gestion (SQLite-backed).
 //
 // Design rules (Phase 2):
 // - Existing storage keys are unchanged; new keys are additive only.
@@ -28,6 +28,7 @@ import {
   isQuarantineKey, validateStoredValue,
 } from './phase4.js';
 import { createScopedStorage, getCurrentPost, migrateLegacyStorage } from './post.js';
+import { createSqliteStorage } from './sqlite-storage.js';
 
 const issues = [];
 const issueListeners = new Set();
@@ -81,15 +82,29 @@ function recordIssue(issue) {
 let scopedDefault = null;
 let scopedDefaultPost = null;
 /**
- * Default storage is this program's own namespace inside localStorage
- * (soummam-purchasing-* or soummam-sales-*). Legacy unified keys are
- * migrated once, non-destructively, on first access.
+ * Default storage is this program's own SQLite database, owned by the
+ * Electron main process and reached through the preload bridge. On first
+ * run the legacy localStorage namespace is imported once (validated,
+ * non-destructive). Outside Electron (browser development only) the
+ * scoped localStorage namespace remains as a development fallback;
+ * packaged programs always use SQLite and fail loudly if it cannot open.
  */
 export function getScopedStorage() {
   const post = getCurrentPost();
   if (!scopedDefault || scopedDefaultPost !== post) {
-    if (globalThis.localStorage) migrateLegacyStorage(globalThis.localStorage, post);
-    scopedDefault = createScopedStorage(globalThis.localStorage, post);
+    const bridge = globalThis.soummamDesktop?.storage;
+    if (bridge) {
+      scopedDefault = createSqliteStorage(bridge, globalThis.localStorage, post);
+      const report = scopedDefault.migrationReport;
+      if (report?.quarantined?.length) {
+        for (const key of report.quarantined) {
+          recordIssue({ key, raw: null, reason: 'legacy-corrupt-quarantined', quarantineKey: `${key}.corrupt`, detectedAt: new Date().toISOString() });
+        }
+      }
+    } else {
+      if (globalThis.localStorage) migrateLegacyStorage(globalThis.localStorage, post);
+      scopedDefault = createScopedStorage(globalThis.localStorage, post);
+    }
     scopedDefaultPost = post;
   }
   return scopedDefault;
@@ -189,6 +204,10 @@ function rawWriteMany(entries, storage) {
     serialized = entries.map(([key, value]) => [key, JSON.stringify(value)]);
   } catch {
     return false;
+  }
+  // SQLite-backed storage: the whole batch is one database transaction.
+  if (typeof storage.transact === 'function') {
+    try { return storage.transact(serialized); } catch { return false; }
   }
   const previous = serialized.map(([key]) => {
     try { return [key, storage.getItem(key)]; } catch { return [key, null]; }

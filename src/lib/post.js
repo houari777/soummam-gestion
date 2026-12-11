@@ -5,11 +5,9 @@
 //   sales      -> "Soummam Ventes & Distribution"
 // Each build has its own appId/product name (electron-builder, see
 // scripts/dist-post.mjs), its own Electron userData directory, and its own
-// localStorage namespace: every logical `soummam-*` key is physically stored
-// as `soummam-purchasing-*` or `soummam-sales-*`. The two databases are
-// therefore separate even if both programs run on the same computer.
-// Storage remains localStorage (not SQLite); that limit is stated in the
-// README and docs/SYNC_LAN_AR.md rather than disguised.
+// SQLite database file (electron/sqlite-store.js). The scoped localStorage
+// namespace helpers below remain only for the one-time legacy import and
+// browser development; packaged programs store business data in SQLite.
 
 export const POSTS = {
   purchasing: {

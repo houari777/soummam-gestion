@@ -25,6 +25,16 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
       return () => ipcRenderer.removeListener('soummam:backup-action', handler);
     },
   }),
+  // SQLite storage owned by the main process. Synchronous IPC keeps the
+  // renderer's synchronous data-layer API; payloads are validated and
+  // size-limited in the main process, and no SQL or file path crosses.
+  storage: Object.freeze({
+    status: () => ipcRenderer.sendSync('soummam:storage-status'),
+    snapshot: () => ipcRenderer.sendSync('soummam:storage-snapshot'),
+    writeMany: (entries) => ipcRenderer.sendSync('soummam:storage-write-many', entries),
+    replaceAll: (data) => ipcRenderer.sendSync('soummam:storage-replace-all', data),
+    importLegacy: (data) => ipcRenderer.sendSync('soummam:storage-import-legacy', data),
+  }),
   sync: Object.freeze({
     status: () => ipcRenderer.invoke('soummam:sync-status'),
     configure: (payload) => ipcRenderer.invoke('soummam:sync-configure', payload),
