@@ -1,0 +1,1308 @@
+/*
+ * Mizan design system — Soummam Gestion
+ * Tokens and component layer. Imported after styles.css (which keeps the
+ * module layout grids); everything visual is driven from these variables.
+ * Logical properties only, so RTL/LTR share the same rules.
+ */
+:root {
+  --bg: #f2f7fb;
+  --surface: #ffffff;
+  --surface-2: #f7fbfe;
+  --ink: #12242f;
+  --ink-2: #465f6e;
+  --ink-3: #5b7282;
+  --line: #dce8f0;
+  --line-strong: #c3d6e4;
+  --primary: #0b7bc0;
+  --primary-strong: #09639b;
+  --primary-soft: #e1f0fa;
+  --mint: #1fa97a;
+  --mint-strong: #147a56;
+  --mint-soft: #e0f4ec;
+  --sidebar: #0a2a44;
+  --sidebar-2: #0c3050;
+  --sidebar-ink: #d6e6f2;
+  --sidebar-muted: #9dbcd2;
+  --success: #146c43;
+  --success-bg: #e2f4ea;
+  --warning: #8a5a12;
+  --warning-bg: #fbf0d9;
+  --danger: #b3261e;
+  --danger-bg: #fbe9e6;
+  --info: #1d5c99;
+  --info-bg: #e5eef8;
+  --neutral-bg: #e8eff4;
+  --shadow-card: 0 1px 2px rgba(10, 42, 68, .05), 0 8px 24px -12px rgba(10, 42, 68, .14);
+  --shadow-pop: 0 4px 12px rgba(10, 42, 68, .10), 0 24px 48px -16px rgba(10, 42, 68, .28);
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-nav: 12px;
+  --radius-dialog: 20px;
+  --sidebar-width: 248px;
+  --font-ui: "Segoe UI", "Noto Sans Arabic", Tahoma, Arial, sans-serif;
+  --font-ar: Tahoma, "Segoe UI", "Noto Sans Arabic", Arial, sans-serif;
+}
+
+/* Dark tokens are defined for the later phase; no toggle ships yet. */
+[data-theme="dark"] {
+  --bg: #0b1720;
+  --surface: #12222e;
+  --surface-2: #172b3a;
+  --ink: #eaf2f8;
+  --ink-2: #a7becb;
+  --ink-3: #8ba6b5;
+  --line: #22384a;
+  --line-strong: #2e4a61;
+  --primary: #38a8e8;
+  --primary-strong: #5cbcf0;
+  --primary-soft: #14344d;
+  --mint-soft: #12382c;
+  --sidebar: #071c2e;
+  --sidebar-2: #0a2740;
+}
+
+/* ---------- Base ---------- */
+html { color-scheme: light; }
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.soummam-app { min-height: 100vh; background: var(--bg); color: var(--ink); }
+.soummam-app.is-rtl { font-family: var(--font-ar); }
+.soummam-app button { font: inherit; cursor: pointer; }
+.soummam-app button:disabled { cursor: not-allowed; opacity: .55; }
+.soummam-app :focus-visible {
+  outline: 3px solid rgba(11, 123, 192, .45);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.soummam-app ::selection { background: var(--primary-soft); }
+.soummam-app * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.soummam-app ::-webkit-scrollbar { width: 10px; height: 10px; }
+.soummam-app ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; border: 2px solid var(--bg); }
+
+/* Numbers, money, codes and dates stay LTR and tabular inside Arabic text. */
+.soummam-app .stat-value,
+.soummam-app .nom-price,
+.soummam-app .nom-summary strong,
+.soummam-app .moves-stats strong,
+.soummam-app .billing-kpis b,
+.soummam-app .surv-kpis b,
+.soummam-app .salesdash-kpis article > b,
+.soummam-app .reports-kpis b,
+.soummam-app .stocktake-diff b,
+.soummam-app .routes-summary > b,
+.soummam-app .returns-total b {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+/* ---------- Sidebar ---------- */
+.soummam-app .sidebar {
+  width: var(--sidebar-width);
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  padding: 20px 14px 16px;
+  background: linear-gradient(180deg, var(--sidebar-2) 0%, var(--sidebar) 45%, #082238 100%);
+  color: var(--sidebar-ink);
+  box-shadow: 12px 0 32px -24px rgba(10, 42, 68, .55);
+}
+.soummam-app.is-rtl .sidebar { box-shadow: -12px 0 32px -24px rgba(10, 42, 68, .55); }
+.soummam-app .brand {
+  gap: 12px;
+  padding: 2px 8px 16px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(214, 230, 242, .14);
+}
+.soummam-app .brand-mark {
+  width: 42px; height: 42px; flex: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary), var(--mint));
+  color: #fff;
+  box-shadow: 0 6px 16px -6px rgba(11, 123, 192, .8);
+}
+.soummam-app .brand strong {
+  font-size: 16px; font-weight: 800; letter-spacing: .04em; color: #fff; line-height: 1.15;
+}
+.soummam-app .brand span {
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0;
+  color: var(--sidebar-muted); margin-top: 2px; max-width: 150px; line-height: 1.4;
+}
+.soummam-app .workspace-label {
+  font-size: 11px; font-weight: 700; letter-spacing: .12em;
+  color: #7fa3bc; padding: 0 10px 8px;
+}
+.soummam-app.is-rtl .workspace-label { letter-spacing: 0; }
+.soummam-app .workspace-switch {
+  display: grid; gap: 4px; padding: 4px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(214, 230, 242, .12);
+  border-radius: 14px;
+}
+.soummam-app .workspace-option {
+  min-height: 44px; padding: 9px 11px; gap: 10px;
+  border: 0; border-radius: var(--radius-nav);
+  color: var(--sidebar-ink); font-size: 13px; font-weight: 500; text-align: start;
+  transition: background .16s ease, color .16s ease;
+}
+.soummam-app .workspace-option:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.soummam-app .workspace-option.selected {
+  background: linear-gradient(120deg, var(--primary), #0d8a9e);
+  color: #fff; font-weight: 700;
+  box-shadow: 0 6px 16px -8px rgba(11, 123, 192, .9);
+}
+.soummam-app .menu-label { margin-top: 20px; }
+.soummam-app .module-search {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 2px 12px; padding: 0 12px; min-height: 42px;
+  border: 1px solid rgba(214, 230, 242, .18);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, .05); color: var(--sidebar-muted);
+}
+.soummam-app .module-search:focus-within { border-color: var(--mint); }
+.soummam-app .module-search input {
+  width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
+  color: #fff; font: inherit; font-size: 13px; padding: 10px 0;
+}
+.soummam-app .module-search input::placeholder { color: #7fa3bc; }
+.soummam-app .nav-list { display: block; overflow-y: auto; padding-inline-end: 2px; }
+.soummam-app .nav-group { margin-top: 16px; }
+.soummam-app .nav-group:first-child { margin-top: 0; }
+.soummam-app .nav-group-title {
+  font-size: 11px; font-weight: 700; letter-spacing: .12em;
+  color: #7fa3bc; margin: 0 10px 6px;
+}
+.soummam-app.is-rtl .nav-group-title { letter-spacing: 0; }
+.soummam-app .nav-item {
+  position: relative; min-height: 44px; gap: 11px;
+  padding: 10px 12px; margin: 2px 0;
+  border-radius: var(--radius-nav);
+  color: var(--sidebar-ink); font-size: 13.5px; font-weight: 500; text-align: start;
+  transition: background .16s ease, color .16s ease;
+}
+.soummam-app .nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.soummam-app .nav-item.active { background: rgba(255, 255, 255, .11); color: #fff; font-weight: 700; }
+.soummam-app .nav-item.active::before {
+  content: ""; position: absolute; inset-inline-start: -14px;
+  top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--mint);
+}
+.soummam-app .nav-item > span { flex: 1; min-width: 0; }
+.soummam-app .active-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--mint); margin-inline-start: auto;
+}
+.soummam-app .nav-empty { color: var(--sidebar-muted); font-size: 13px; padding: 12px 10px; margin: 0; }
+.soummam-app .sidebar-bottom { margin-top: auto; padding-top: 16px; }
+.soummam-app .offline-indicator {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--sidebar-muted); padding: 10px;
+}
+.soummam-app .offline-indicator span,
+.soummam-app .local-chip span {
+  width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--mint); box-shadow: 0 0 0 3px rgba(31, 169, 122, .22);
+}
+.soummam-app .language-switch {
+  display: flex; gap: 4px; padding: 4px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(214, 230, 242, .12);
+  border-radius: 12px;
+}
+.soummam-app .language-switch button {
+  flex: 1; min-height: 38px; padding: 7px 9px;
+  border: 0; border-radius: 9px; background: transparent;
+  color: var(--sidebar-ink); font-size: 12.5px; font-weight: 600;
+}
+.soummam-app .language-switch button.selected { background: #fff; color: var(--sidebar); font-weight: 800; }
+.soummam-app .version {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 11px; color: #7fa3bc; padding: 14px 10px 0; letter-spacing: .04em;
+}
+.soummam-app .version b { color: var(--sidebar-ink); font-weight: 600; float: none; }
+
+/* ---------- Main frame / topbar ---------- */
+.soummam-app .main-area { margin-inline-start: var(--sidebar-width); margin-inline-end: 0; min-height: 100vh; }
+.soummam-app .topbar {
+  position: sticky; top: 0; z-index: 4;
+  min-height: 64px; height: auto; padding: 10px 32px;
+  background: rgba(242, 247, 251, .86);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.soummam-app .topbar-left,
+.soummam-app .topbar-right { display: flex; align-items: center; gap: 12px; }
+.soummam-app .breadcrumb { font-size: 13px; color: var(--ink-2); }
+.soummam-app .breadcrumb b { color: var(--ink); font-weight: 700; }
+.soummam-app .breadcrumb span { padding: 0 8px; color: var(--ink-3); }
+.soummam-app .local-chip {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 600; color: var(--mint-strong);
+  background: var(--mint-soft); border: 1px solid #bfe6d6;
+  padding: 7px 12px; border-radius: 999px;
+}
+.soummam-app .topbar .language-switch {
+  background: var(--surface); border-color: var(--line); padding: 3px;
+}
+.soummam-app .topbar .language-switch button { min-height: 34px; padding: 5px 12px; color: var(--ink-2); }
+.soummam-app .topbar .language-switch button.selected { background: var(--primary); color: #fff; }
+.soummam-app .icon-btn {
+  width: 40px; height: 40px; min-height: 40px; padding: 0;
+  border: 1px solid transparent; border-radius: var(--radius-control);
+  background: transparent; color: var(--ink-2);
+  display: grid; place-items: center;
+  transition: background .16s ease, color .16s ease;
+}
+.soummam-app .icon-btn:hover { background: var(--surface); border-color: var(--line); color: var(--primary-strong); }
+.soummam-app .avatar {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--mint));
+  color: #fff; font-weight: 800; font-size: 14px;
+  display: grid; place-items: center;
+}
+.soummam-app .page-content { max-width: 1440px; margin: 0 auto; padding: 28px 32px 24px; }
+.soummam-app .page-heading {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 16px; margin-bottom: 20px;
+}
+.soummam-app .eyebrow {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .12em; color: var(--primary-strong);
+}
+.soummam-app.is-rtl .eyebrow { letter-spacing: 0; }
+.soummam-app .page-heading h1 {
+  font-size: 26px; font-weight: 800; letter-spacing: -.01em;
+  color: var(--ink); margin: 5px 0 4px; line-height: 1.2;
+}
+.soummam-app .page-heading p,
+.soummam-app .section-heading p,
+.soummam-app .panel-heading p { font-size: 13px; color: var(--ink-2); margin: 0; }
+.soummam-app .date-pill {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 9px 14px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  box-shadow: var(--shadow-card);
+}
+.soummam-app footer { text-align: center; font-size: 12px; color: var(--ink-3); padding: 28px 0 6px; }
+.soummam-app footer span { padding: 0 7px; }
+
+/* ---------- Hero + KPI cards ---------- */
+.soummam-app .welcome-card {
+  min-height: 232px; padding: 32px 36px;
+  border-radius: var(--radius-card);
+  background:
+    radial-gradient(circle at 85% 15%, rgba(31, 169, 122, .55) 0%, transparent 42%),
+    linear-gradient(118deg, var(--sidebar) 0%, var(--primary-strong) 55%, var(--primary) 100%);
+  color: #fff; box-shadow: var(--shadow-card);
+}
+.soummam-app.is-rtl .welcome-card {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(31, 169, 122, .55) 0%, transparent 42%),
+    linear-gradient(-118deg, var(--sidebar) 0%, var(--primary-strong) 55%, var(--primary) 100%);
+}
+.soummam-app .welcome-tag {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: #bfe9d8;
+}
+.soummam-app.is-rtl .welcome-tag { letter-spacing: 0; }
+.soummam-app .welcome-card h2 { font-size: 28px; font-weight: 800; line-height: 1.25; margin: 14px 0 8px; }
+.soummam-app .welcome-card h2 em { font-style: normal; color: #8fe3c3; }
+.soummam-app .welcome-card p { font-size: 14px; color: #d6e6f2; margin: 0 0 20px; max-width: 520px; }
+.soummam-app .welcome-art { inset-inline-end: 6%; inset-inline-start: auto; }
+.soummam-app .art-ring { border-color: rgba(255, 255, 255, .16); }
+.soummam-app .ring-two { border-color: rgba(255, 255, 255, .24); }
+.soummam-app .art-box {
+  background: rgba(255, 255, 255, .14); color: #fff;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 28px; box-shadow: 0 20px 45px rgba(4, 26, 43, .35);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.soummam-app .art-pill {
+  background: #fff; color: var(--ink); border-radius: 999px;
+  padding: 8px 13px; font-size: 12px; font-weight: 600;
+  box-shadow: 0 8px 25px rgba(4, 26, 43, .28);
+}
+.soummam-app .pill-a { top: 48px; inset-inline-end: 0; inset-inline-start: auto; }
+.soummam-app .pill-b { bottom: 40px; inset-inline-start: 0; inset-inline-end: auto; }
+
+.soummam-app .section-heading {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; margin: 28px 0 14px;
+}
+.soummam-app .section-heading h3,
+.soummam-app .panel-heading h3 { font-size: 16px; font-weight: 700; color: var(--ink); margin: 0 0 3px; }
+.soummam-app .period-label {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: var(--ink-3);
+}
+.soummam-app.is-rtl .period-label { letter-spacing: 0; }
+.soummam-app .stats-grid { gap: 16px; }
+.soummam-app .stat-card,
+.soummam-app .panel {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+}
+.soummam-app .stat-card { padding: 20px; min-height: 150px; }
+.soummam-app .stat-icon {
+  width: 40px; height: 40px; border-radius: 12px; margin-bottom: 14px;
+  display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary-strong);
+}
+.soummam-app .stat-1 { background: var(--mint-soft); color: var(--mint-strong); }
+.soummam-app .stat-2 { background: var(--warning-bg); color: var(--warning); }
+.soummam-app .stat-3 { background: var(--success-bg); color: var(--success); }
+.soummam-app .stat-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.soummam-app .stat-value { font-size: 30px; font-weight: 800; color: var(--ink); margin: 4px 0 2px; line-height: 1.15; }
+.soummam-app .stat-note { font-size: 12px; color: var(--ink-3); }
+.soummam-app .lower-grid { gap: 16px; margin-top: 16px; }
+.soummam-app .panel { padding: 20px; }
+.soummam-app .panel-heading {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; color: var(--primary); margin-bottom: 16px;
+}
+.soummam-app .quick-grid { gap: 10px; }
+.soummam-app .quick-action {
+  min-height: 56px; padding: 12px; gap: 11px;
+  border: 1px solid var(--line); background: var(--surface-2);
+  border-radius: 12px; color: var(--ink); font-size: 13px; text-align: start;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.soummam-app .quick-action:hover { border-color: var(--primary); background: var(--primary-soft); }
+.soummam-app .quick-action span {
+  width: 36px; height: 36px; flex: none; border-radius: 10px;
+  background: var(--primary-soft); color: var(--primary-strong);
+  display: grid; place-items: center;
+}
+.soummam-app .quick-action b { font-weight: 600; flex: 1; }
+.soummam-app .quick-action > svg { color: var(--ink-3); }
+.soummam-app .integrity-row {
+  display: flex; align-items: center; gap: 11px;
+  padding: 12px 0; border-top: 1px solid var(--line);
+}
+.soummam-app .integrity-row:first-of-type { border-top: 0; }
+.soummam-app .integrity-check { color: var(--mint-strong); display: grid; place-items: center; }
+.soummam-app .integrity-row div { flex: 1; min-width: 0; }
+.soummam-app .integrity-row b { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+.soummam-app .integrity-row small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+
+/* Status badges — same meaning everywhere */
+.soummam-app .status-planned,
+.soummam-app .purchase-status,
+.soummam-app .surv-pending,
+.soummam-app .surv-muted,
+.soummam-app .badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; font-weight: 700; line-height: 1.3;
+  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  background: var(--neutral-bg); color: var(--ink-2);
+}
+.soummam-app .purchase-status.pending,
+.soummam-app .surv-pending,
+.soummam-app .badge-warning { background: var(--warning-bg); color: var(--warning); }
+.soummam-app .purchase-status.checked,
+.soummam-app .badge-info { background: var(--info-bg); color: var(--info); }
+.soummam-app .purchase-status.done,
+.soummam-app .badge-success { background: var(--success-bg); color: var(--success); }
+.soummam-app .badge-danger { background: var(--danger-bg); color: var(--danger); }
+.soummam-app .status-planned { background: var(--warning-bg); color: var(--warning); }
+
+/* ---------- Buttons ---------- */
+.soummam-app .primary-btn,
+.soummam-app .purchase-primary,
+.soummam-app .nom-btn.primary,
+.soummam-app .wa-send {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 10px 18px;
+  border: 1px solid var(--primary); border-radius: var(--radius-control);
+  background: var(--primary); color: #fff;
+  font-size: 13.5px; font-weight: 700; white-space: nowrap;
+  box-shadow: 0 6px 16px -8px rgba(11, 123, 192, .8);
+  transition: background .16s ease, border-color .16s ease;
+}
+.soummam-app .primary-btn:hover,
+.soummam-app .purchase-primary:hover,
+.soummam-app .nom-btn.primary:hover,
+.soummam-app .wa-send:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
+.soummam-app .welcome-card .primary-btn { background: #fff; border-color: #fff; color: var(--primary-strong); }
+.soummam-app .welcome-card .primary-btn:hover { background: var(--primary-soft); border-color: var(--primary-soft); }
+.soummam-app .wa-send { background: var(--mint-strong); border-color: var(--mint-strong); box-shadow: 0 6px 16px -8px rgba(20, 122, 86, .8); }
+.soummam-app .wa-send:hover { background: #0f6447; border-color: #0f6447; }
+.soummam-app .secondary-btn,
+.soummam-app .purchase-secondary,
+.soummam-app .nom-btn.light {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 10px 16px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink);
+  font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+.soummam-app .secondary-btn:hover,
+.soummam-app .purchase-secondary:hover,
+.soummam-app .nom-btn.light:hover { border-color: var(--primary); color: var(--primary-strong); background: var(--surface-2); }
+.soummam-app .nom-btn { border-radius: var(--radius-control); }
+.soummam-app .billing-action,
+.soummam-app .dispatch-actions button,
+.soummam-app .purchase-actions button {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 38px; padding: 7px 12px;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: var(--surface); color: var(--primary-strong);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  transition: border-color .16s ease, background .16s ease;
+}
+.soummam-app .billing-action:hover,
+.soummam-app .dispatch-actions button:hover,
+.soummam-app .purchase-actions button:hover { border-color: var(--primary); background: var(--primary-soft); }
+.soummam-app .nom-row-actions button,
+.soummam-app .nom-form-head button,
+.soummam-app .nom-invoice-row button,
+.soummam-app .purchase-delete,
+.soummam-app .routes-ordering button {
+  width: 38px; height: 38px; min-height: 38px; padding: 0;
+  border: 1px solid transparent; border-radius: 9px;
+  background: var(--surface-2); color: var(--ink-2);
+  display: grid; place-items: center;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.soummam-app .nom-row-actions button:hover,
+.soummam-app .nom-form-head button:hover,
+.soummam-app .nom-invoice-row button:hover,
+.soummam-app .routes-ordering button:hover:not(:disabled) {
+  background: var(--primary-soft); color: var(--primary-strong); border-color: var(--line);
+}
+.soummam-app .purchase-delete:hover { background: var(--danger-bg); color: var(--danger); }
+.soummam-app .nom-add-line,
+.soummam-app .surv-text-button {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 8px 4px; border: 0; background: transparent;
+  color: var(--primary-strong); font-size: 13px; font-weight: 700;
+}
+.soummam-app .nom-add-line:hover,
+.soummam-app .surv-text-button:hover { color: var(--primary); text-decoration: underline; }
+
+/* ---------- Forms ---------- */
+.soummam-app input:not([type="checkbox"]):not([type="radio"]),
+.soummam-app select,
+.soummam-app textarea {
+  min-height: 42px; padding: 10px 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-control);
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 13.5px;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.soummam-app textarea { line-height: 1.6; }
+.soummam-app input::placeholder,
+.soummam-app textarea::placeholder { color: var(--ink-3); }
+.soummam-app input:not([type="checkbox"]):not([type="radio"]):focus,
+.soummam-app select:focus,
+.soummam-app textarea:focus {
+  outline: 0; border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(11, 123, 192, .22);
+}
+.soummam-app input[type="checkbox"],
+.soummam-app input[type="radio"] {
+  width: 18px; height: 18px; accent-color: var(--primary); flex: none;
+}
+.soummam-app label { color: var(--ink-2); }
+.soummam-app .nom-fields label,
+.soummam-app .purchase-fields label,
+.soummam-app .moves-form label,
+.soummam-app .dispatch-form label,
+.soummam-app .billing-pay-form label,
+.soummam-app .returns-form-head label,
+.soummam-app .returns-notes,
+.soummam-app .wa-fields label,
+.soummam-app .surv-fields label,
+.soummam-app .surv-notes-label,
+.soummam-app .surv-camera label,
+.soummam-app .surv-event-form label,
+.soummam-app .routes-create-grid label,
+.soummam-app .routes-stop-body label,
+.soummam-app .routes-notes,
+.soummam-app .stocktake-form label {
+  display: grid; gap: 7px;
+  font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+}
+.soummam-app .nom-search,
+.soummam-app .purchase-search {
+  display: flex; align-items: center; gap: 9px;
+  min-height: 42px; padding: 0 13px;
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control); color: var(--ink-3);
+}
+.soummam-app .nom-search:focus-within,
+.soummam-app .purchase-search:focus-within {
+  border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 123, 192, .22);
+}
+.soummam-app .nom-search input,
+.soummam-app .purchase-search input {
+  border: 0; box-shadow: none; min-height: 40px; padding: 9px 0; width: 100%;
+}
+.soummam-app .nom-search input:focus,
+.soummam-app .purchase-search input:focus { box-shadow: none; }
+.soummam-app .billing-search { min-width: 200px; }
+
+/* Segmented tabs / filters */
+.soummam-app .nom-tabs,
+.soummam-app .purchase-tabs {
+  display: inline-flex; gap: 4px; padding: 4px;
+  background: var(--neutral-bg); border-radius: 12px;
+}
+.soummam-app .nom-tabs button,
+.soummam-app .purchase-tabs span {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 38px; padding: 8px 14px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ink-2); font-size: 13px; font-weight: 600;
+}
+.soummam-app .nom-tabs button.chosen,
+.soummam-app .purchase-tabs span.active {
+  background: var(--surface); color: var(--primary-strong); font-weight: 700;
+  box-shadow: 0 1px 4px rgba(10, 42, 68, .12);
+}
+
+/* ---------- Notices, empty states, footnotes ---------- */
+.soummam-app .nom-notice,
+.soummam-app .purchase-notice,
+.soummam-app .moves-notice,
+.soummam-app .dispatch-notice,
+.soummam-app .billing-notice,
+.soummam-app .returns-notice,
+.soummam-app .wa-notice,
+.soummam-app .surv-notice,
+.soummam-app .routes-notice {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 13px 16px; border-radius: 12px;
+  background: var(--warning-bg); border: 1px solid #ecd9ac;
+  border-inline-start: 4px solid #d9a441;
+  color: #6b4a0e; font-size: 13px; line-height: 1.55;
+}
+.soummam-app .nom-notice svg,
+.soummam-app .purchase-notice svg,
+.soummam-app .moves-notice svg,
+.soummam-app .dispatch-notice svg,
+.soummam-app .billing-notice svg,
+.soummam-app .returns-notice svg,
+.soummam-app .wa-notice svg,
+.soummam-app .surv-notice svg,
+.soummam-app .routes-notice svg { flex: none; margin-top: 1px; color: var(--warning); }
+.soummam-app .wa-disclaimer,
+.soummam-app .surv-warning {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 16px 18px; border-radius: var(--radius-card);
+  background: var(--mint-soft); border: 1px solid #bfe6d6; color: #0f5c40;
+}
+.soummam-app .wa-disclaimer b,
+.soummam-app .surv-warning b { display: block; font-size: 14px; }
+.soummam-app .wa-disclaimer small,
+.soummam-app .surv-warning small { display: block; font-size: 12.5px; color: #2c6b52; margin-top: 3px; line-height: 1.55; }
+.soummam-app .purchase-empty,
+.soummam-app .nom-empty {
+  text-align: center; padding: 34px 20px !important;
+  border: 1.5px dashed var(--line-strong); border-radius: var(--radius-card);
+  background: var(--surface-2); color: var(--ink-2);
+  font-size: 13.5px; line-height: 1.6;
+}
+.soummam-app td.purchase-empty,
+.soummam-app td.nom-empty { border: 0; border-radius: 0; }
+.soummam-app .purchase-footnote,
+.soummam-app .wa-footnote,
+.soummam-app .surv-help,
+.soummam-app .nom-disclaimer {
+  display: flex; align-items: flex-start; gap: 7px;
+  font-size: 12px; line-height: 1.65; color: var(--ink-2);
+}
+.soummam-app .nom-disclaimer {
+  background: var(--surface-2); border: 1px solid var(--line);
+  padding: 12px 14px; border-radius: 12px; margin-top: 14px;
+}
+.soummam-app .moves-help,
+.soummam-app .billing-help {
+  font-size: 13px; color: var(--ink-2); line-height: 1.6; margin: -6px 0 14px;
+}
+
+/* ---------- Panels, KPI strips, summary boxes (all modules) ---------- */
+.soummam-app .purchase-panel {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px;
+}
+.soummam-app .purchase-panel > h3,
+.soummam-app .surv-section-head h3 {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 0 0 16px;
+}
+.soummam-app .purchase-panel > h3 svg,
+.soummam-app .surv-section-head h3 svg { color: var(--primary); }
+.soummam-app .purchase-panel h4,
+.soummam-app .dispatch-split h4 {
+  font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 20px 0 10px;
+}
+.soummam-app .nom-summary,
+.soummam-app .moves-stats,
+.soummam-app .billing-kpis,
+.soummam-app .surv-kpis,
+.soummam-app .salesdash-kpis,
+.soummam-app .reports-kpis { gap: 14px; }
+.soummam-app .nom-summary > div,
+.soummam-app .moves-stats > div,
+.soummam-app .billing-kpis > div,
+.soummam-app .surv-kpis > div,
+.soummam-app .salesdash-kpis article,
+.soummam-app .reports-kpis article {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  padding: 18px; min-width: 0;
+}
+.soummam-app .nom-summary small,
+.soummam-app .moves-stats small,
+.soummam-app .billing-kpis small,
+.soummam-app .surv-kpis small,
+.soummam-app .salesdash-kpis article > small,
+.soummam-app .reports-kpis small {
+  display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+}
+.soummam-app .nom-summary strong,
+.soummam-app .moves-stats strong,
+.soummam-app .billing-kpis b,
+.soummam-app .surv-kpis b,
+.soummam-app .salesdash-kpis article > b,
+.soummam-app .reports-kpis b {
+  display: block; font-size: 24px; font-weight: 800; color: var(--ink);
+  margin-top: 6px; line-height: 1.2; overflow-wrap: anywhere;
+}
+.soummam-app .salesdash-kpis em,
+.soummam-app .reports-kpis em {
+  display: block; font-style: normal; font-size: 12px; color: var(--ink-3); margin-top: 4px;
+}
+.soummam-app .salesdash-kpis .sd-icon {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 12px; background: var(--primary-soft); color: var(--primary-strong);
+  margin-bottom: 12px;
+}
+.soummam-app .reports-kpis svg { width: 22px; height: 22px; color: var(--primary); margin-bottom: 10px; }
+.soummam-app .moves-stats .moves-danger { color: var(--danger); }
+.soummam-app .moves-stats .moves-warn,
+.soummam-app .billing-kpis b.billing-warn { color: var(--warning); }
+
+/* Hero KPI: first card of the sales/report/billing strips */
+.soummam-app .salesdash-kpis article:first-child,
+.soummam-app .reports-kpis article:first-child,
+.soummam-app .billing-kpis > div:first-child {
+  background: linear-gradient(125deg, var(--sidebar) 0%, var(--primary-strong) 60%, var(--primary) 100%);
+  border-color: transparent; color: #fff;
+}
+.soummam-app .salesdash-kpis article:first-child > small,
+.soummam-app .reports-kpis article:first-child small,
+.soummam-app .billing-kpis > div:first-child small { color: #bcd9ee; }
+.soummam-app .salesdash-kpis article:first-child > b,
+.soummam-app .reports-kpis article:first-child b,
+.soummam-app .billing-kpis > div:first-child b { color: #fff; }
+.soummam-app .salesdash-kpis article:first-child em,
+.soummam-app .reports-kpis article:first-child em { color: #bcd9ee; }
+.soummam-app .salesdash-kpis article:first-child .sd-icon {
+  background: rgba(255, 255, 255, .16); color: #fff;
+}
+.soummam-app .reports-kpis article:first-child svg { color: #8fe3c3; }
+
+/* Module page scaffolding */
+.soummam-app .nom-wrap,
+.soummam-app .purchase-wrap,
+.soummam-app .moves-wrap,
+.soummam-app .dispatch-wrap,
+.soummam-app .billing-wrap,
+.soummam-app .returns-wrap,
+.soummam-app .wa-wrap,
+.soummam-app .surv-wrap,
+.soummam-app .salesdash-wrap,
+.soummam-app .routes-wrap,
+.soummam-app .reports-wrap,
+.soummam-app .stocktake-wrap {
+  display: grid; gap: 16px; margin-top: 4px;
+}
+.soummam-app .salesdash-head,
+.soummam-app .reports-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 16px 20px;
+}
+.soummam-app .salesdash-head b,
+.soummam-app .reports-toolbar b { display: block; font-size: 14.5px; color: var(--ink); }
+.soummam-app .salesdash-head small,
+.soummam-app .reports-toolbar small { display: block; font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+.soummam-app .salesdash-head label,
+.soummam-app .reports-toolbar label {
+  display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2);
+}
+.soummam-app .nom-toolbar,
+.soummam-app .nom-actions { gap: 12px; flex-wrap: wrap; }
+.soummam-app .nom-local { font-size: 12.5px; color: var(--ink-2); }
+.soummam-app .purchase-list-head { gap: 12px; flex-wrap: wrap; }
+.soummam-app .purchase-list-head h3 { margin-bottom: 0; }
+
+/* Inset summary / info boxes */
+.soummam-app .supplier-inline,
+.soummam-app .dispatch-customer-form,
+.soummam-app .returns-invoice-info,
+.soummam-app .wa-client-summary,
+.soummam-app .routes-summary,
+.soummam-app .stocktake-diff > div,
+.soummam-app .reports-route-grid > div,
+.soummam-app .dispatch-mini-list > div,
+.soummam-app .surv-credentials {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px;
+}
+.soummam-app .supplier-inline,
+.soummam-app .dispatch-customer-form { padding: 14px; }
+.soummam-app .returns-invoice-info,
+.soummam-app .wa-client-summary,
+.soummam-app .routes-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px;
+  padding: 13px 16px; font-size: 13px; color: var(--ink-2);
+}
+.soummam-app .returns-invoice-info b,
+.soummam-app .wa-client-summary b,
+.soummam-app .routes-summary > b { color: var(--ink); }
+.soummam-app .routes-summary > b { font-size: 15px; }
+.soummam-app .stocktake-diff > div,
+.soummam-app .reports-route-grid > div { padding: 14px 16px; }
+.soummam-app .stocktake-diff small,
+.soummam-app .reports-route-grid small { display: block; font-size: 12.5px; color: var(--ink-2); }
+.soummam-app .stocktake-diff b,
+.soummam-app .reports-route-grid b {
+  display: block; font-size: 18px; font-weight: 800; color: var(--ink); margin-top: 5px;
+}
+.soummam-app .stocktake-diff .stocktake-negative { color: var(--danger); }
+.soummam-app .stocktake-diff .stocktake-positive { color: var(--success); }
+.soummam-app .dispatch-mini-list > div {
+  display: flex; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; font-size: 13px;
+}
+.soummam-app .dispatch-mini-list b { color: var(--ink); }
+.soummam-app .dispatch-mini-list span,
+.soummam-app .dispatch-mini-list small { color: var(--ink-2); }
+.soummam-app .reports-summary { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.soummam-app .reports-summary b { color: var(--ink); }
+.soummam-app .reports-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- Tables ---------- */
+.soummam-app .nom-table-scroll,
+.soummam-app .purchase-table-scroll {
+  overflow: auto; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.soummam-app .purchase-panel .nom-table-scroll,
+.soummam-app .purchase-panel .purchase-table-scroll { box-shadow: none; }
+.soummam-app .nom-table,
+.soummam-app .purchase-table { width: 100%; border-collapse: collapse; }
+.soummam-app .nom-table th,
+.soummam-app .purchase-table th {
+  text-align: start; font-size: 12px; font-weight: 700; color: var(--ink-2);
+  background: var(--surface-2); padding: 13px 14px;
+  border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+.soummam-app .nom-table td,
+.soummam-app .purchase-table td {
+  font-size: 13.5px; color: var(--ink-2);
+  padding: 12px 14px; min-height: 48px;
+  border-top: 1px solid var(--line); vertical-align: middle;
+}
+.soummam-app .nom-table tbody tr,
+.soummam-app .purchase-table tbody tr { transition: background .14s ease; }
+.soummam-app .nom-table tbody tr:hover,
+.soummam-app .purchase-table tbody tr:hover { background: var(--surface-2); }
+.soummam-app .nom-table td b,
+.soummam-app .purchase-table td b { color: var(--ink); font-weight: 600; }
+.soummam-app .nom-table td small,
+.soummam-app .purchase-table td small {
+  display: block; font-size: 12px; color: var(--ink-3); margin-top: 3px;
+}
+.soummam-app .nom-price { font-weight: 700; color: var(--primary-strong) !important; }
+.soummam-app .nom-row-actions,
+.soummam-app .purchase-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.soummam-app .dispatch-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 220px; }
+.soummam-app .dispatch-loaded {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: var(--success); font-size: 12.5px; font-weight: 600;
+}
+.soummam-app .returns-table input { max-width: 105px; }
+.soummam-app .returns-table select { max-width: 160px; }
+
+/* Line editors (invoice / order rows) */
+.soummam-app .nom-invoice-lines,
+.soummam-app .nom-results {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 18px;
+}
+.soummam-app .nom-invoice-head,
+.soummam-app .purchase-line-head,
+.soummam-app .dispatch-lines-head {
+  font-size: 12px; font-weight: 600; color: var(--ink-3); padding-bottom: 9px;
+}
+.soummam-app .nom-invoice-intro {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-card); box-shadow: var(--shadow-card);
+  padding: 18px; color: var(--primary);
+}
+.soummam-app .nom-invoice-intro b { font-size: 14px; color: var(--ink); }
+.soummam-app .nom-invoice-intro p { font-size: 13px; line-height: 1.6; color: var(--ink-2); margin: 5px 0 0; }
+.soummam-app .nom-results h3 { font-size: 15px; font-weight: 700; color: var(--ink); margin: 0 0 8px; }
+.soummam-app .nom-result-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 0; border-top: 1px solid var(--line);
+}
+.soummam-app .nom-result-row > div { flex: 1; min-width: 0; }
+.soummam-app .nom-result-row b { display: block; font-size: 13px; color: var(--ink); }
+.soummam-app .nom-result-row small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+.soummam-app .nom-result-row strong { font-size: 12.5px; white-space: nowrap; color: var(--ink-2); }
+.soummam-app .nom-result-row strong.warn { color: var(--warning); }
+.soummam-app .nom-result-row strong.good { color: var(--success); }
+.soummam-app .purchase-line-footer {
+  display: flex; align-items: center; gap: 12px; justify-content: flex-end;
+  flex-wrap: wrap; margin-top: 14px;
+}
+.soummam-app .purchase-line-footer b { font-size: 14px; color: var(--ink); margin-inline-end: auto; }
+.soummam-app .returns-total {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-top: 16px;
+}
+.soummam-app .returns-total b { font-size: 16px; color: var(--ink); }
+
+/* Billing eligible orders */
+.soummam-app .billing-eligible {
+  border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px; margin-top: 14px;
+  background: var(--surface-2);
+}
+.soummam-app .billing-eligible > b { display: block; font-size: 13px; color: var(--ink); padding: 12px 0 4px; }
+.soummam-app .billing-order {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border-top: 1px solid var(--line); padding: 13px 0;
+}
+.soummam-app .billing-order > div { flex: 1; min-width: 160px; }
+.soummam-app .billing-order b { display: block; font-size: 13.5px; color: var(--ink); }
+.soummam-app .billing-order small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+.soummam-app .billing-order strong { font-size: 14px; color: var(--ink); }
+.soummam-app .billing-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+/* ---------- Dashboard chart / status / recent ---------- */
+.soummam-app .salesdash-grid { gap: 16px; }
+.soummam-app .sd-panel-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px; color: var(--primary); margin-bottom: 14px;
+}
+.soummam-app .sd-panel-head h3 { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 3px; }
+.soummam-app .sd-panel-head small { font-size: 12.5px; color: var(--ink-2); }
+.soummam-app .sd-chart { height: 200px; gap: 12px; padding: 10px 6px 0; }
+.soummam-app .sd-bar-col > b { font-size: 11px; color: var(--ink-2); }
+.soummam-app .sd-bar-track { background: var(--surface-2); border-radius: 8px 8px 0 0; }
+.soummam-app .sd-bar-track span {
+  background: linear-gradient(180deg, var(--mint), var(--primary));
+  border-radius: 8px 8px 0 0;
+}
+.soummam-app .sd-bar-col > small { font-size: 11.5px; color: var(--ink-3); }
+.soummam-app .sd-status-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 13px 2px; border-bottom: 1px solid var(--line);
+  font-size: 13.5px; color: var(--ink-2);
+}
+.soummam-app .sd-status-row:last-child { border-bottom: 0; }
+.soummam-app .sd-status-row b { font-size: 16px; font-weight: 800; color: var(--ink); }
+.soummam-app .sd-recent-list > div {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.soummam-app .sd-recent-list > div:last-child { border-bottom: 0; }
+.soummam-app .sd-recent-list span > b { display: block; font-size: 13.5px; color: var(--ink); }
+.soummam-app .sd-recent-list span > small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+.soummam-app .sd-recent-list strong { font-size: 13.5px; color: var(--primary-strong); white-space: nowrap; }
+
+/* ---------- Routes / WhatsApp / Surveillance ---------- */
+.soummam-app .routes-order-picks { gap: 9px; margin: 12px 0 16px; }
+.soummam-app .routes-order-picks > label {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+}
+.soummam-app .routes-order-picks > label:hover { border-color: var(--primary); background: var(--surface-2); }
+.soummam-app .routes-order-picks span { flex: 1; min-width: 0; }
+.soummam-app .routes-order-picks b { display: block; font-size: 13.5px; color: var(--ink); }
+.soummam-app .routes-order-picks small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+.soummam-app .routes-order-picks em { font-style: normal; font-size: 12px; color: var(--ink-3); }
+.soummam-app .routes-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
+.soummam-app .routes-stops { gap: 12px; margin-top: 14px; }
+.soummam-app .routes-stop {
+  border: 1px solid var(--line); border-radius: var(--radius-card);
+  padding: 16px; background: var(--surface); box-shadow: var(--shadow-card);
+}
+.soummam-app .routes-sequence {
+  width: 32px; height: 32px; border-radius: 50%; flex: none;
+  background: var(--primary-soft); color: var(--primary-strong);
+  font-weight: 800; font-size: 13px; display: grid; place-items: center;
+}
+.soummam-app .routes-stop-head b { display: block; font-size: 14px; color: var(--ink); }
+.soummam-app .routes-stop-head small {
+  display: block; font-size: 12.5px; color: var(--ink-2);
+  margin-top: 3px; overflow-wrap: anywhere;
+}
+.soummam-app .routes-quantities { border-top: 1px solid var(--line); padding-top: 12px; gap: 8px; }
+.soummam-app .routes-quantities > b { font-size: 12.5px; color: var(--ink-2); }
+.soummam-app .routes-quantities > label {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 9px 12px; background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.soummam-app .routes-quantities span { font-size: 13px; color: var(--ink); }
+.soummam-app .routes-quantities small { display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+.soummam-app .routes-quantities input { width: 110px; }
+
+.soummam-app .wa-compose-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 16px 0 9px; font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.soummam-app .wa-message {
+  width: 100%; resize: vertical; padding: 15px;
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  font-size: 14px; line-height: 1.7; color: var(--ink); white-space: pre-wrap;
+  background: #f4faf6;
+}
+.soummam-app .wa-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+.soummam-app .surv-section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.soummam-app .surv-camera-grid { gap: 12px; }
+.soummam-app .surv-camera {
+  border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+  display: grid; gap: 10px; background: var(--surface-2);
+}
+.soummam-app .surv-camera-top { display: flex; align-items: center; gap: 9px; }
+.soummam-app .surv-camera-top > b { font-size: 13px; color: var(--ink); }
+.soummam-app .surv-camera-icon {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: var(--primary-soft); color: var(--primary-strong);
+  display: grid; place-items: center;
+}
+.soummam-app .surv-unknown {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 600; color: var(--warning); margin-inline-start: auto;
+}
+.soummam-app .surv-camera small { font-size: 11.5px; color: var(--ink-3); }
+.soummam-app .surv-credentials { padding: 14px; }
+.soummam-app .surv-credentials p { font-size: 12px; color: var(--warning); margin: 0; }
+.soummam-app .surv-filter {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 18px 0 10px; font-size: 13px; color: var(--ink-2);
+}
+.soummam-app .surv-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+/* ---------- Dialogs ---------- */
+.soummam-app .nom-modal-backdrop,
+.soummam-app .mizan-dialog-backdrop {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(8, 34, 56, .52);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  display: grid; place-items: center; padding: 18px;
+}
+.soummam-app .nom-form,
+.soummam-app .mizan-dialog {
+  width: min(640px, 100%); max-height: calc(100vh - 36px); overflow: auto;
+  background: var(--surface); border-radius: var(--radius-dialog);
+  padding: 24px; box-shadow: var(--shadow-pop);
+}
+.soummam-app .mizan-dialog { width: min(440px, 100%); }
+.soummam-app .nom-form-head { margin-bottom: 18px; }
+.soummam-app .nom-form-head b { display: block; font-size: 17px; font-weight: 700; color: var(--ink); }
+.soummam-app .nom-form-head small { display: block; font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+.soummam-app .nom-fields { gap: 14px; }
+.soummam-app .nom-form-foot {
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 20px;
+}
+.soummam-app .mizan-dialog-icon {
+  width: 48px; height: 48px; border-radius: 14px; margin-bottom: 14px;
+  display: grid; place-items: center;
+  background: var(--danger-bg); color: var(--danger);
+}
+.soummam-app .mizan-dialog h2 { font-size: 18px; font-weight: 800; color: var(--ink); margin: 0 0 8px; }
+.soummam-app .mizan-dialog p { font-size: 13.5px; line-height: 1.65; color: var(--ink-2); margin: 0; }
+.soummam-app .mizan-dialog-actions {
+  display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 22px;
+}
+.soummam-app .mizan-btn-danger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 10px 18px;
+  border: 1px solid var(--danger); border-radius: var(--radius-control);
+  background: var(--danger); color: #fff; font-size: 13.5px; font-weight: 700;
+}
+.soummam-app .mizan-btn-danger:hover { background: #96201a; border-color: #96201a; }
+
+/* Placeholder module */
+.soummam-app .module-placeholder {
+  margin-top: 4px; min-height: 380px; padding: 40px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.soummam-app .placeholder-icon {
+  width: 68px; height: 68px; border-radius: 18px; margin-bottom: 20px;
+  background: var(--primary-soft); color: var(--primary-strong);
+  display: grid; place-items: center;
+}
+.soummam-app .module-placeholder h2 { font-size: 22px; font-weight: 800; color: var(--ink); margin: 10px 0; }
+.soummam-app .module-placeholder p {
+  max-width: 480px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); margin: 0 0 22px;
+}
+
+/* ---------- Responsive ---------- */
+.soummam-app .mobile-menu,
+.soummam-app .mobile-close,
+.soummam-app .mobile-scrim { display: none; }
+@media (max-width: 1100px) {
+  :root { --sidebar-width: 224px; }
+  .soummam-app .page-content { padding: 24px 22px 20px; }
+  .soummam-app .topbar { padding-inline: 22px; }
+  .soummam-app .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .soummam-app .lower-grid { grid-template-columns: 1fr; }
+  .soummam-app .welcome-art { inset-inline-end: 2%; width: 36%; }
+}
+@media (max-width: 760px) {
+  .soummam-app .sidebar {
+    width: 284px; z-index: 20;
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+  }
+  .soummam-app.is-rtl .sidebar { transform: translateX(105%); }
+  .soummam-app .sidebar.sidebar-open { transform: translateX(0); }
+  .soummam-app .main-area { margin-inline-start: 0; }
+  .soummam-app .mobile-menu { display: grid; }
+  .soummam-app .mobile-close { display: grid; margin-inline-start: auto; color: var(--sidebar-ink); }
+  .soummam-app .mobile-scrim {
+    display: block; position: fixed; inset: 0; z-index: 15;
+    background: rgba(8, 34, 56, .5); border: 0;
+  }
+  .soummam-app .topbar { padding-inline: 14px; }
+  .soummam-app .breadcrumb { font-size: 12.5px; }
+  .soummam-app .local-chip { display: none; }
+  .soummam-app .page-content { padding: 22px 15px 18px; }
+  .soummam-app .page-heading { align-items: flex-start; }
+  .soummam-app .page-heading h1 { font-size: 22px; }
+  .soummam-app .date-pill span { display: none; }
+  .soummam-app .date-pill { padding: 10px; }
+  .soummam-app .welcome-card { padding: 26px 22px; min-height: 228px; }
+  .soummam-app .welcome-card h2 { font-size: 22px; }
+  .soummam-app .welcome-art { opacity: .2; inset-inline-end: -12%; width: 62%; }
+  .soummam-app .stats-grid { gap: 11px; }
+  .soummam-app .stat-card { padding: 16px; min-height: 136px; }
+  .soummam-app .stat-value { font-size: 24px; }
+  .soummam-app .panel,
+  .soummam-app .purchase-panel { padding: 16px; }
+  .soummam-app .quick-grid { grid-template-columns: 1fr; }
+  .soummam-app .salesdash-head,
+  .soummam-app .reports-toolbar { align-items: flex-start; flex-direction: column; }
+  .soummam-app .nom-tabs { width: 100%; }
+  .soummam-app .nom-tabs button { flex: 1; justify-content: center; }
+  .soummam-app .routes-actions { width: 100%; margin-inline-start: 0; }
+  .soummam-app .wa-actions button,
+  .soummam-app .reports-actions button { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soummam-app *,
+  .soummam-app *::before,
+  .soummam-app *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .soummam-app .sidebar,
+  .soummam-app .topbar,
+  .soummam-app footer { display: none !important; }
+  .soummam-app .main-area { margin-inline-start: 0; }
+  .soummam-app .page-content { padding: 0; }
+  .soummam-app .purchase-panel,
+  .soummam-app .panel { box-shadow: none; break-inside: avoid; }
+}
+
+/* Phase 2: corrupt-data alert + fiscal invoice settings (Mizan tokens) */
+.soummam-app .data-corrupt-alert{display:flex;gap:10px;align-items:flex-start;background:var(--danger-bg,#fdecec);border:1px solid var(--danger,#c0392b);color:var(--text,#12242f);border-radius:16px;padding:14px 16px;margin-bottom:16px}
+.soummam-app .data-corrupt-alert svg{flex:none;color:var(--danger,#c0392b);margin-top:2px}
+.soummam-app .data-corrupt-alert b{display:block;margin-bottom:4px}
+.soummam-app .data-corrupt-alert span{font-size:13px;line-height:1.7}
+.soummam-app .fiscal-settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+.soummam-app .fiscal-settings-grid label{display:grid;gap:6px;font-size:12px}
+.soummam-app .fiscal-settings-grid input,.soummam-app .fiscal-settings-grid select{width:100%;min-width:0}
+
+/* Phase 3: local sign-in, session chip, users/audit, documented cancellation */
+.soummam-app.auth-shell{display:grid;place-items:center;min-height:100vh;padding:24px;background:radial-gradient(900px 520px at 85% -10%,var(--primary-soft),transparent 60%),var(--bg)}
+.soummam-app .auth-card{width:min(460px,100%);background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px -28px rgba(10,42,68,.35);padding:28px}
+.soummam-app .auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.soummam-app .auth-brand .brand-copy{flex:1}
+.soummam-app .auth-brand .language-switch{background:var(--surface-2,var(--bg));border:1px solid var(--line)}
+.soummam-app .auth-brand .language-switch button{color:var(--ink-2)}
+.soummam-app .auth-brand .language-switch button.selected{background:var(--primary);color:#fff}
+.soummam-app .auth-card h1{font-size:24px;margin:0 0 8px;color:var(--ink)}
+.soummam-app .auth-note{color:var(--ink-2);line-height:1.7;margin:0 0 18px;font-size:14px}
+.soummam-app .auth-form{display:grid;gap:14px}
+.soummam-app .auth-form label,.soummam-app .admin-form label,.soummam-app .cancel-reason-label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.soummam-app .auth-form input,.soummam-app .admin-form input,.soummam-app .admin-form select,.soummam-app .cancel-reason-label textarea{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--line-strong,var(--line));border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font:inherit}
+.soummam-app .auth-form input:focus,.soummam-app .admin-form input:focus,.soummam-app .admin-form select:focus,.soummam-app .cancel-reason-label textarea:focus{outline:3px solid var(--primary-soft);border-color:var(--primary)}
+.soummam-app .auth-error{background:var(--danger-bg,#fdecec);border:1px solid var(--danger,#c0392b);color:var(--danger-strong,#8f1d1d);border-radius:10px;padding:10px 12px;margin:0;font-size:13px;line-height:1.6}
+.soummam-app .auth-submit{justify-content:center;min-height:46px}
+.soummam-app .auth-limit{display:flex;gap:8px;align-items:flex-start;color:var(--ink-3,var(--ink-2));font-size:12.5px;line-height:1.7;margin:18px 0 0}
+.soummam-app .auth-limit svg{flex:none;margin-top:2px;color:var(--mint,var(--primary))}
+.soummam-app .session-chip{display:flex;align-items:center;gap:9px;padding-inline-end:4px}
+.soummam-app .session-copy{display:grid;line-height:1.15}
+.soummam-app .session-copy b{font-size:13px;color:var(--ink)}
+.soummam-app .session-copy small{font-size:11.5px;color:var(--ink-3,var(--ink-2))}
+.soummam-app .admin-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end}
+.soummam-app .admin-reset{margin-top:16px}
+.soummam-app .audit-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.soummam-app .audit-filters select{min-height:38px;border:1px solid var(--line-strong,var(--line));border-radius:10px;padding:7px 10px;background:var(--surface);color:var(--ink);font:inherit}
+.soummam-app .audit-search{min-width:210px}
+.soummam-app .audit-details{word-break:break-word;line-height:1.6}
+.soummam-app .purchase-status.cancelled{background:var(--danger-bg,#fdecec);color:var(--danger-strong,#8f1d1d)}
+.soummam-app .is-cancelled-row{opacity:.72}
+.soummam-app .danger-action{color:var(--danger-strong,#8f1d1d)!important;border-color:rgba(180,35,24,.35)!important}
+.soummam-app .danger-action:hover{background:var(--danger-bg,#fdecec)!important}
+.soummam-app .cancel-reason-label{margin-top:14px;text-align:start}
+.soummam-app .permission-alert{align-items:center}
+.soummam-app .permission-alert>div{flex:1}
+/* Viewer role: browsing, search and print stay; every write affordance goes. */
+.soummam-app.is-readonly .purchase-primary,
+.soummam-app.is-readonly .nom-btn.primary,
+.soummam-app.is-readonly .nom-add-line,
+.soummam-app.is-readonly .purchase-delete,
+.soummam-app.is-readonly .nom-row-actions,
+.soummam-app.is-readonly .purchase-actions,
+.soummam-app.is-readonly .danger-action,
+.soummam-app.is-readonly .collect-action{display:none!important}
+.soummam-app.is-readonly input:not(.billing-search):not([type="search"]),
+.soummam-app.is-readonly select:not(.routes-select),
+.soummam-app.is-readonly textarea{pointer-events:none;opacity:.68}
+.soummam-app.is-readonly .module-search input,
+.soummam-app.is-readonly .nom-search input,
+.soummam-app.is-readonly .purchase-search input,
+.soummam-app.is-readonly .audit-search input{pointer-events:auto;opacity:1}
+@media (max-width:640px){.soummam-app .session-copy{display:none}.soummam-app .auth-card{padding:20px}}
+
+/* Phase 4: encrypted backup centre + audit archive (Mizan tokens) */
+.soummam-app .backup-wrap{display:grid;gap:16px}
+.soummam-app .backup-form{align-items:end}
+.soummam-app .backup-form label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.soummam-app .backup-form input,.soummam-app .backup-pending input{width:100%;box-sizing:border-box;min-height:42px;border:1px solid var(--line-strong,var(--line));border-radius:10px;padding:9px 12px;background:var(--surface);color:var(--ink);font:inherit}
+.soummam-app .backup-form input:focus,.soummam-app .backup-pending input:focus{outline:3px solid var(--primary-soft);border-color:var(--primary)}
+.soummam-app .backup-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.soummam-app .backup-notice{background:var(--mint-soft,var(--primary-soft));border:1px solid var(--mint,var(--primary));color:var(--ink);border-radius:12px;padding:11px 13px;margin:0;font-size:13px;line-height:1.7}
+.soummam-app .backup-pending{display:grid;gap:12px;margin-top:14px;border:1px dashed var(--line-strong,var(--line));border-radius:14px;padding:14px;background:var(--surface-2,var(--bg))}
+.soummam-app .backup-pending p{margin:0;line-height:1.7;color:var(--ink)}
+.soummam-app .backup-pending small{color:var(--ink-2)}
+
+/* Phase 5: dark mode toggle, collapsed sidebar, Ctrl+K palette, DEMO */
+:root { --primary-contrast: #ffffff; }
+[data-theme="dark"] {
+  color-scheme: dark;
+  --primary-contrast: #04263c;
+  --mint: #2fbf8f;
+  --mint-strong: #5fd598;
+  --sidebar-ink: #d6e6f2;
+  --sidebar-muted: #a9c6da;
+  --success: #5fd598;
+  --success-bg: #123528;
+  --warning: #f2c66d;
+  --warning-bg: #3a2c10;
+  --danger: #ff9d94;
+  --danger-bg: #3d1a16;
+  --info: #8fc7f2;
+  --info-bg: #14344d;
+  --neutral-bg: #22384a;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px -12px rgba(0, 0, 0, .55);
+  --shadow-pop: 0 4px 12px rgba(0, 0, 0, .45), 0 24px 48px -16px rgba(0, 0, 0, .65);
+}
+html[data-theme="dark"] { color-scheme: dark; }
+[data-theme="dark"] .soummam-app .topbar .language-switch button.selected,
+[data-theme="dark"] .soummam-app .auth-brand .language-switch button.selected {
+  color: var(--primary-contrast);
+}
+.soummam-app .demo-notice {
+  display: flex; gap: 8px; align-items: flex-start;
+  background: var(--warning-bg); border: 1px dashed var(--warning);
+  color: var(--ink); border-radius: 12px; padding: 11px 13px;
+  margin: 0 0 14px; font-size: 13px; line-height: 1.7;
+}
+.soummam-app .cancel-keep-note { color: var(--ink-2); font-size: 12.5px; margin: 0; }
+
+/* Collapsed sidebar: icons only (desktop). Labels stay as title tooltips. */
+@media (min-width: 761px) {
+  .soummam-app.sidebar-collapsed { --sidebar-width: 76px; }
+  .soummam-app.sidebar-collapsed .sidebar { padding-inline: 10px; }
+  .soummam-app.sidebar-collapsed .brand { justify-content: center; padding-inline: 0; }
+  .soummam-app.sidebar-collapsed .brand-copy,
+  .soummam-app.sidebar-collapsed .workspace-label,
+  .soummam-app.sidebar-collapsed .workspace-option span,
+  .soummam-app.sidebar-collapsed .module-search,
+  .soummam-app.sidebar-collapsed .nav-group-title,
+  .soummam-app.sidebar-collapsed .nav-item > span,
+  .soummam-app.sidebar-collapsed .active-dot,
+  .soummam-app.sidebar-collapsed .offline-indicator,
+  .soummam-app.sidebar-collapsed .sidebar-bottom .language-switch,
+  .soummam-app.sidebar-collapsed .version { display: none; }
+  .soummam-app.sidebar-collapsed .workspace-option,
+  .soummam-app.sidebar-collapsed .nav-item { justify-content: center; padding-inline: 0; }
+  .soummam-app.sidebar-collapsed .sidebar-bottom { margin-top: auto; }
+}
+.soummam-app .sidebar { transition: width .2s ease, transform .22s ease; }
+.soummam-app .main-area { transition: margin-inline-start .2s ease; }
+
+/* Ctrl+K command palette */
+.soummam-app .palette-backdrop {
+  position: fixed; inset: 0; z-index: 60; display: grid;
+  justify-items: center; align-items: start; padding: 12vh 16px 16px;
+  background: rgba(8, 34, 56, .5);
+}
+.soummam-app .palette {
+  width: min(560px, 100%); background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-pop); overflow: hidden;
+}
+.soummam-app .palette-search {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+  border-bottom: 1px solid var(--line); color: var(--ink-2);
+}
+.soummam-app .palette-search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+  color: var(--ink); font: inherit; font-size: 15px;
+}
+.soummam-app .palette-search kbd {
+  font: inherit; font-size: 11px; color: var(--ink-2);
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: 6px; padding: 2px 7px; direction: ltr;
+}
+.soummam-app .palette-list { max-height: 46vh; overflow: auto; padding: 8px; }
+.soummam-app .palette-item {
+  width: 100%; display: flex; align-items: center; gap: 11px;
+  border: 0; background: transparent; color: var(--ink);
+  border-radius: 10px; padding: 10px 12px; font-size: 13.5px; text-align: start;
+}
+.soummam-app .palette-item span { flex: 1; min-width: 0; }
+.soummam-app .palette-item small { color: var(--ink-3); }
+.soummam-app .palette-item.selected { background: var(--primary-soft); }
+.soummam-app .palette-empty { color: var(--ink-2); text-align: center; padding: 18px; margin: 0; }
+.soummam-app .palette-hint {
+  color: var(--ink-3); font-size: 11.5px; margin: 0;
+  padding: 10px 16px; border-top: 1px solid var(--line);
+}
+@media print {
+  .soummam-app .palette-backdrop,
+  .soummam-app .collapse-toggle,
+  .soummam-app .palette-toggle,
+  .soummam-app .theme-toggle { display: none !important; }
+}
