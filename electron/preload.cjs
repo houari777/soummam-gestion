@@ -25,4 +25,10 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
       return () => ipcRenderer.removeListener('soummam:backup-action', handler);
     },
   }),
+  sync: Object.freeze({
+    status: () => ipcRenderer.invoke('soummam:sync-status'),
+    configure: (payload) => ipcRenderer.invoke('soummam:sync-configure', payload),
+    test: () => ipcRenderer.invoke('soummam:sync-test'),
+    request: (payload) => ipcRenderer.invoke('soummam:sync-request', payload),
+  }),
 }));

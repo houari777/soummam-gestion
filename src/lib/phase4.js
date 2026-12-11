@@ -60,6 +60,8 @@ export const LANGUAGE_KEY = 'soummam-language';
 const OBJECT_KEYS = new Set([
   'soummam-invoice-settings-v1',
   'soummam-surveillance-config-v1',
+  'soummam-sync-state-v1',
+  'soummam-split-migration-v1',
 ]);
 
 const encoder = new TextEncoder();

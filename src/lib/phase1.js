@@ -50,7 +50,7 @@ export function allocateLots(lots, { code, quantity, policy = 'FEFO', today, all
   const qty = Number(quantity);
   const all = Array.isArray(lots) ? lots : [];
   const matching = all.filter(
-    (lot) => String(lot.code) === String(code) && Number(lot.remaining) > 0,
+    (lot) => String(lot.code) === String(code) && Number(lot.remaining) > 0 && !lot.quarantined,
   );
   const expiredQuantity = matching
     .filter((lot) => isExpiredLot(lot, today))

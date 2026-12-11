@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { readData as read, recordAudit, writeData } from './lib/data.js';
 import { AUDIT_KEY, ROLE_LABELS, ROLES, USERS_KEY, can } from './lib/access.js';
+import { roleAllowedInPost } from './lib/post.js';
 import {
   MIN_PASSWORD_LENGTH, buildUser, filterAudit, hashPassword, isCancelled,
   publicUser, validateNewUser,
@@ -133,7 +134,7 @@ export function UsersAdmin({ language = 'ar', actor, onUsersChanged }) {
           <label>{tx('Mot de passe', 'كلمة المرور')}<input required type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>
           <label>{tx('Rôle', 'الدور')}
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role][ar ? 'ar' : 'fr']}</option>)}
+              {ROLES.filter((role) => roleAllowedInPost(role)).map((role) => <option key={role} value={role}>{ROLE_LABELS[role][ar ? 'ar' : 'fr']}</option>)}
             </select>
           </label>
           <button className="purchase-primary"><Save size={14} /> {tx('Créer l’utilisateur', 'إنشاء المستخدم')}</button>
@@ -159,7 +160,7 @@ export function UsersAdmin({ language = 'ar', actor, onUsersChanged }) {
                     value={user.role}
                     onChange={(e) => updateUser(raw, { role: e.target.value }, 'user.role-changed', { from: user.role, to: e.target.value })}
                   >
-                    {ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role][ar ? 'ar' : 'fr']}</option>)}
+                    {ROLES.filter((role) => roleAllowedInPost(role)).map((role) => <option key={role} value={role}>{ROLE_LABELS[role][ar ? 'ar' : 'fr']}</option>)}
                   </select>
                 </td>
                 <td><Badge tone={user.active ? 'success' : 'warning'}>{user.active ? tx('Actif', 'نشط') : tx('Désactivé', 'معطّل')}</Badge></td>

@@ -22,7 +22,7 @@ export const CAPABILITIES = {
     'purchases.write', 'sales.write',
     'purchases.cancel', 'sales.cancel',
     'admin.users', 'audit.view',
-    'backup.restore', 'export.sensitive', 'settings.fiscal',
+    'backup.restore', 'export.sensitive', 'settings.fiscal', 'sync.admin',
   ],
   purchases: ['purchases.write', 'purchases.cancel'],
   sales: ['sales.write', 'sales.cancel'],
@@ -40,7 +40,7 @@ export function canAccessWorkspace(role, workspace) {
   return false;
 }
 
-const OWNER_ONLY_MODULES = new Set(['users', 'audit', 'backup']);
+const OWNER_ONLY_MODULES = new Set(['users', 'audit', 'backup', 'sync']);
 
 /** Navigation visibility; the data layer still refuses forbidden writes. */
 export function canAccessModule(role, workspace, moduleKey) {
@@ -76,6 +76,10 @@ export const KEY_CAPABILITY = {
   'soummam-users-v1': 'admin.users',
   'soummam-audit-log-v1': 'audit.view',
   'soummam-audit-archive-v1': 'audit.view',
+  'soummam-sync-state-v1': 'sync.admin',
+  'soummam-sync-outbox-v1': 'sync.admin',
+  'soummam-sync-conflicts-v1': 'sync.admin',
+  'soummam-split-migration-v1': 'sync.admin',
 };
 
 export const USERS_KEY = 'soummam-users-v1';

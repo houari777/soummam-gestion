@@ -2,12 +2,23 @@
 
 Application de gestion commerciale pour une activité de vente et distribution des produits Soummam.
 
-## Deux postes autonomes
+## Deux programmes séparés, synchronisés en réseau local
 
-- **Poste Achats & Stock** : nomenclature, fournisseurs, factures, réceptions, lots, mouvements et inventaires.
-- **Poste Ventes & Distribution** : clients, commandes, préparation, véhicules, tournées, BL, factures, encaissements, retours, WhatsApp et surveillance.
+- **Soummam Achats & Stock** (programme séparé, serveur de sync) :
+  nomenclature, fournisseurs, factures, réceptions, lots, mouvements et
+  inventaires.
+- **Soummam Ventes & Distribution** (programme séparé, client de sync) :
+  clients, commandes, préparation, véhicules, tournées, BL, factures,
+  encaissements, retours, WhatsApp et surveillance.
 
-Les deux postes conservent des données locales indépendantes. Il n'existe actuellement ni synchronisation réseau, ni stock central partagé entre les ordinateurs.
+Chaque programme a son propre installateur, son appId, son dossier de
+données (`userData`) et son espace de clés (`soummam-purchasing-*` /
+`soummam-sales-*`) : deux bases locales séparées, même sur un seul PC.
+Elles se synchronisent sur le réseau local (appairage par code secret,
+propriété des données par poste, file d'attente hors ligne, application
+idempotente, conflits visibles par le propriétaire). Guide complet en
+arabe : [docs/SYNC_LAN_AR.md](docs/SYNC_LAN_AR.md). Le stockage reste
+`localStorage`, pas encore SQLite.
 
 ## Application Windows (Electron)
 
@@ -21,17 +32,22 @@ npm test
 npm run electron:dev
 ```
 
-### Générer l'installateur Windows
+### Générer les installateurs Windows
 
 Sur Windows (Node.js 20 recommandé) :
 
 ```bash
 npm ci
 npm test
-npm run dist:win
+npm run build:purchasing
+npm run build:sales
+npm run dist:win:purchasing
+npm run dist:win:sales
+# ou les deux : npm run dist:win
 ```
 
-L'installateur NSIS est généré dans le dossier `release`. Il crée un raccourci sur le Bureau et dans le menu Démarrer.
+Les installateurs NSIS sont générés dans le dossier `release`, un par
+programme, chacun avec son raccourci Bureau/menu Démarrer.
 
 ### Sauvegarde et restauration
 
@@ -68,7 +84,7 @@ rôles et chaque opération de fichier est revérifiée côté application :
 
 Raccourcis : `Ctrl+Shift+S` pour sauvegarder et `Ctrl+Shift+R` pour restaurer.
 
-Le dossier automatique se trouve dans `%APPDATA%/soummam-gestion/backups`
+Le dossier automatique se trouve dans `%APPDATA%/<programme>/backups` (un par programme)
 sous Windows (le nom exact du dossier peut dépendre de l’installation).
 Une sauvegarde stockée sur le même ordinateur ne protège pas contre une
 panne du disque : copiez régulièrement une sauvegarde manuelle chiffrée
@@ -85,7 +101,7 @@ rien n’est remplacé en silence.
 
 - Interface React + Vite intégrée dans Electron.
 - Stockage actuel via `localStorage` du profil Chromium/Electron ; ce n'est pas encore une base SQLite.
-- Le poste Achats et le poste Ventes doivent être installés et sauvegardés séparément.
+- Les deux programmes s'installent et se sauvegardent séparément ; la synchronisation LAN ne remplace pas les sauvegardes chiffrées.
 - WhatsApp nécessite une action de l'utilisateur et une connexion adaptée.
 - Les caméras analogiques nécessitent un DVR compatible ; le logiciel ne prétend pas fournir un flux vidéo universel sans connaître le modèle.
 - L'installateur n'est pas signé numériquement ; Windows peut afficher un

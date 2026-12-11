@@ -2,11 +2,57 @@ import { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, shell } from 'e
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import {
   BACKUP_FORMAT, DEVICE_BACKUP_FORMAT, ENCRYPTED_BACKUP_FORMAT,
   MAX_BACKUP_BYTES, buildBackupPayload, filterBackupData,
 } from '../src/lib/phase4.js';
 import { newId, todayAlgiers } from '../src/lib/phase5.js';
+import { getPostConfig, resolvePost, scopedStorageKey, setCurrentPost } from '../src/lib/post.js';
+import {
+  DEFAULT_SYNC_PORT, createSyncServer, hashPairingCode, isPrivateIpv4,
+  lanAddresses, listenOnLan, syncRequest,
+} from './sync-server.js';
+
+// Which split program is this? Build-time electron/post-config.json (written
+// by scripts/dist-post.mjs), or SOUMMAM_POST in development.
+function detectPost() {
+  if (process.env.SOUMMAM_POST) return resolvePost(process.env.SOUMMAM_POST);
+  try {
+    const raw = fsSync.readFileSync(path.join(__dirname, 'post-config.json'), 'utf8');
+    return resolvePost(JSON.parse(raw)?.post);
+  } catch {
+    return 'purchasing';
+  }
+}
+const POST = detectPost();
+setCurrentPost(POST);
+const POST_CONFIG = getPostConfig(POST);
+const BACKUP_SLUG = POST === 'purchasing' ? 'Soummam-Achats-Stock' : 'Soummam-Ventes-Distribution';
+app.setName(POST_CONFIG.productName);
+{
+  const userData = path.join(app.getPath('appData'), POST_CONFIG.userDataDir);
+  // One-time profile migration: if this split program has no local storage
+  // yet but the unified Soummam Gestion profile exists, copy its Chromium
+  // local storage so the renderer can migrate the legacy keys into this
+  // post's namespace. Legacy profile is left untouched.
+  try {
+    const targetStorage = path.join(userData, 'Local Storage');
+    if (!fsSync.existsSync(targetStorage)) {
+      for (const legacyName of ['soummam-gestion', 'Soummam Gestion']) {
+        const legacyStorage = path.join(app.getPath('appData'), legacyName, 'Local Storage');
+        if (legacyName !== POST_CONFIG.userDataDir && fsSync.existsSync(legacyStorage)) {
+          fsSync.mkdirSync(userData, { recursive: true });
+          fsSync.cpSync(legacyStorage, targetStorage, { recursive: true });
+          break;
+        }
+      }
+    }
+  } catch (error) {
+    console.error('[Soummam] legacy profile copy failed:', error);
+  }
+  app.setPath('userData', userData);
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 let mainWindow;
@@ -17,7 +63,7 @@ let sessionRole = null;
 let sessionUsername = null;
 const KNOWN_ROLES = new Set(['owner', 'purchases', 'sales', 'viewer']);
 
-async function appendAuditInRenderer(action, details = {}) {
+async function appendAuditInRenderer(action, details = {}, entity = 'backup') {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const entry = {
     id: newId('audit-'),
@@ -26,15 +72,15 @@ async function appendAuditInRenderer(action, details = {}) {
     actorUsername: sessionUsername || 'system',
     actorRole: sessionRole || 'system',
     action,
-    entity: 'backup',
+    entity,
     entityId: null,
     reason: null,
     details,
   };
   try {
-    await mainWindow.webContents.executeJavaScript(`
+    await mainWindow.webContents.executeJavaScript((`
       (() => {
-        const key = 'soummam-audit-log-v1';
+        const key = '__AUDIT_KEY__';
         const raw = localStorage.getItem(key);
         let entries = [];
         if (raw) {
@@ -42,7 +88,7 @@ async function appendAuditInRenderer(action, details = {}) {
           if (!Array.isArray(entries)) return false;
         }
         entries.unshift(${JSON.stringify(entry)});
-        const archiveKey = 'soummam-audit-archive-v1';
+        const archiveKey = '__AUDIT_ARCHIVE_KEY__';
         let archive = [];
         const rawArchive = localStorage.getItem(archiveKey);
         if (rawArchive) {
@@ -57,7 +103,7 @@ async function appendAuditInRenderer(action, details = {}) {
         localStorage.setItem(key, JSON.stringify(entries));
         return true;
       })()
-    `);
+    `).replaceAll('__AUDIT_KEY__', scopedStorageKey('soummam-audit-log-v1', POST)).replaceAll('__AUDIT_ARCHIVE_KEY__', scopedStorageKey('soummam-audit-archive-v1', POST)));
   } catch (error) {
     console.error('[Soummam] audit append failed:', error);
   }
@@ -77,9 +123,12 @@ async function requireOwner(actionLabel) {
 
 const exportScript = `() => {
   const data = {};
+  const prefix = ${JSON.stringify(POST_CONFIG.storagePrefix)};
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
-    data[key] = localStorage.getItem(key);
+    if (key && key.startsWith(prefix)) {
+      data['soummam-' + key.slice(prefix.length)] = localStorage.getItem(key);
+    }
   }
   return data;
 }`;
@@ -163,8 +212,8 @@ async function createAutomaticBackup() {
     if (!data || Object.keys(data).length === 0) return;
     const dir = await ensureBackupDirectory();
     const day = todayAlgiers();
-    const protectedPath = path.join(dir, `Soummam-Gestion-auto-${day}.soummam-backup`);
-    const plainPath = path.join(dir, `Soummam-Gestion-auto-${day}.json`);
+    const protectedPath = path.join(dir, `${BACKUP_SLUG}-auto-${day}.soummam-backup`);
+    const plainPath = path.join(dir, `${BACKUP_SLUG}-auto-${day}.json`);
     const exists = async (filePath) => fs.access(filePath).then(() => true, () => false);
     if (await exists(protectedPath)) return;
     const { data: restorableData } = filterBackupData(data);
@@ -183,7 +232,7 @@ async function createAutomaticBackup() {
       console.warn('[Soummam] safeStorage unavailable: automatic backup is plain JSON with restrictive permissions.');
       await writeFileAtomic(plainPath, JSON.stringify(payload));
     }
-    await pruneBackups(/^Soummam-Gestion-auto-\d{4}-\d{2}-\d{2}\.(json|soummam-backup)$/, 30);
+    await pruneBackups(/^Soummam-(?:Achats-Stock|Ventes-Distribution|Gestion)-auto-\d{4}-\d{2}-\d{2}\.(json|soummam-backup)$/, 30);
   } catch (error) {
     console.error('Automatic Soummam backup failed:', error);
   }
@@ -230,9 +279,9 @@ function registerBackupIpc() {
     } catch {
       return { ok: false, error: 'invalid-contents' };
     }
-    const defaultName = path.basename(String(payload?.fileName || 'Soummam-Gestion-backup.soummam-backup'));
+    const defaultName = path.basename(String(payload?.fileName || `${BACKUP_SLUG}-backup.soummam-backup`));
     const result = await dialog.showSaveDialog(mainWindow, {
-      title: 'Sauvegarder les données chiffrées — Soummam Gestion',
+      title: `Sauvegarder les données chiffrées — ${POST_CONFIG.productName}`,
       defaultPath: defaultName,
       filters: [{ name: 'Sauvegarde chiffrée Soummam', extensions: ['soummam-backup'] }],
     });
@@ -289,17 +338,211 @@ function registerBackupIpc() {
     const dir = await ensureBackupDirectory();
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     if (safeStorageAvailable()) {
-      const fileName = `Soummam-Gestion-pre-restore-${stamp}.soummam-backup`;
+      const fileName = `${BACKUP_SLUG}-pre-restore-${stamp}.soummam-backup`;
       await writeFileAtomic(path.join(dir, fileName), protectWithDevice(contents));
-      await pruneBackups(/^Soummam-Gestion-pre-restore-.*\.(json|soummam-backup)$/, 10);
+      await pruneBackups(/^Soummam-(?:Achats-Stock|Ventes-Distribution|Gestion)-pre-restore-.*\.(json|soummam-backup)$/, 10);
       return { ok: true, fileName, protection: 'safeStorage' };
     }
-    const fileName = `Soummam-Gestion-pre-restore-${stamp}.json`;
+    const fileName = `${BACKUP_SLUG}-pre-restore-${stamp}.json`;
     await writeFileAtomic(path.join(dir, fileName), contents);
-    await pruneBackups(/^Soummam-Gestion-pre-restore-.*\.(json|soummam-backup)$/, 10);
+    await pruneBackups(/^Soummam-(?:Achats-Stock|Ventes-Distribution|Gestion)-pre-restore-.*\.(json|soummam-backup)$/, 10);
     return { ok: true, fileName, protection: 'plain-restricted-permissions' };
   });
 }
+
+// --------------------------------------------------------- LAN sync -----
+// Purchasing hosts the sync server, sales connects as client. Pairing code:
+// server stores only a scrypt hash; client stores it encrypted with
+// safeStorage (DPAPI on Windows) or, when the vault is unavailable, in
+// memory for this launch only. Configuration is owner-only; running a sync
+// requires a signed-in session. The code itself is never logged or audited.
+let syncConfig = { host: '', port: DEFAULT_SYNC_PORT, pairingHash: null, clientCodeEncrypted: null };
+let syncClientCodeMemory = null;
+let syncServerHandle = null;
+let syncServerError = null;
+
+function syncConfigPath() {
+  return path.join(app.getPath('userData'), 'sync-config.json');
+}
+
+function loadSyncConfig() {
+  try {
+    const parsed = JSON.parse(fsSync.readFileSync(syncConfigPath(), 'utf8'));
+    if (parsed && typeof parsed === 'object') {
+      syncConfig = {
+        host: typeof parsed.host === 'string' ? parsed.host : '',
+        port: Number.isInteger(parsed.port) ? parsed.port : DEFAULT_SYNC_PORT,
+        pairingHash: typeof parsed.pairingHash === 'string' ? parsed.pairingHash : null,
+        clientCodeEncrypted: typeof parsed.clientCodeEncrypted === 'string' ? parsed.clientCodeEncrypted : null,
+      };
+    }
+  } catch { /* first run: defaults */ }
+  return syncConfig;
+}
+
+async function saveSyncConfig() {
+  await fs.mkdir(app.getPath('userData'), { recursive: true, mode: 0o700 });
+  await writeFileAtomic(syncConfigPath(), JSON.stringify(syncConfig, null, 2));
+}
+
+function clientPairingCode() {
+  if (syncClientCodeMemory) return syncClientCodeMemory;
+  if (syncConfig.clientCodeEncrypted && safeStorageAvailable()) {
+    try {
+      return safeStorage.decryptString(Buffer.from(syncConfig.clientCodeEncrypted, 'base64'));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function syncPaired() {
+  return POST === 'purchasing' ? Boolean(syncConfig.pairingHash) : Boolean(clientPairingCode());
+}
+
+async function callRendererSync(method, argument) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw Object.assign(new Error('renderer-unavailable'), { status: 503 });
+  }
+  const result = await mainWindow.webContents.executeJavaScript(
+    `window.__soummamSync ? window.__soummamSync[${JSON.stringify(method)}](${JSON.stringify(argument ?? null)}) : null`,
+  );
+  if (result === null || result === undefined) {
+    throw Object.assign(new Error('renderer-unavailable'), { status: 503 });
+  }
+  return result;
+}
+
+async function startSyncServerIfNeeded() {
+  loadSyncConfig();
+  if (POST !== 'purchasing' || !syncConfig.pairingHash) return;
+  if (syncServerHandle) {
+    await syncServerHandle.close().catch(() => {});
+    syncServerHandle = null;
+  }
+  const server = createSyncServer({
+    getPairingHash: () => syncConfig.pairingHash,
+    handlers: {
+      health: async () => ({ post: POST, ...(await callRendererSync('health')) }),
+      push: async (events) => callRendererSync('push', events),
+      pull: async (cursor) => callRendererSync('pull', cursor),
+    },
+  });
+  try {
+    syncServerHandle = await listenOnLan(server, syncConfig.port || DEFAULT_SYNC_PORT);
+    syncServerError = null;
+    console.log('[Soummam] sync server listening on', syncServerHandle.addresses.join(', '), syncServerHandle.port);
+  } catch (error) {
+    syncServerError = String(error.code || error.message || error);
+    console.error('[Soummam] sync server failed:', error);
+  }
+}
+
+function syncStatus() {
+  loadSyncConfig();
+  return {
+    post: POST,
+    productName: POST_CONFIG.productName,
+    role: POST_CONFIG.syncRole,
+    host: syncConfig.host || '',
+    port: syncConfig.port || DEFAULT_SYNC_PORT,
+    paired: syncPaired(),
+    credentialStored: POST === 'purchasing'
+      ? (syncConfig.pairingHash ? 'scrypt-hash' : null)
+      : (syncConfig.clientCodeEncrypted ? 'safeStorage' : (syncClientCodeMemory ? 'memory' : null)),
+    serverRunning: Boolean(syncServerHandle),
+    serverError: syncServerError,
+    serverAddresses: POST === 'purchasing'
+      ? lanAddresses().filter((address) => address !== '127.0.0.1')
+      : [],
+  };
+}
+
+function registerSyncIpc() {
+  ipcMain.handle('soummam:sync-status', async (event) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) return null;
+    return syncStatus();
+  });
+
+  ipcMain.handle('soummam:sync-configure', async (event, payload) => {
+    if (!ownerIpc(event)) return { ok: false, error: 'owner-only' };
+    loadSyncConfig();
+    const port = Number(payload?.port) || DEFAULT_SYNC_PORT;
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+      return { ok: false, error: 'invalid-port' };
+    }
+    const host = String(payload?.host || '').trim();
+    if (POST === 'sales' && host && !isPrivateIpv4(host) && host !== 'localhost') {
+      return { ok: false, error: 'host-not-private' };
+    }
+    const code = typeof payload?.pairingCode === 'string' ? payload.pairingCode : '';
+    if (code && code.length < 8) return { ok: false, error: 'pairing-code-too-short' };
+    if (POST === 'purchasing') {
+      if (!code && !syncConfig.pairingHash) return { ok: false, error: 'pairing-required' };
+      if (code) syncConfig.pairingHash = hashPairingCode(code);
+    } else {
+      if (!host) return { ok: false, error: 'host-required' };
+      if (!code && !clientPairingCode()) return { ok: false, error: 'pairing-required' };
+      if (code) {
+        if (safeStorageAvailable()) {
+          syncConfig.clientCodeEncrypted = safeStorage.encryptString(code).toString('base64');
+          syncClientCodeMemory = null;
+        } else {
+          syncConfig.clientCodeEncrypted = null;
+          syncClientCodeMemory = code;
+        }
+      }
+      syncConfig.host = host;
+    }
+    syncConfig.port = port;
+    await saveSyncConfig();
+    await appendAuditInRenderer('sync.configured', {
+      role: POST_CONFIG.syncRole, port, pairingChanged: Boolean(code),
+    }, 'sync');
+    if (POST === 'purchasing') await startSyncServerIfNeeded();
+    return { ok: true, status: syncStatus() };
+  });
+
+  ipcMain.handle('soummam:sync-test', async (event) => {
+    if (!ownerIpc(event)) return { ok: false, error: 'owner-only' };
+    if (POST !== 'sales') return { ok: false, error: 'server-post' };
+    loadSyncConfig();
+    try {
+      const result = await syncRequest({
+        host: syncConfig.host, port: syncConfig.port, path: '/sync/health',
+        pairingCode: clientPairingCode(), post: POST,
+      });
+      return { ok: true, post: result.post };
+    } catch (error) {
+      return { ok: false, error: String(error.code || error.message || error) };
+    }
+  });
+
+  // Client transport for the renderer sync flow. Any signed-in role may run
+  // a sync; only the owner may change configuration (above).
+  ipcMain.handle('soummam:sync-request', async (event, payload) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || !sessionRole) {
+      throw Object.assign(new Error('not-signed-in'), { code: 'not-signed-in' });
+    }
+    if (POST !== 'sales') throw Object.assign(new Error('server-post'), { code: 'server-post' });
+    const requestPath = String(payload?.path || '');
+    if (!/^\/sync\/(health|push|pull(\?since=\d+)?)$/.test(requestPath)) {
+      throw Object.assign(new Error('invalid-path'), { code: 'invalid-path' });
+    }
+    loadSyncConfig();
+    return syncRequest({
+      host: syncConfig.host,
+      port: syncConfig.port,
+      path: requestPath,
+      method: payload?.method === 'POST' ? 'POST' : 'GET',
+      pairingCode: clientPairingCode(),
+      post: POST,
+      body: payload?.body,
+    });
+  });
+}
+
 
 function installMenu() {
   const template = [
@@ -436,13 +679,13 @@ function createWindow() {
   } else if (!app.isPackaged) {
     mainWindow.loadURL('http://127.0.0.1:5173');
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    mainWindow.loadFile(path.join(__dirname, '..', `dist-${POST}`, 'index.html'));
   }
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('dz.houari.soummamgestion');
+  app.setAppUserModelId(POST_CONFIG.appId);
   ipcMain.on('soummam:session-role', (event, payload) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) return;
     sessionRole = KNOWN_ROLES.has(payload?.role) ? payload.role : null;
@@ -452,6 +695,8 @@ app.whenReady().then(() => {
     installMenu();
   });
   registerBackupIpc();
+  registerSyncIpc();
+  startSyncServerIfNeeded();
   // Guard every window, including print windows opened by the renderer.
   app.on('web-contents-created', (_event, contents) => guardNavigation(contents));
   installMenu();

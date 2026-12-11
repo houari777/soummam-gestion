@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  readArray, readData, getDataIssues, onDataIssue, onPermissionDenied,
+  readArray, readData, getDataIssues, getScopedStorage, onDataIssue, onPermissionDenied,
   recordAudit, writeSystemData,
 } from './lib/data.js';
+import { getCurrentPost, getPostConfig, roleAllowedInPost } from './lib/post.js';
+import { runClientSync } from './lib/sync-client.js';
+import SyncPanel from './SyncPanel.jsx';
 import {
   ROLE_LABELS, USERS_KEY, canAccessModule, canAccessWorkspace, setCurrentActor,
 } from './lib/access.js';
@@ -34,7 +37,7 @@ import {
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
   FileCheck2, FileText, Gauge, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingBag, ShoppingCart, Truck, Users, Wallet, LogOut, Lock, ShieldCheck, History,
-  Warehouse, X, Languages, Milk, AlertTriangle, Moon, Sun, PanelLeftClose, PanelLeftOpen
+  Warehouse, X, Languages, Milk, AlertTriangle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Wifi
 } from 'lucide-react';
 
 const labels = {
@@ -64,7 +67,7 @@ const labels = {
     back:'العودة إلى لوحة القيادة', footer:'حل لإدارة المشتريات والمخزون والمبيعات والتوزيع',
     language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام',
     groupDaily:'اليومية', groupCatalog:'التموين', groupStock:'المخزون', groupCommercial:'التجاري',
-    groupDistribution:'التوزيع', groupFinance:'المالية', groupTools:'أدوات وتقارير', users:'المستخدمون والصلاحيات', audit:'سجل التدقيق', backup:'النسخ الاحتياطية', logout:'تسجيل الخروج', lock:'قفل الجلسة', noModule:'لا قسم مطابق للبحث',
+    groupDistribution:'التوزيع', groupFinance:'المالية', groupTools:'أدوات وتقارير', users:'المستخدمون والصلاحيات', audit:'سجل التدقيق', backup:'النسخ الاحتياطية', sync:'مزامنة الشبكة المحلية', logout:'تسجيل الخروج', lock:'قفل الجلسة', noModule:'لا قسم مطابق للبحث',
     articlesNote:'مسجلة على هذا الجهاز', dailyOpsNote:'فواتير وحركات بتاريخ اليوم',
     stockNote:'وحدات متبقية في الدفعات', alertsNote:'دفعات منتهية أو تنتهي خلال 30 يومًا', alertsClear:'لا دفعات منتهية أو قريبة الانتهاء', darkMode:'الوضع الداكن', lightMode:'الوضع الفاتح', collapseSidebar:'طي الشريط الجانبي', expandSidebar:'توسيع الشريط الجانبي', palette:'بحث شامل في الأقسام', palettePlaceholder:'اكتب اسم القسم…', paletteHint:'Ctrl+K للفتح، الأسهم للتنقل، Enter للاختيار، Esc للإغلاق'
   },
@@ -95,7 +98,7 @@ const labels = {
     back:'Retour au tableau de bord', footer:'Solution de gestion des achats, du stock, des ventes et de la distribution',
     language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module',
     groupDaily:'QUOTIDIEN', groupCatalog:'APPROVISIONNEMENT', groupStock:'STOCK', groupCommercial:'COMMERCIAL',
-    groupDistribution:'DISTRIBUTION', groupFinance:'FINANCE', groupTools:'OUTILS & RAPPORTS', users:'Utilisateurs & rôles', audit:'Journal d’audit', backup:'Sauvegardes', logout:'Se déconnecter', lock:'Verrouiller', noModule:'Aucun module ne correspond à la recherche',
+    groupDistribution:'DISTRIBUTION', groupFinance:'FINANCE', groupTools:'OUTILS & RAPPORTS', users:'Utilisateurs & rôles', audit:'Journal d’audit', backup:'Sauvegardes', sync:'Synchronisation LAN', logout:'Se déconnecter', lock:'Verrouiller', noModule:'Aucun module ne correspond à la recherche',
     articlesNote:'Référencés sur ce poste', dailyOpsNote:'Factures et mouvements datés du jour',
     stockNote:'Unités restantes dans les lots', alertsNote:'Lots expirés ou expirant sous 30 jours', alertsClear:'Aucun lot expiré ou proche de l’expiration', darkMode:'Mode sombre', lightMode:'Mode clair', collapseSidebar:'Réduire le menu', expandSidebar:'Déployer le menu', palette:'Recherche de modules', palettePlaceholder:'Nom du module…', paletteHint:'Ctrl+K pour ouvrir, flèches pour naviguer, Entrée pour choisir, Échap pour fermer'
   }
@@ -106,30 +109,30 @@ const workspaces = {
     ['overview','LayoutDashboard'],['nomenclature','ClipboardList'],['stocktake','ClipboardList'],
     ['suppliers','Building2'],['supplierInvoices','FileText'],['receiving','ArrowDownToLine'],
     ['stockLots','Warehouse'],['movements','ArrowLeftRight'],['supplierReturns','ArrowLeftRight'],
-    ['purchaseReports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive']
+    ['purchaseReports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]},
   ventes: { modules: [
     ['overview','LayoutDashboard'],['customers','Users'],
     ['orders','ClipboardList'],['loading','Package'],['drivers','CarFront'],['routes','Truck'],
     ['deliveryDocs','Truck'],['invoices','FileText'],['collections','Wallet'],
-    ['customerReturns','ArrowLeftRight'],['whatsapp','Bell'],['surveillance','Activity'],['reports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive']
+    ['customerReturns','ArrowLeftRight'],['whatsapp','Bell'],['surveillance','Activity'],['reports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]}
 };
-const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ShieldCheck,History,Archive};
+const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ShieldCheck,History,Archive,Wifi};
 // Sidebar groups (Mizan): same modules, organised by daily work instead of one flat list.
 const navGroups = {
   achats: [
     ['groupDaily', ['overview']],
     ['groupCatalog', ['nomenclature','suppliers','supplierInvoices','receiving']],
     ['groupStock', ['stockLots','movements','stocktake','supplierReturns']],
-    ['groupTools', ['purchaseReports','users','audit','backup']]
+    ['groupTools', ['purchaseReports','users','audit','backup','sync']]
   ],
   ventes: [
     ['groupDaily', ['overview']],
     ['groupCommercial', ['customers','orders','loading']],
     ['groupDistribution', ['drivers','routes','deliveryDocs']],
     ['groupFinance', ['invoices','collections','customerReturns']],
-    ['groupTools', ['whatsapp','surveillance','reports','users','audit','backup']]
+    ['groupTools', ['whatsapp','surveillance','reports','users','audit','backup','sync']]
   ]
 };
 const readLocal = key => readArray(key);
@@ -218,6 +221,17 @@ function AuthScreen({ language, changeLanguage, onAuthenticated, theme, toggleTh
         setUsers(readData(USERS_KEY, []));
         return;
       }
+      if (!roleAllowedInPost(result.user.role)) {
+        recordAudit({
+          action: 'auth.login-failed', entity: 'user',
+          details: { username: form.username.trim().toLowerCase(), error: 'wrong-post-role' },
+        });
+        setError(tx(
+          'Ce compte appartient à l’autre programme Soummam et ne peut pas ouvrir celui-ci.',
+          'هذا الحساب يخص برنامج صومام الآخر ولا يستطيع فتح هذا البرنامج.',
+        ));
+        return;
+      }
       const actor = setCurrentActor(result.user);
       recordAudit({ action: 'auth.login', entity: 'user', entityId: actor.id });
       onAuthenticated(actor);
@@ -282,26 +296,28 @@ function AuthScreen({ language, changeLanguage, onAuthenticated, theme, toggleTh
 
 // Every workspace module renders through its own Arabic/French language boundary.
 export default function App() {
-  const [language,setLanguage] = useState(()=>localStorage.getItem('soummam-language') || 'ar');
+  const [language,setLanguage] = useState(()=>getScopedStorage().getItem('soummam-language') || 'ar');
   const [session,setSession] = useState(null);
-  const [workspace,setWorkspace] = useState('achats');
+  const post = getCurrentPost();
+  const postConfig = getPostConfig(post);
+  const [workspace,setWorkspace] = useState(postConfig.workspace);
   const [active,setActive] = useState('overview');
   const [sidebarOpen,setSidebarOpen] = useState(false);
   const [query,setQuery] = useState('');
   const [dataIssues,setDataIssues] = useState(()=>getDataIssues());
   const [permissionNotice,setPermissionNotice] = useState('');
   const [backupRequest,setBackupRequest] = useState(null);
-  const [theme,setTheme] = useState(()=>localStorage.getItem('soummam-theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  const [sidebarCollapsed,setSidebarCollapsed] = useState(()=>localStorage.getItem('soummam-sidebar-collapsed')==='1');
+  const [theme,setTheme] = useState(()=>getScopedStorage().getItem('soummam-theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const [sidebarCollapsed,setSidebarCollapsed] = useState(()=>getScopedStorage().getItem('soummam-sidebar-collapsed')==='1');
   const [paletteOpen,setPaletteOpen] = useState(false);
   const [paletteQuery,setPaletteQuery] = useState('');
   const [paletteIndex,setPaletteIndex] = useState(0);
   const paletteInputRef = useRef(null);
   useEffect(()=>{
     document.documentElement.dataset.theme=theme;
-    localStorage.setItem('soummam-theme',theme);
+    getScopedStorage().setItem('soummam-theme',theme);
   },[theme]);
-  useEffect(()=>{localStorage.setItem('soummam-sidebar-collapsed',sidebarCollapsed?'1':'0');},[sidebarCollapsed]);
+  useEffect(()=>{getScopedStorage().setItem('soummam-sidebar-collapsed',sidebarCollapsed?'1':'0');},[sidebarCollapsed]);
   const toggleTheme=useCallback(()=>setTheme(v=>v==='dark'?'light':'dark'),[]);
   const idleTimer = useRef(null);
   useEffect(()=>onDataIssue(()=>setDataIssues(getDataIssues())),[]);
@@ -346,6 +362,26 @@ export default function App() {
       window.removeEventListener('keydown',arm);
     };
   },[session,endSession]);
+  // LAN sync (sales client): periodic + shortly after any local change.
+  // Failures leave the outbox queued; the sync centre shows the state.
+  useEffect(()=>{
+    if(!session || postConfig.syncRole!=='client' || !window.soummamDesktop?.sync) return undefined;
+    let debounce = null;
+    const kick=()=>{ runClientSync().catch(()=>{}); };
+    const initial=window.setTimeout(kick, 3000);
+    const interval=window.setInterval(kick, 60000);
+    const onWritten=()=>{
+      window.clearTimeout(debounce);
+      debounce=window.setTimeout(kick, 2000);
+    };
+    window.addEventListener('soummam-data-written', onWritten);
+    return ()=>{
+      window.clearTimeout(initial);
+      window.clearTimeout(debounce);
+      window.clearInterval(interval);
+      window.removeEventListener('soummam-data-written', onWritten);
+    };
+  },[session,postConfig.syncRole]);
   // Ctrl+K command palette over every module the role may open.
   useEffect(()=>{
     if(!session) return undefined;
@@ -362,7 +398,7 @@ export default function App() {
   const handleAuthenticated=(actor)=>{
     setSession(actor);
     syncDesktopRole(actor.role, actor.username);
-    setWorkspace(actor.role==='sales' ? 'ventes' : 'achats');
+    setWorkspace(postConfig.workspace);
     setActive('overview');
     setPermissionNotice('');
   };
@@ -373,7 +409,7 @@ export default function App() {
     const current=readData(USERS_KEY,[]).find(u=>String(u.id)===String(session.id));
     if(!current || current.active===false || current.role!==session.role) endSession('auth.session-invalidated');
   };
-  const changeLanguage=value=>{setLanguage(value);localStorage.setItem('soummam-language',value);};
+  const changeLanguage=value=>{setLanguage(value);getScopedStorage().setItem('soummam-language',value);};
   if(!session){
     return <AuthScreen language={language} changeLanguage={changeLanguage} onAuthenticated={handleAuthenticated} theme={theme} toggleTheme={toggleTheme}/>;
   }
@@ -392,7 +428,7 @@ export default function App() {
     if(!canAccessModule(role,workspace,key)) return;
     setActive(key);setSidebarOpen(false);
   };
-  const paletteEntries=Object.keys(workspaces).flatMap(ws=>
+  const paletteEntries=[workspace].flatMap(ws=>
     workspaces[ws].modules
       .filter(([key])=>canAccessModule(role,ws,key))
       .map(([key])=>({workspace:ws,key,label:t[key],workspaceLabel:ws==='achats'?t.purchases:t.sales,
@@ -417,7 +453,8 @@ export default function App() {
     collections:<SalesBilling language={language} actor={actor} mode="Encaissements & dettes"/>,reports:<SalesReports language={language} actor={actor}/>,
     users:<UsersAdmin language={language} actor={actor} onUsersChanged={handleUsersChanged}/>,
     audit:<AuditLog language={language} actor={actor}/>,
-    backup:<BackupPanel language={language} actor={actor} requestedAction={backupRequest}/>
+    backup:<BackupPanel language={language} actor={actor} requestedAction={backupRequest}/>,
+    sync:<SyncPanel language={language} actor={actor}/>
   };
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'} ${role==='viewer'?'is-readonly':''} ${sidebarCollapsed?'sidebar-collapsed':''}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
@@ -428,8 +465,9 @@ export default function App() {
       </div>
       <div className="workspace-label">{t.workspace}</div>
       <div className="workspace-switch">
-        <button title={t.purchases} disabled={!canAccessWorkspace(role,'achats')} className={workspace==='achats'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('achats')}><ShoppingCart size={17}/><span>{t.purchases}</span></button>
-        <button title={t.sales} disabled={!canAccessWorkspace(role,'ventes')} className={workspace==='ventes'?'workspace-option selected':'workspace-option'} onClick={()=>changeWorkspace('ventes')}><Truck size={17}/><span>{t.sales}</span></button>
+        <button title={postConfig.productName} className="workspace-option selected" aria-current="true">
+          {post==='purchasing'?<ShoppingCart size={17}/>:<Truck size={17}/>}<span>{post==='purchasing'?t.purchases:t.sales}</span>
+        </button>
       </div>
       <div className="workspace-label menu-label">{t.mainMenu}</div>
       <label className="module-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/></label>
@@ -446,7 +484,7 @@ export default function App() {
           <button className={language==='ar'?'selected':''} onClick={()=>changeLanguage('ar')}>العربية</button>
           <button className={language==='fr'?'selected':''} onClick={()=>changeLanguage('fr')}>FR</button>
         </div>
-        <div className="version">SOUMMAM GESTION <b>v0.1.0</b></div>
+        <div className="version">{postConfig.productName.toUpperCase()} <b>v0.1.0</b></div>
       </div>
     </aside>
     {sidebarOpen&&<button className="mobile-scrim" onClick={()=>setSidebarOpen(false)} aria-label={t.close}/>}
@@ -475,7 +513,7 @@ export default function App() {
             </article>
           </section>
         </>:null}
-        <footer>© {new Date().getFullYear()} Soummam Gestion <span>•</span> {t.footer}</footer>
+        <footer>© {new Date().getFullYear()} {postConfig.productName} <span>•</span> {t.footer}</footer>
       </div>
       {paletteOpen&&<div className="palette-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setPaletteOpen(false);}}>
         <div className="palette" role="dialog" aria-modal="true" aria-label={t.palette}>

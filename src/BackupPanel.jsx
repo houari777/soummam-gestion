@@ -3,7 +3,8 @@ import {
   AlertTriangle, Archive, Download, HardDriveDownload, KeyRound,
   ShieldCheck, Upload,
 } from 'lucide-react';
-import { readData as read, recordAudit } from './lib/data.js';
+import { getScopedStorage, readData as read, recordAudit } from './lib/data.js';
+import { getPostConfig } from './lib/post.js';
 import { AUDIT_KEY } from './lib/access.js';
 import { buildAuditEntry } from './lib/phase3.js';
 import { todayAlgiers } from './lib/phase5.js';
@@ -78,8 +79,8 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
     }
     setBusy(true);
     try {
-      const { data, excluded } = filterBackupData(snapshotStorage(window.localStorage));
-      const payload = await buildBackupPayload(data, { application: 'Soummam Gestion' });
+      const { data, excluded } = filterBackupData(snapshotStorage(getScopedStorage()));
+      const payload = await buildBackupPayload(data, { application: getPostConfig().productName });
       const envelope = await encryptBackupPayload(payload, exportForm.password);
       const result = await desktop.backup.saveExport({
         fileName: `Soummam-Gestion-backup-${todayAlgiers()}.${BACKUP_EXTENSION}`,
@@ -137,11 +138,23 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
         payload = pendingRestore.payload;
         validation = pendingRestore.validation;
       }
+      // A backup from the other split program (or the old unified app with
+      // a mismatched identity) must not replace this program's database.
+      // Legacy unified backups ('Soummam Gestion') stay restorable: their
+      // keys migrate into this post's namespace.
+      const backupApp = payload.application || pendingRestore.envelope?.application;
+      const knownApps = ['Soummam Achats & Stock', 'Soummam Ventes & Distribution'];
+      if (knownApps.includes(backupApp) && backupApp !== getPostConfig().productName) {
+        throw new Error(tx(
+          `Sauvegarde de ${backupApp} : restaurez-la dans ce programme-là, pas ici.`,
+          `نسخة من ${backupApp}: استعدها في ذلك البرنامج، لا هنا.`,
+        ));
+      }
       // Safety snapshot of the CURRENT data first, protected on disk by the
       // main process (safeStorage when available). No safety file, no wipe.
-      const { data: currentData } = filterBackupData(snapshotStorage(window.localStorage));
+      const { data: currentData } = filterBackupData(snapshotStorage(getScopedStorage()));
       const safetyPayload = await buildBackupPayload(currentData, {
-        application: 'Soummam Gestion',
+        application: getPostConfig().productName,
       });
       const safety = await desktop.backup.writeSafety({
         contents: JSON.stringify(safetyPayload),
@@ -177,7 +190,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       restoredData[AUDIT_KEY] = JSON.stringify(archived.entries);
       if (archived.archived > 0) restoredData[AUDIT_ARCHIVE_KEY] = JSON.stringify(archived.archive);
 
-      applyRestoreToStorage(window.localStorage, restoredData);
+      applyRestoreToStorage(getScopedStorage(), restoredData);
       setPendingRestore(null);
       setRestorePassword('');
       done(tx(

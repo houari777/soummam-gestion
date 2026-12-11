@@ -75,3 +75,12 @@
 .module-language-boundary{width:100%;min-width:0;}
 .module-language-boundary[dir="rtl"]{direction:rtl;}
 .module-language-boundary[dir="ltr"]{direction:ltr;}
+
+/* LAN sync centre (split programs) */
+.sync-status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.sync-status-grid>div{display:grid;gap:4px;border:1px solid var(--border,#e1e9e1);border-radius:8px;padding:10px;background:var(--surface,#fff)}
+.sync-status-grid b{font-size:10px;color:var(--muted,#75877b)}
+.sync-status-grid span{font-size:12px;font-weight:700}
+.sync-form{margin-top:14px}
+.sync-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sync-conflicts{margin-top:18px;display:grid;gap:8px}

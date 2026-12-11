@@ -122,6 +122,44 @@ uniquement des données d'essai, jamais les données réelles du dépôt.
 - [ ] Vérifier qu'un ancien article DEMO éventuellement enregistré ne
       réapparaît pas à côté des articles réels.
 
+## 11. Deux programmes séparés + synchronisation LAN (deux PC)
+
+- [ ] Installer **Soummam Achats & Stock** sur le PC achats et **Soummam
+      Ventes & Distribution** sur le PC ventes, même réseau local privé.
+      Vérifier raccourcis, noms et dossiers `%APPDATA%` distincts, et
+      qu'aucun programme ne montre les modules de l'autre poste.
+- [ ] Créer le propriétaire dans chaque programme ; un compte rôle achats
+      ne peut pas ouvrir le programme ventes et inversement.
+- [ ] PC achats : module Synchronisation LAN, définir un code d'appairage,
+      noter l'adresse IP affichée ; autoriser le pare-feu Windows sur le
+      réseau **privé** uniquement. Vérifier qu'aucune redirection de port
+      n'existe sur le routeur.
+- [ ] PC ventes : saisir IP + port + même code, **Tester la connexion**
+      (succès), puis **Synchroniser maintenant**. Répéter avec un code
+      faux : refus 401, aucune donnée échangée.
+- [ ] Créer un article + réceptionner deux lots (péremptions différentes)
+      côté achats, synchroniser : article et lots visibles côté ventes.
+- [ ] Émettre une facture de vente côté ventes, synchroniser : le lot qui
+      périme le premier (FEFO) diminue côté achats, mouvement de sync
+      présent, aucun lot périmé déduit.
+- [ ] Annuler la facture côté ventes, synchroniser : quantités revenues
+      exactement dans les lots d'origine.
+- [ ] Retour client côté ventes, synchroniser : lot de retour **en
+      quarantaine** côté achats, non vendable avant contrôle.
+- [ ] Couper le réseau/éteindre le PC achats, vendre côté ventes : les
+      opérations restent « en attente » ; rétablir : synchronisation
+      automatique, aucun doublon de facture ni double déduction.
+- [ ] Modifier le même article des deux côtés avant sync : conflit visible
+      par le propriétaire dans le module Synchronisation, version du poste
+      propriétaire conservée par défaut.
+- [ ] Vendre plus que le stock disponible : déduction partielle + conflit
+      « stock-shortage » chiffré ; réceptionner du stock, resynchroniser :
+      le solde se complète.
+- [ ] Sauvegarde chiffrée de chaque programme restaurée dans le même
+      programme (OK) et tentée dans l'autre (refus explicite).
+- [ ] Redémarrer les deux PC : appairage conservé, sync automatique
+      reprise, dernière synchronisation et compteur d'attente corrects.
+
 ## Résultat
 
 | Version testée | Date | Testeur | Résultat (OK / réserves) |

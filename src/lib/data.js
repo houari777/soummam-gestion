@@ -27,6 +27,7 @@ import {
   AUDIT_ARCHIVE_KEY, appendAuditWithArchive, isKnownStorageKey,
   isQuarantineKey, validateStoredValue,
 } from './phase4.js';
+import { createScopedStorage, getCurrentPost, migrateLegacyStorage } from './post.js';
 
 const issues = [];
 const issueListeners = new Set();
@@ -77,8 +78,25 @@ function recordIssue(issue) {
   } catch { /* non-browser environment */ }
 }
 
+let scopedDefault = null;
+let scopedDefaultPost = null;
+/**
+ * Default storage is this program's own namespace inside localStorage
+ * (soummam-purchasing-* or soummam-sales-*). Legacy unified keys are
+ * migrated once, non-destructively, on first access.
+ */
+export function getScopedStorage() {
+  const post = getCurrentPost();
+  if (!scopedDefault || scopedDefaultPost !== post) {
+    if (globalThis.localStorage) migrateLegacyStorage(globalThis.localStorage, post);
+    scopedDefault = createScopedStorage(globalThis.localStorage, post);
+    scopedDefaultPost = post;
+  }
+  return scopedDefault;
+}
+
 function defaultStorage() {
-  return globalThis.localStorage;
+  return getScopedStorage();
 }
 
 function isPlainObject(value) {
@@ -243,11 +261,19 @@ function refuseCorruptOverwrite(entries, storage, options = {}) {
   return true;
 }
 
+function notifyDataWritten(entries) {
+  try {
+    globalThis.dispatchEvent?.(new CustomEvent('soummam-data-written', {
+      detail: { keys: entries.map(([key]) => key) },
+    }));
+  } catch { /* non-browser environment */ }
+}
+
 function guardedWrite(entries, storage, options = {}) {
   if (refuseCorruptOverwrite(entries, storage, options)) return false;
   const businessEntries = entries.filter(([key]) => isBusinessKey(key));
   if (options.system || businessEntries.length === 0) {
-    return rawWriteMany(entries, storage);
+    const ok = rawWriteMany(entries, storage); if (ok) notifyDataWritten(entries); return ok;
   }
   const actor = getCurrentActor();
   const forbidden = businessEntries.find(([key]) => !canWriteKey(actor?.role, key));
@@ -263,7 +289,7 @@ function guardedWrite(entries, storage, options = {}) {
   const auditable = businessEntries.filter(
     ([key]) => key !== AUDIT_KEY && key !== USERS_KEY && key !== AUDIT_ARCHIVE_KEY,
   );
-  if (!auditable.length) return rawWriteMany(entries, storage);
+  if (!auditable.length) { const ok = rawWriteMany(entries, storage); if (ok) notifyDataWritten(entries); return ok; }
 
   const auditResult = readResult(AUDIT_KEY, [], storage);
   if (!auditResult.ok) {
@@ -305,7 +331,7 @@ function guardedWrite(entries, storage, options = {}) {
   const archived = appendAuditWithArchive(auditResult.value, entry, archiveResult.value);
   const batch = [...entries, [AUDIT_KEY, archived.entries]];
   if (archived.archived > 0) batch.push([AUDIT_ARCHIVE_KEY, archived.archive]);
-  return rawWriteMany(batch, storage);
+  const ok = rawWriteMany(batch, storage); if (ok) notifyDataWritten(entries); return ok;
 }
 
 /** Write one JSON value. Returns true only when the write actually landed. */

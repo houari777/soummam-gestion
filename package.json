@@ -8,8 +8,12 @@
     "build": "vite build --base=./",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
-    "dist:win": "npm run build && electron-builder --win nsis --publish never",
-    "test": "node --test \"tests/*.test.js\""
+    "dist:win": "npm run dist:win:purchasing && npm run dist:win:sales",
+    "test": "node --test \"tests/*.test.js\"",
+    "build:purchasing": "node scripts/build-post.mjs purchasing",
+    "build:sales": "node scripts/build-post.mjs sales",
+    "dist:win:purchasing": "node scripts/dist-post.mjs purchasing",
+    "dist:win:sales": "node scripts/dist-post.mjs sales"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -32,12 +36,14 @@
       "output": "release"
     },
     "files": [
-      "dist/**/*",
+      "dist-purchasing/**/*",
+      "dist-sales/**/*",
       "electron/**/*",
       "package.json",
       "src/lib/phase4.js",
       "src/lib/access.js",
-      "src/lib/phase5.js"
+      "src/lib/phase5.js",
+      "src/lib/post.js"
     ],
     "asar": true,
     "win": {
