@@ -1,7 +1,28 @@
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
+// Minimal bridge: app info, telling the main process which role is signed
+// in (so the File menu can restrict backup/restore to the owner), and the
+// narrow owner-only backup file operations. The main process re-checks the
+// owner session on every backup channel; no general data or filesystem
+// access is exposed to the renderer through this bridge. The backup
+// password never crosses this bridge: encryption happens in the renderer
+// and only the encrypted envelope is handed over for saving.
 contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
   isDesktop: true,
   platform: process.platform,
-  appVersion: '0.1.0'
+  appVersion: '0.1.0',
+  setSessionRole: (role, username) => {
+    ipcRenderer.send('soummam:session-role', { role: role || null, username: username || null });
+  },
+  backup: Object.freeze({
+    status: () => ipcRenderer.invoke('soummam:backup-status'),
+    saveExport: (payload) => ipcRenderer.invoke('soummam:backup-save-export', payload),
+    pickRestore: () => ipcRenderer.invoke('soummam:backup-pick-restore'),
+    writeSafety: (payload) => ipcRenderer.invoke('soummam:backup-write-safety', payload),
+    onAction: (listener) => {
+      const handler = (_event, action) => listener(action);
+      ipcRenderer.on('soummam:backup-action', handler);
+      return () => ipcRenderer.removeListener('soummam:backup-action', handler);
+    },
+  }),
 }));
