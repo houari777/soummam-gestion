@@ -1,9 +1,14 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
 import {MessageCircle,Send,Copy,Clock,AlertTriangle,FileText,UserRound,Truck,Wallet,ExternalLink} from 'lucide-react';
+import {invoiceBalance as computeInvoiceBalance} from './lib/phase1.js';
+import {readData as read, writeData} from './lib/data.js';
+import {can} from './lib/access.js';
+import {isCancelled} from './lib/phase3.js';
+import { formatMoney, newId } from './lib/phase5.js';
+import { EmptyState } from './components/ui.jsx';
 
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
-const money=value=>Number(value||0).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' DA';
+const money = formatMoney;
 const digits=value=>String(value||'').replace(/\D/g,'');
 function normalizePhone(value){
   let n=digits(value);
@@ -26,11 +31,13 @@ const templates={
   }
 };
 const templateNames={confirmation:'تأكيد الطلبية',delivery:'إشعار التوصيل',debt:'تذكير بالدين',statement:'كشف حساب'};
-export default function WhatsAppCenter({language:uiLanguage='ar'}){
+export default function WhatsAppCenter({language:uiLanguage='ar',actor}){
+ const canWrite=can(actor?.role,'sales.write');
  const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [invoices]=useState(()=>read('soummam-sales-invoices-v1',[]));
  const [payments]=useState(()=>read('soummam-sales-payments-v1',[]));
+ const [creditNotes]=useState(()=>read('soummam-sales-credit-notes-v1',[]));
  const [customerId,setCustomerId]=useState('');
  const [kind,setKind]=useState('confirmation');
  const [language,setLanguage]=useState('fr');
@@ -40,17 +47,17 @@ export default function WhatsAppCenter({language:uiLanguage='ar'}){
  const [history,setHistory]=useState(()=>read('soummam-whatsapp-history-v1',[]));
  const [notice,setNotice]=useState('اختر الزبون ونوع الرسالة، ثم راجع النص قبل فتح WhatsApp.');
  const customer=customers.find(c=>String(c.id)===String(customerId));
- const customerOrders=orders.filter(o=>String(o.customerId)===String(customerId));
- const customerInvoices=invoices.filter(i=>String(i.customerId)===String(customerId));
+ const customerOrders=orders.filter(o=>String(o.customerId)===String(customerId)&&!isCancelled(o));
+ const customerInvoices=invoices.filter(i=>String(i.customerId)===String(customerId)&&!isCancelled(i));
  const order=customerOrders.find(o=>String(o.id)===String(orderId))||customerOrders[0];
  const invoice=customerInvoices.find(i=>String(i.id)===String(invoiceId))||customerInvoices[0];
- const paidFor=id=>payments.filter(p=>String(p.invoiceId)===String(id)).reduce((s,p)=>s+Number(p.amount||0),0);
- const invoiceBalance=i=>Math.max(0,Number(i.total||0)-paidFor(i.id));
+ const paidFor=id=>payments.filter(p=>String(p.invoiceId)===String(id)&&!isCancelled(p)).reduce((s,p)=>s+Number(p.amount||0),0);
+ const invoiceBalance=i=>computeInvoiceBalance(i,payments,creditNotes);
  const account=useMemo(()=>{
   const total=customerInvoices.reduce((s,i)=>s+Number(i.total||0),0);
   const paid=customerInvoices.reduce((s,i)=>s+paidFor(i.id),0);
   return {total,paid,balance:customerInvoices.reduce((s,i)=>s+invoiceBalance(i),0),count:customerInvoices.length};
- },[customerInvoices,payments]);
+ },[customerInvoices,payments,creditNotes]);
  const values={
   client:customer?.name||'الزبون',order:order?.number||'—',date:order?.date||new Date().toLocaleDateString('fr-FR'),
   total:money(kind==='confirmation'||kind==='delivery'?order?.total:invoice?.total||account.total),
@@ -62,18 +69,21 @@ export default function WhatsAppCenter({language:uiLanguage='ar'}){
  const chooseCustomer=id=>{setCustomerId(id);setOrderId('');setInvoiceId('');setMessage('')};
  const persistHistory=entry=>{
   const next=[entry,...history].slice(0,100);
+  if(!writeData('soummam-whatsapp-history-v1',next))return false;
   setHistory(next);
-  try{localStorage.setItem('soummam-whatsapp-history-v1',JSON.stringify(next));}catch{}
+  return true;
  };
- const openWhatsApp=()=>{
+ const openWhatsApp=()=>{if(!canWrite){setNotice('دور المشاهدة لا يرسل رسائل ولا يكتب سجل واتساب.');return}
   if(!customer){setNotice('اختر زبوناً أولاً.');return}
   const phone=normalizePhone(customer.phone);
   if(!phone||phone.length<10||phone.length>15){setNotice('رقم هاتف الزبون غير صالح. أدخل رقماً جزائرياً مثل 0550123456 أو +213550123456.');return}
   if(!message.trim()){setNotice('اكتب الرسالة أو أنشئ قالباً قبل المتابعة.');return}
   const url='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
-  window.open(url,'_blank');
-  persistHistory({id:Date.now(),date:new Date().toISOString(),customerId:customer.id,customerName:customer.name,phone,kind,language,status:'Préparé / WhatsApp ouvert'});
-  setNotice('تم فتح رابط WhatsApp وتجهيز النص. لم يتم تأكيد الإرسال؛ اضغط إرسال داخل WhatsApp.');
+  window.open(url,'_blank','noopener,noreferrer');
+  const historySaved=persistHistory({id:newId(),date:new Date().toISOString(),customerId:customer.id,customerName:customer.name,phone,kind,language,status:'Préparé / WhatsApp ouvert'});
+  setNotice(historySaved
+   ?'تم فتح رابط WhatsApp وتجهيز النص. لم يتم تأكيد الإرسال؛ اضغط إرسال داخل WhatsApp.'
+   :'تم فتح رابط WhatsApp وتجهيز النص، لكن تعذر حفظ السجل محلياً. لم يتم تأكيد الإرسال؛ اضغط إرسال داخل WhatsApp.');
  };
  const copyMessage=()=>{if(!message.trim())return;navigator.clipboard?.writeText(message).then(()=>setNotice('تم نسخ نص الرسالة.')).catch(()=>setNotice('تعذر النسخ تلقائياً؛ يمكنك تحديد النص ونسخه يدوياً.'))};
  const titleFor=entry=>templateNames[entry.kind]||entry.kind;
@@ -89,15 +99,15 @@ export default function WhatsAppCenter({language:uiLanguage='ar'}){
     {kind==='confirmation'||kind==='delivery'?<label>الطلبية<select value={orderId} onChange={e=>setOrderId(e.target.value)}><option value="">آخر طلبية</option>{customerOrders.map(o=><option key={o.id} value={o.id}>{o.number} — {money(o.total)}</option>)}</select></label>:null}
     {kind==='debt'?<label>الفاتورة<select value={invoiceId} onChange={e=>setInvoiceId(e.target.value)}><option value="">اختر الفاتورة</option>{customerInvoices.map(i=><option key={i.id} value={i.id}>{i.number} — متبقٍ {money(invoiceBalance(i))}</option>)}</select></label>:null}
    </div>
-   {customer?<div className="wa-client-summary"><b>{customer.name}</b><span>الهاتف: {customer.phone||'غير مسجل'}</span><span>الطلبات: {customerOrders.length}</span><span>الفواتير: {customerInvoices.length}</span><span>الرصيد: {money(account.balance)}</span></div>:<p className="purchase-empty">اختر زبوناً لعرض بياناته والعمليات المرتبطة به.</p>}
+   {customer?<div className="wa-client-summary"><b>{customer.name}</b><span>الهاتف: {customer.phone||'غير مسجل'}</span><span>الطلبات: {customerOrders.length}</span><span>الفواتير: {customerInvoices.length}</span><span>الرصيد: {money(account.balance)}</span></div>:<EmptyState>اختر زبوناً لعرض بياناته والعمليات المرتبطة به.</EmptyState>}
    <div className="wa-compose-head"><b>نص الرسالة</b><button className="purchase-secondary" onClick={refreshMessage}>إنشاء القالب</button></div>
    <textarea className="wa-message" rows="9" value={message} onChange={e=>setMessage(e.target.value)} placeholder="أنشئ القالب ثم عدّل الرسالة قبل فتح WhatsApp..."/>
-   <div className="wa-actions"><button className="purchase-secondary" onClick={copyMessage}><Copy size={14}/> نسخ النص</button><button className="wa-send" onClick={openWhatsApp}><ExternalLink size={15}/> فتح WhatsApp</button></div>
+   <div className="wa-actions"><button className="purchase-secondary" onClick={copyMessage}><Copy size={14}/> نسخ النص</button>{canWrite&&<button className="wa-send" onClick={openWhatsApp}><ExternalLink size={15}/> فتح WhatsApp</button>}</div>
    <p className="wa-footnote"><FileText size={14}/> لإرسال فاتورة PDF: اطبع الفاتورة من وحدة «Factures» واحفظها PDF، ثم أرفق الملف يدوياً داخل محادثة WhatsApp.</p>
   </section>
   <section className="purchase-panel">
    <h3><Clock size={17}/> سجل الرسائل المجهزة</h3>
-   {!history.length?<p className="purchase-empty">لا يوجد سجل بعد.</p>:<div className="purchase-table-scroll"><table className="purchase-table wa-history"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الهاتف</th><th>القالب</th><th>الحالة</th></tr></thead><tbody>{history.map(h=><tr key={h.id}><td>{new Date(h.date).toLocaleString('fr-FR')}</td><td>{h.customerName}</td><td>{h.phone}</td><td>{titleFor(h)} · {h.language==='ar'?'عربي':'Français'}</td><td><span className="purchase-status checked">تم التجهيز / فتح الرابط</span></td></tr>)}</tbody></table></div>}
+   {!history.length?<EmptyState>لا يوجد سجل بعد.</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table wa-history"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الهاتف</th><th>القالب</th><th>الحالة</th></tr></thead><tbody>{history.map(h=><tr key={h.id}><td>{new Date(h.date).toLocaleString('fr-FR')}</td><td>{h.customerName}</td><td>{h.phone}</td><td>{titleFor(h)} · {h.language==='ar'?'عربي':'Français'}</td><td><span className="purchase-status checked">تم التجهيز / فتح الرابط</span></td></tr>)}</tbody></table></div>}
   </section>
   <div className="purchase-footnote">السجل محلي على حاسوب المبيعات، ويثبت تجهيز الرسالة/فتح رابط WhatsApp فقط، ولا يثبت وصولها أو قراءتها أو إرسالها.</div>
  </div></LanguageBoundary>;
