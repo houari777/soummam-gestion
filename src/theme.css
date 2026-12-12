@@ -1318,3 +1318,23 @@ html[data-theme="dark"] { color-scheme: dark; }
 .admin-bar-row span{height:16px;background:var(--primary-soft);border-radius:999px;overflow:hidden}
 .admin-bar-row i{display:block;height:100%;background:linear-gradient(90deg,#009b4d,#57c84b,#ffd400);border-radius:999px;transition:width .35s ease}
 @media (prefers-reduced-motion: reduce){.admin-hero,.admin-bar-row i{transition:none}}
+
+/* Local product images (administration-imported, optional; text fallback). */
+.soummam-app .product-thumb{width:48px;height:48px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);display:block}
+.soummam-app .product-thumb.large{width:72px;height:72px;border-radius:14px}
+.soummam-app .product-thumb-placeholder{width:48px;height:48px;display:grid;place-items:center;text-align:center;padding:4px;border-radius:10px;border:1px dashed var(--line-strong);background:var(--surface-2);color:var(--ink-3);font-size:10.5px;line-height:1.25}
+.soummam-app .product-thumb-placeholder.large{width:72px;height:72px;border-radius:14px;font-size:11.5px}
+.soummam-app .product-image-field{display:grid;gap:8px;margin-top:14px}
+.soummam-app .product-image-field>span{font-size:13px;font-weight:700;color:var(--ink)}
+.soummam-app .product-image-preview-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.soummam-app .product-image-preview{width:96px;height:96px;object-fit:cover;border-radius:16px;border:1px solid var(--line);background:var(--surface-2)}
+.soummam-app .product-image-actions{display:grid;gap:8px;justify-items:start}
+.soummam-app .product-image-actions small{color:var(--ink-2);font-size:12px;line-height:1.5;max-width:420px}
+.soummam-app .product-image-pick{cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.soummam-app .product-image-pick input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
+.soummam-app .product-image-pick:focus-within{outline:3px solid rgba(11,123,192,.45);outline-offset:2px}
+.soummam-app .sales-catalog-search{max-width:520px;margin:10px 0 14px}
+.soummam-app .sales-catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.soummam-app .sales-catalog-card{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.soummam-app .sales-catalog-card b{display:block;color:var(--ink);font-size:14px}
+.soummam-app .sales-catalog-card small{display:block;color:var(--ink-2);font-size:12px;margin-top:2px}

@@ -35,6 +35,12 @@ contextBridge.exposeInMainWorld('soummamDesktop', Object.freeze({
     replaceAll: (data) => ipcRenderer.sendSync('soummam:storage-replace-all', data),
     importLegacy: (data) => ipcRenderer.sendSync('soummam:storage-import-legacy', data),
   }),
+  // PDF report export: the renderer sends escaped, script-free report
+  // HTML; the main process re-checks the owner session, shows the save
+  // dialog and renders printToPDF with JavaScript disabled.
+  exportPdf: Object.freeze({
+    save: (payload) => ipcRenderer.invoke('soummam:export-pdf', payload),
+  }),
   sync: Object.freeze({
     status: () => ipcRenderer.invoke('soummam:sync-status'),
     configure: (payload) => ipcRenderer.invoke('soummam:sync-configure', payload),

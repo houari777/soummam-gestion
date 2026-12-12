@@ -9,6 +9,7 @@ import {can} from './lib/access.js';
 import {cancelInvoice,cancelPayment,isCancelled} from './lib/phase3.js';
 import {recordAudit} from './lib/data.js';
 import { formatMoney, todayAlgiers, newId } from './lib/phase5.js';
+import { buildSalesDocumentHtml } from './lib/print-documents.js';
 import { nextDocumentNumber, validatePayment } from './lib/sales.js';
 const today = todayAlgiers;
 const money = formatMoney;
@@ -86,11 +87,9 @@ export default function SalesBilling({mode='Factures',language='ar',actor}){
  const eligibleOrders=orders.filter(o=>['draft','confirmed','preparing','loaded','Préparée','Chargée'].includes(o.status));
  const outstanding=invoices.reduce((s,i)=>s+balance(i),0);
  const printDocument=(kind,record)=>{
-  const c=customer(record.customerId);
-  const title=kind==='BL'?'BON DE LIVRAISON':'FACTURE';
-  const lines=record.lines||[];
-  const html='<html><head><meta charset="utf-8"><title>'+title+' '+escapeHtml(record.number||record.deliveryNote||'')+'</title><style>body{font-family:Arial,sans-serif;color:#12242f;padding:32px}header{display:flex;justify-content:space-between;border-bottom:2px solid #0a2a44;padding-bottom:18px}h1{font-size:24px;color:#0a2a44}small{color:#526a78}.meta{margin:25px 0;line-height:1.9}table{width:100%;border-collapse:collapse;margin-top:25px}th,td{border:1px solid #dce8f0;padding:10px;text-align:left;font-size:12px}th{background:#e1f0fa}.total{text-align:right;font-size:18px;font-weight:bold;margin-top:22px}.sign{display:flex;justify-content:space-between;margin-top:75px;font-size:12px}@media print{body{padding:0}}</style></head><body><header><div><h2>SOUMMAM GESTION</h2><small>Document commercial</small></div><div><h1>'+title+'</h1><b>'+escapeHtml(record.number||record.deliveryNote||'')+'</b></div></header>'+(kind!=='BL'&&record.tax?.configured?'<div class="meta"><b>Vendeur :</b> '+escapeHtml(record.tax.seller?.name||'—')+(record.tax.seller?.address?'<br>'+escapeHtml(record.tax.seller.address):'')+(record.tax.seller?.nif?'<br>NIF : '+escapeHtml(record.tax.seller.nif):'')+(record.tax.seller?.nis?'<br>NIS : '+escapeHtml(record.tax.seller.nis):'')+(record.tax.seller?.rc?'<br>RC : '+escapeHtml(record.tax.seller.rc):'')+(record.tax.seller?.ai?'<br>AI : '+escapeHtml(record.tax.seller.ai):'')+'</div>':'')+(record.cancelledAt?'<div class="meta" style="color:#b42318;font-weight:bold">DOCUMENT ANNULÉ — '+escapeHtml(record.cancellationReason||'')+'</div>':'')+'<div class="meta"><b>Client :</b> '+escapeHtml(c?.name||'—')+'<br><b>Téléphone :</b> '+escapeHtml(c?.phone||'—')+'<br><b>Adresse :</b> '+escapeHtml(c?.address||'—')+'<br><b>Date :</b> '+escapeHtml(record.date||today())+'</div><table><thead><tr><th>Code</th><th>Désignation</th><th>Quantité</th>'+(kind==='BL'?'':'<th>Prix unitaire</th><th>Total</th>')+'</tr></thead><tbody>'+lines.map(l=>'<tr><td>'+escapeHtml(l.code)+'</td><td>'+escapeHtml(l.name)+'</td><td>'+escapeHtml(l.quantity)+'</td>'+(kind==='BL'?'':'<td>'+escapeHtml(money(l.price))+'</td><td>'+escapeHtml(money(Number(l.quantity)*Number(l.price)))+'</td>')+'</tr>').join('')+'</tbody></table>'+(kind==='BL'?'':record.tax?.configured?'<div class="total">Total HT : '+escapeHtml(money(record.tax.ht))+'<br>TVA ('+escapeHtml(record.tax.tvaRate)+'%) : '+escapeHtml(money(record.tax.tva))+(record.tax.timbre>0?'<br>Timbre ('+escapeHtml(record.tax.timbreRate)+'%) : '+escapeHtml(money(record.tax.timbre)):'')+'<br>Total TTC : '+escapeHtml(money(record.total))+'</div>':'<div class="total">Total : '+escapeHtml(money(record.total))+'</div>')+'<div class="sign"><span>Signature client</span><span>Cachet et signature</span></div><script>window.onload=()=>window.print()</script></body></html>';
-  const w=window.open('','_blank');if(!w){setNotice('اسمح بالنوافذ المنبثقة لطباعة الوثيقة.');return}w.document.write(html);w.document.close();
+  const c=customers.find(x=>String(x.id)===String(record.customerId));
+  const w=window.open('','_blank');if(!w){setNotice(language==='fr'?'Autorisez les fenêtres surgissantes pour imprimer le document.':'اسمح بالنوافذ المنبثقة لطباعة الوثيقة.');return}
+  w.document.write(buildSalesDocumentHtml({kind,record,customer:c,language,today:today()}));w.document.close();
  };
  const printBL=order=>printDocument('BL',{...order,number:order.deliveryNote||'BL-'+order.number});
  const printInvoice=invoice=>printDocument('FACTURE',invoice);

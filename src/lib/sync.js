@@ -11,7 +11,7 @@
 //
 // This module is pure (data map in, data map out) so node:test covers the
 // whole engine; src/lib/sync-client.js binds it to localStorage and IPC.
-import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY } from './admin.js';
+import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY, sanitizeProductImage } from './admin.js';
 import { todayAlgiers } from './phase5.js';
 
 export const SYNC_STATE_KEY = 'soummam-sync-state-v1';
@@ -25,6 +25,7 @@ export const COLLECTION_OWNER = {
   'soummam-nomenclature-v1': 'purchasing',
   'soummam-stock-lots-v1': 'purchasing',
 };
+const CATALOGUE_KEY = 'soummam-nomenclature-v1';
 
 const OBJECT_COLLECTIONS = new Set([]);
 const EVENT_TYPES = new Set(['record.upsert', 'record.delete', 'stock.sale', 'stock.return', 'exchange.report']);
@@ -175,7 +176,23 @@ export function collectChanges({ post, data, state, outbox = [], conflicts = [],
       }
       continue;
     }
-    for (const [id, record] of records) {
+    for (const [id, rawRecord] of records) {
+      // Catalogue images: only a valid, limited local image may leave
+      // administration. An invalid/oversized/external image is stripped
+      // here (and again on receipt) without dropping the product itself.
+      let record = rawRecord;
+      if (key === CATALOGUE_KEY) {
+        const sanitized = sanitizeProductImage(rawRecord);
+        record = sanitized.product;
+        if (sanitized.imageBlocked) {
+          nextConflicts = addConflict(nextConflicts, {
+            type: 'product-image-blocked', collection: key, recordId: id, at,
+            localHash: hashRecord(`${id}:${sanitized.error}`), remoteHash: '',
+            ownerPost: owner, resolution: 'image-stripped',
+            details: { error: sanitized.error, stage: 'collect' },
+          });
+        }
+      }
       const hash = hashRecord(record);
       if (shadow[id] !== hash) {
         pushEvent({
@@ -341,7 +358,18 @@ export function applyEvents({ post, data, state, conflicts = [], events = [], no
   let applied = 0;
   const ordered = [...events].sort((a, b) => (a.seq - b.seq) || String(a.id).localeCompare(String(b.id)));
 
-  for (const event of ordered) {
+  for (const rawEvent of ordered) {
+    // Strip an invalid/oversized/external catalogue image BEFORE size
+    // validation, so a bad image is blocked alone and the rest of the
+    // catalogue record (name, approved price, ...) still applies.
+    let event = rawEvent;
+    let imageBlocked = null;
+    if (rawEvent?.type === 'record.upsert' && rawEvent?.collection === CATALOGUE_KEY
+      && isPlainObject(rawEvent.record)) {
+      const sanitized = sanitizeProductImage(rawEvent.record);
+      if (sanitized.imageBlocked) imageBlocked = sanitized.error;
+      event = { ...rawEvent, record: sanitized.product };
+    }
     const invalid = validateSyncEvent(event);
     if (invalid) {
       if (event?.id) rejectedIds.push(event.id);
@@ -368,6 +396,14 @@ export function applyEvents({ post, data, state, conflicts = [], events = [], no
       continue;
     }
 
+    if (imageBlocked) {
+      nextConflicts = addConflict(nextConflicts, {
+        type: 'product-image-blocked', collection: event.collection, recordId: event.recordId,
+        at, localHash: hashRecord(`${event.recordId}:${imageBlocked}`), remoteHash: '',
+        ownerPost: owner, resolution: 'image-stripped',
+        details: { error: imageBlocked, stage: 'apply' },
+      });
+    }
     if (event.type.startsWith('stock.') || event.type === 'exchange.report') {
       nextConflicts = recordPendingImport({ data: nextData, conflicts: nextConflicts, event });
     } else {
@@ -397,11 +433,15 @@ export function applyEvents({ post, data, state, conflicts = [], events = [], no
         const index = records.findIndex((r) => recordIdOf(r) === event.recordId);
         const current = index >= 0 ? records[index] : null;
         const currentHash = current ? hashRecord(current) : null;
+        // For the catalogue the stored (image-sanitized) record is the
+        // truth, so its hash — not the sender's pre-strip hash — is shadowed.
+        const storedHash = key === CATALOGUE_KEY && event.type === 'record.upsert'
+          ? hashRecord(event.record) : event.hash;
         if (current && shadow[event.recordId] && currentHash !== shadow[event.recordId]
-          && event.hash !== currentHash) {
+          && storedHash !== currentHash) {
           nextConflicts = addConflict(nextConflicts, {
             type: 'concurrent-edit', collection: key, recordId: event.recordId, at,
-            localHash: currentHash, remoteHash: event.hash || '', ownerPost: owner,
+            localHash: currentHash, remoteHash: storedHash || '', ownerPost: owner,
             resolution: 'owner-wins',
           });
         }
@@ -410,10 +450,10 @@ export function applyEvents({ post, data, state, conflicts = [], events = [], no
           delete shadow[event.recordId];
         } else if (index >= 0) {
           records[index] = event.record;
-          shadow[event.recordId] = event.hash || hashRecord(event.record);
+          shadow[event.recordId] = storedHash || hashRecord(event.record);
         } else {
           records.unshift(event.record);
-          shadow[event.recordId] = event.hash || hashRecord(event.record);
+          shadow[event.recordId] = storedHash || hashRecord(event.record);
         }
         nextData[key] = records;
       }

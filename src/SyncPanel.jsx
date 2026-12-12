@@ -3,7 +3,10 @@ import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, Wifi } from 'lucid
 import LanguageBoundary from './LanguageBoundary.jsx';
 import { getCurrentPost, getPostConfig, otherPost } from './lib/post.js';
 import { listConflicts, localSyncStatus, resolveConflict, runClientSync } from './lib/sync-client.js';
-import { recordAudit } from './lib/data.js';
+import { readData, recordAudit } from './lib/data.js';
+import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY } from './lib/admin.js';
+import { SYNC_PROTOCOL_VERSION } from './lib/sync.js';
+import { translateKey } from './lib/i18n.js';
 
 // Owner-only LAN sync centre, present in both programs. Purchasing hosts the
 // server; sales connects to it. The pairing code is typed here once, sent to
@@ -18,6 +21,8 @@ export default function SyncPanel({ language = 'ar', actor }) {
   const [desktopStatus, setDesktopStatus] = useState(null);
   const [localStatus, setLocalStatus] = useState(() => localSyncStatus());
   const [conflicts, setConflicts] = useState(() => listConflicts());
+  const [exchangeLog, setExchangeLog] = useState(() => readData(EXCHANGE_LOG_KEY, []));
+  const [pendingImports, setPendingImports] = useState(() => readData(PENDING_IMPORTS_KEY, []));
   const [form, setForm] = useState({ host: '', port: 47831, pairingCode: '' });
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,6 +31,10 @@ export default function SyncPanel({ language = 'ar', actor }) {
   const refresh = useCallback(async () => {
     setLocalStatus(localSyncStatus());
     setConflicts(listConflicts());
+    const log = readData(EXCHANGE_LOG_KEY, []);
+    setExchangeLog(Array.isArray(log) ? log : []);
+    const imports = readData(PENDING_IMPORTS_KEY, []);
+    setPendingImports(Array.isArray(imports) ? imports : []);
     if (desktop?.status) {
       try {
         const status = await desktop.status();
@@ -123,6 +132,40 @@ export default function SyncPanel({ language = 'ar', actor }) {
 
   const openConflicts = conflicts.filter((c) => !c.resolvedAt);
   const addresses = desktopStatus?.serverAddresses || [];
+
+  // Exchange journal (owner-only screen): pending imports are the sales
+  // documents awaiting an explicit administration confirmation; the log
+  // is the readable trace of every exchange, newest first. Only metadata
+  // is shown — never document contents or the pairing code.
+  const importCounts = {
+    pending: pendingImports.filter((i) => i.status === 'pending').length,
+    confirmed: pendingImports.filter((i) => i.status === 'confirmed').length,
+    rejected: pendingImports.filter((i) => i.status === 'rejected').length,
+  };
+  const lastImportAt = [
+    ...pendingImports.map((i) => i.receivedAt),
+    ...exchangeLog.filter((e) => e.direction === 'sales-to-admin').map((e) => e.at),
+  ].filter(Boolean).sort().at(-1) || null;
+  const formatAt = (value) => (value
+    ? new Date(value).toLocaleString(ar ? 'ar-DZ' : 'fr-FR')
+    : translateKey('sync.never', language));
+  const directionLabel = (direction) => ({
+    'sales-to-admin': translateKey('sync.direction.salesToAdmin', language),
+    'admin-confirmation': translateKey('sync.direction.adminConfirmation', language),
+  }[direction] || direction || '—');
+  const typeLabel = (type) => ({
+    'stock.sale': translateKey('sync.type.stockSale', language),
+    'stock.return': translateKey('sync.type.stockReturn', language),
+    'exchange.report': translateKey('sync.type.exchangeReport', language),
+    'record.upsert': translateKey('sync.type.recordUpsert', language),
+    'record.delete': translateKey('sync.type.recordDelete', language),
+  }[type] || type || '—');
+  const resultLabel = (result) => ({
+    'pending-import': translateKey('sync.result.pendingImport', language),
+    confirmed: translateKey('sync.result.confirmed', language),
+    rejected: translateKey('sync.result.rejected', language),
+    'duplicate-confirmed': translateKey('sync.result.duplicateConfirmed', language),
+  }[result] || result || '—');
 
   return (
     <LanguageBoundary language={language}>
@@ -242,6 +285,59 @@ export default function SyncPanel({ language = 'ar', actor }) {
             ))}
           </div>
         )}
+        <div className="sync-exchange">
+          <h4>{translateKey('sync.exchangeTitle', language, { version: SYNC_PROTOCOL_VERSION })}</h4>
+          <div className="sync-status-grid">
+            <div><b>{translateKey('sync.pendingImports', language)}</b><span>{importCounts.pending}</span></div>
+            <div><b>{translateKey('sync.confirmedImports', language)}</b><span>{importCounts.confirmed}</span></div>
+            <div><b>{translateKey('sync.rejectedImports', language)}</b><span>{importCounts.rejected}</span></div>
+            <div><b>{translateKey('sync.lastImport', language)}</b><span>{formatAt(lastImportAt)}</span></div>
+            <div><b>{translateKey('sync.dataVersion', language)}</b>
+              <span>{tx(
+                `Protocole v${SYNC_PROTOCOL_VERSION} · curseur de réception ${localStatus.pullCursor ?? 0}`,
+                `بروتوكول v${SYNC_PROTOCOL_VERSION} · مؤشر الاستلام ${localStatus.pullCursor ?? 0}`,
+              )}</span></div>
+            <div><b>{translateKey('sync.resumeState', language)}</b>
+              <span>{localStatus.pending > 0
+                ? translateKey('sync.resumePending', language, { count: localStatus.pending })
+                : translateKey('sync.resumeIdle', language)}</span></div>
+          </div>
+          {localStatus.lastError && (
+            <p className="auth-error" role="alert">
+              <AlertTriangle size={15} /> {tx('Dernière erreur', 'آخر خطأ')}: <span dir="ltr">{localStatus.lastError}</span>
+              {' · '}{tx('Dernière synchronisation réussie', 'آخر مزامنة ناجحة')}: {formatAt(localStatus.lastSyncAt)}
+            </p>
+          )}
+          {!exchangeLog.length
+            ? <p>{translateKey('sync.exchangeEmpty', language)}</p>
+            : (
+              <div className="purchase-table-scroll">
+                <table className="purchase-table">
+                  <thead><tr>
+                    <th>{tx('Date et heure', 'التاريخ والوقت')}</th>
+                    <th>{tx('Sens', 'الاتجاه')}</th>
+                    <th>{tx('Type', 'النوع')}</th>
+                    <th>{tx('Document', 'المستند')}</th>
+                    <th>{tx('Résultat', 'النتيجة')}</th>
+                    <th>{tx('Utilisateur / règle', 'المستخدم / القاعدة')}</th>
+                  </tr></thead>
+                  <tbody>
+                    {exchangeLog.slice(0, 50).map((entry) => (
+                      <tr key={entry.id || entry.eventId}>
+                        <td>{formatAt(entry.at)}</td>
+                        <td>{directionLabel(entry.direction)}</td>
+                        <td>{typeLabel(entry.type)}
+                          {entry.collection && <small dir="ltr">{entry.collection}</small>}</td>
+                        <td><b dir="ltr">{entry.sourceNumber || entry.recordId || '—'}</b></td>
+                        <td>{resultLabel(entry.result)}</td>
+                        <td>{entry.actorUsername || '—'}{entry.policy ? ` · ${entry.policy}` : ''}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+        </div>
         <p className="auth-limit">
           {tx(`Poste distant attendu : ${otherPost(post)}.`, `الجهاز المقابل المتوقع: ${otherPost(post)}.`)}
         </p>

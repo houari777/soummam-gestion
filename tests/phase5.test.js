@@ -8,6 +8,7 @@ import {
 import { CRITICAL_MESSAGES, criticalMessagesComplete, translateKey } from '../src/lib/i18n.js';
 import { invoiceBalance } from '../src/lib/phase1.js';
 import { round2 } from '../src/lib/phase2.js';
+import { readFileSync } from 'node:fs';
 
 test('roundMoney is the single centime rule, half away from zero', () => {
   assert.equal(roundMoney(1.005), 1.01);
@@ -83,4 +84,103 @@ test('critical messages resolve by key in both languages with params', () => {
     translateKey('backup.exported', 'fr', { file: 'Annuler' }),
     CRITICAL_MESSAGES['backup.exported'].fr.replace('{file}', 'Annuler'),
   );
+});
+
+// --- Language completeness guard -------------------------------------------
+// The legacy dictionary must stay direction-pure: frToAr maps French
+// source copy to Arabic only, arToFr maps Arabic source copy to French
+// only. A mixed entry flips already-correct text (including tx()
+// results) into the other language, which is how French used to leak
+// into Arabic screens and vice versa.
+function parseLegacyDict(source, name) {
+  const start = source.indexOf(`const ${name}={`);
+  assert.notEqual(start, -1, `${name} not found`);
+  const end = source.indexOf('\n};', start);
+  const dict = {};
+  const re = /^  "((?:[^"\\]|\\.)*)": "((?:[^"\\]|\\.)*)",?$/gm;
+  let match;
+  while ((match = re.exec(source.slice(start, end)))) {
+    dict[JSON.parse(`"${match[1]}"`)] = JSON.parse(`"${match[2]}"`);
+  }
+  return dict;
+}
+const HAS_ARABIC = /[\u0600-\u06FF]/;
+
+test('legacy dictionary is direction-pure (no French in Arabic, no Arabic in French)', () => {
+  const source = readFileSync(new URL('../src/LanguageBoundary.jsx', import.meta.url), 'utf8');
+  const frToAr = parseLegacyDict(source, 'frToAr');
+  const arToFr = parseLegacyDict(source, 'arToFr');
+  assert.ok(Object.keys(frToAr).length > 300);
+  assert.ok(Object.keys(arToFr).length > 400);
+  for (const [key, value] of Object.entries(frToAr)) {
+    assert.equal(HAS_ARABIC.test(key), false, `frToAr key must be French: ${key}`);
+    assert.equal(HAS_ARABIC.test(value), true, `frToAr value must be Arabic: ${key} -> ${value}`);
+  }
+  for (const [key, value] of Object.entries(arToFr)) {
+    assert.equal(HAS_ARABIC.test(key), true, `arToFr key must be Arabic: ${key}`);
+    assert.equal(HAS_ARABIC.test(value), false, `arToFr value must be French: ${key} -> ${value}`);
+  }
+  // Dialog copy arrives as props, not children: it must be translated.
+  for (const prop of ['message', 'confirmLabel', 'cancelLabel', 'reasonLabel', 'reasonPlaceholder']) {
+    assert.ok(source.includes(`'${prop}'`), `dialog prop ${prop} must be translated`);
+  }
+});
+
+test('critical legacy copy stays covered in both directions', () => {
+  const source = readFileSync(new URL('../src/LanguageBoundary.jsx', import.meta.url), 'utf8');
+  const frToAr = parseLegacyDict(source, 'frToAr');
+  const arToFr = parseLegacyDict(source, 'arToFr');
+  const phraseArToFr = parseLegacyDict(source, 'phraseArToFr');
+  const phraseFrToAr = parseLegacyDict(source, 'phraseFrToAr');
+  // Print buttons, statuses, alerts and dialog labels from the old
+  // screens that previously leaked across languages.
+  for (const fr of ['Imprimer', 'Imprimer le rapport', 'Annulé', 'Annulée', 'Planifiée',
+    'Export CSV', 'Carton', 'À contrôler', 'Client inconnu', 'Modifier l’article']) {
+    assert.ok(frToAr[fr], `missing frToAr: ${fr}`);
+  }
+  for (const ar of ['طباعة', 'طباعة BL', 'سبب الإلغاء:', 'سبب الإلغاء (إلزامي)', 'تراجع',
+    'اسمح بالنوافذ المنبثقة لطباعة الوثيقة.', 'لا توجد إرجاعات مسجلة.',
+    'تعذر حفظ البيانات محلياً، ولم تُسجَّل العملية. تحقق من مساحة التخزين ثم أعد المحاولة.',
+    'إلغاء فاتورة إلغاءً موثقًا؟', 'تأكيد إلغاء الفاتورة']) {
+    assert.ok(arToFr[ar], `missing arToFr: ${ar}`);
+  }
+  // Concatenated notices are covered by phrase fragments.
+  for (const fragment of ['أُلغيت الفاتورة ', 'أُلغيت الجولة ', 'تم تسجيل الإرجاع وإنشاء إشعار دائن ',
+    'لا يمكن إغلاق الجولة: توجد تحصيلات لطلبية ']) {
+    assert.ok(phraseArToFr[fragment], `missing phraseArToFr: ${fragment}`);
+  }
+  assert.ok(phraseFrToAr['Sortie refusée : '], 'missing phraseFrToAr stock refusal');
+});
+
+test('sync and backup journal messages exist in both languages without mixing', () => {
+  const keys = Object.keys(CRITICAL_MESSAGES).filter(
+    (key) => key.startsWith('sync.') || key.startsWith('backup.log')
+      || key.startsWith('backup.op.') || key.startsWith('backup.result.'),
+  );
+  assert.ok(keys.length >= 30, `expected sync/backup keys, got ${keys.length}`);
+  for (const key of keys) {
+    const { fr, ar } = CRITICAL_MESSAGES[key];
+    assert.ok(fr?.trim() && ar?.trim(), `${key} incomplete`);
+    assert.equal(HAS_ARABIC.test(fr), false, `${key} French copy contains Arabic`);
+    assert.equal(HAS_ARABIC.test(ar), true, `${key} Arabic copy has no Arabic`);
+    assert.notEqual(translateKey(key, 'fr'), key);
+    assert.notEqual(translateKey(key, 'ar'), key);
+  }
+  assert.match(translateKey('sync.exchangeTitle', 'ar', { version: 2 }), /v2/);
+  assert.match(translateKey('sync.resumePending', 'fr', { count: 3 }), /3 opération/);
+});
+
+test('exchange and backup journals render metadata only, owner-gated', () => {
+  const syncPanel = readFileSync(new URL('../src/SyncPanel.jsx', import.meta.url), 'utf8');
+  assert.ok(syncPanel.includes('EXCHANGE_LOG_KEY'));
+  assert.ok(syncPanel.includes('PENDING_IMPORTS_KEY'));
+  assert.ok(syncPanel.includes("actor?.role !== 'owner'"));
+  const backupPanel = readFileSync(new URL('../src/BackupPanel.jsx', import.meta.url), 'utf8');
+  assert.ok(backupPanel.includes("actor?.role !== 'owner'"));
+  // Journal writes must never carry a password or backup contents.
+  for (const line of backupPanel.split('\n')) {
+    if (line.includes('appendBackupLog({') || line.includes('BACKUP_LOG_KEY]=JSON.stringify')) {
+      assert.equal(/password|contents|payload\.data/i.test(line), false, line);
+    }
+  }
 });

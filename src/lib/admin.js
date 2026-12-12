@@ -11,12 +11,217 @@ export const EXCHANGE_LOG_KEY = 'soummam-exchange-log-v1';
 export const BACKUP_LOG_KEY = 'soummam-backup-log-v1';
 export const DEFAULT_ADMIN_SETTINGS = { allocationPolicy: 'FEFO', expiryAlertDays: 30 };
 
+// --- Local product images (Administration-owned, optional) ----------------
+// A product photo is a local file the administration manager imports; there
+// are no bundled/official product images and no external URLs. Only a
+// re-encoded, size/dimension-limited PNG/JPEG/WebP data URL is stored on the
+// product record (`imageDataUrl` + derived `imageMeta`) and exchanged to
+// Sales. SVG/HTML/GIF/external links are rejected, and any invalid or
+// oversized image is stripped without dropping the rest of the product.
+export const PRODUCT_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+export const MAX_PRODUCT_IMAGE_SOURCE_BYTES = 2 * 1024 * 1024;
+export const MAX_PRODUCT_IMAGE_SOURCE_DIMENSION = 4096;
+export const MAX_PRODUCT_IMAGE_SOURCE_PIXELS = 16 * 1024 * 1024;
+export const MAX_PRODUCT_IMAGE_BYTES = 256 * 1024;
+export const MAX_PRODUCT_IMAGE_DIMENSION = 512;
+export const MAX_PRODUCT_IMAGE_DATA_URL_LENGTH = Math.ceil(MAX_PRODUCT_IMAGE_BYTES / 3) * 4 + 32;
+const PRODUCT_IMAGE_EXTENSIONS = { 'image/png': ['png'], 'image/jpeg': ['jpg', 'jpeg'], 'image/webp': ['webp'] };
+const EXTERNAL_IMAGE_FIELDS = ['imageUrl', 'image', 'photo', 'photoUrl', 'thumbnailUrl', 'imageData'];
+
+const crcTable = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+function crc32(bytes, start, end) {
+  let crc = -1;
+  for (let i = start; i < end; i += 1) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 0xff];
+  return (crc ^ -1) >>> 0;
+}
+const u16be = (b, o) => (b[o] << 8) | b[o + 1];
+const u32be = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+const u24le = (b, o) => b[o] | (b[o + 1] << 8) | (b[o + 2] << 16);
+const u32le = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const ascii = (b, o, len) => String.fromCharCode(...b.subarray(o, o + len));
+
+function inspectPng(b) {
+  if (b.length < 8 + 25 + 12) return null;
+  let offset = 8;
+  let width = 0; let height = 0; let sawIdat = false; let first = true;
+  while (offset + 12 <= b.length) {
+    const length = u32be(b, offset);
+    const type = ascii(b, offset + 4, 4);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    if (dataEnd + 4 > b.length) return null;
+    // IHDR (dimensions) CRC must be exact; some encoders ship a wrong IDAT
+    // CRC that browsers tolerate, and imports are decoded + re-encoded.
+    if (type === 'IHDR' && crc32(b, offset + 4, dataEnd) !== u32be(b, dataEnd)) return null;
+    if (first && (type !== 'IHDR' || length !== 13)) return null;
+    if (type === 'IHDR') {
+      width = u32be(b, dataStart); height = u32be(b, dataStart + 4);
+      const bitDepth = b[dataStart + 8]; const colorType = b[dataStart + 9];
+      if (![1, 2, 4, 8, 16].includes(bitDepth) || ![0, 2, 3, 4, 6].includes(colorType)
+        || b[dataStart + 10] !== 0 || b[dataStart + 11] !== 0 || ![0, 1].includes(b[dataStart + 12])) return null;
+    }
+    if (type === 'IDAT') sawIdat = true;
+    first = false;
+    offset = dataEnd + 4;
+    if (type === 'IEND') {
+      // Nothing may be appended after IEND (polyglot / script tail).
+      return length === 0 && sawIdat && offset === b.length ? { width, height } : null;
+    }
+  }
+  return null;
+}
+
+function inspectJpeg(b) {
+  if (b.length < 4 || b[b.length - 2] !== 0xff || b[b.length - 1] !== 0xd9) return null;
+  let offset = 2;
+  let width = 0; let height = 0;
+  while (offset + 4 <= b.length) {
+    if (b[offset] !== 0xff) return null;
+    let marker = b[offset + 1];
+    while (marker === 0xff && offset + 2 < b.length) { offset += 1; marker = b[offset + 1]; }
+    if (marker === 0xd9) return width && height && offset + 2 === b.length ? { width, height } : null;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { offset += 2; continue; }
+    const length = u16be(b, offset + 2);
+    if (length < 2 || offset + 2 + length > b.length) return null;
+    if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+      if (length < 7) return null;
+      height = u16be(b, offset + 5); width = u16be(b, offset + 7);
+    }
+    if (marker === 0xda) return width && height ? { width, height } : null; // SOS: entropy data follows, EOI checked above.
+    offset += 2 + length;
+  }
+  return null;
+}
+
+function inspectWebp(b) {
+  if (b.length < 21 || u32le(b, 4) !== b.length - 8) return null;
+  const chunk = ascii(b, 12, 4);
+  const chunkSize = u32le(b, 16);
+  if (20 + chunkSize > b.length) return null;
+  if (chunk === 'VP8X') {
+    if (chunkSize < 10) return null;
+    return { width: u24le(b, 24) + 1, height: u24le(b, 27) + 1 };
+  }
+  if (chunk === 'VP8L') {
+    if (chunkSize < 5 || b[20] !== 0x2f) return null;
+    const bits = u32le(b, 21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  if (chunk === 'VP8 ') {
+    if (chunkSize < 10 || b[23] !== 0x9d || b[24] !== 0x01 || b[25] !== 0x2a) return null;
+    return { width: (b[26] | (b[27] << 8)) & 0x3fff, height: (b[28] | (b[29] << 8)) & 0x3fff };
+  }
+  return null;
+}
+
+/**
+ * Sniff and structurally inspect raw image bytes. The declared type is never
+ * trusted: magic bytes, container structure, dimensions and byte size must
+ * all agree. Returns { ok, mime, width, height, bytes } or { ok:false, error }.
+ */
+export function inspectProductImageBytes(input, {
+  expectedMime = null,
+  maxBytes = MAX_PRODUCT_IMAGE_BYTES,
+  maxDimension = MAX_PRODUCT_IMAGE_DIMENSION,
+  maxPixels = MAX_PRODUCT_IMAGE_DIMENSION * MAX_PRODUCT_IMAGE_DIMENSION,
+} = {}) {
+  const bytes = input instanceof Uint8Array ? input : Array.isArray(input) ? Uint8Array.from(input) : null;
+  if (!bytes || bytes.length === 0) return { ok: false, error: 'invalid-product-image' };
+  if (bytes.length > maxBytes) return { ok: false, error: 'product-image-too-large' };
+  let mime = null; let dims = null;
+  if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(bytes, 1, 3) === 'PNG'
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
+    mime = 'image/png'; dims = inspectPng(bytes);
+  } else if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    mime = 'image/jpeg'; dims = inspectJpeg(bytes);
+  } else if (bytes.length >= 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WEBP') {
+    mime = 'image/webp'; dims = inspectWebp(bytes);
+  } else {
+    return { ok: false, error: 'unsupported-product-image-type' };
+  }
+  if (expectedMime && expectedMime !== mime) return { ok: false, error: 'product-image-type-mismatch' };
+  if (!dims || !(dims.width >= 1) || !(dims.height >= 1)) return { ok: false, error: 'invalid-product-image' };
+  if (dims.width > maxDimension || dims.height > maxDimension || dims.width * dims.height > maxPixels) {
+    return { ok: false, error: 'product-image-dimensions-too-large', mime, width: dims.width, height: dims.height, bytes: bytes.length };
+  }
+  return { ok: true, mime, width: dims.width, height: dims.height, bytes: bytes.length };
+}
+
+/** Validate the file the manager picked, before any decoding. */
+export function validateProductImageFile({ name = '', type = '', size = 0 } = {}) {
+  const mime = String(type || '').trim().toLowerCase();
+  if (!PRODUCT_IMAGE_MIME_TYPES.includes(mime)) return { ok: false, error: 'unsupported-product-image-type' };
+  const extension = String(name || '').trim().toLowerCase().split('.').pop();
+  if (!PRODUCT_IMAGE_EXTENSIONS[mime].includes(extension)) return { ok: false, error: 'product-image-type-mismatch' };
+  if (!(Number(size) > 0)) return { ok: false, error: 'invalid-product-image' };
+  if (Number(size) > MAX_PRODUCT_IMAGE_SOURCE_BYTES) return { ok: false, error: 'product-image-too-large' };
+  return { ok: true, mime, bytes: Number(size) };
+}
+
+/**
+ * Validate a stored/exchanged image value. Only a canonical base64 data URL
+ * of an allowed raster type, within the stored byte/dimension limits and
+ * whose magic bytes match its declared type, is accepted. External URLs,
+ * SVG and HTML are rejected. Empty means "no image" and is valid.
+ */
+export function validateProductImageDataUrl(value) {
+  if (value === null || value === undefined || value === '') return { ok: true, empty: true };
+  if (typeof value !== 'string') return { ok: false, error: 'invalid-product-image' };
+  if (value.length > MAX_PRODUCT_IMAGE_DATA_URL_LENGTH) return { ok: false, error: 'product-image-too-large' };
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match || match[2].length % 4 !== 0) return { ok: false, error: 'invalid-product-image' };
+  let binary;
+  try { binary = atob(match[2]); } catch { return { ok: false, error: 'invalid-product-image' }; }
+  if (btoa(binary) !== match[2]) return { ok: false, error: 'invalid-product-image' };
+  const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+  return inspectProductImageBytes(bytes, { expectedMime: `image/${match[1]}` });
+}
+
+/**
+ * Return a copy of a product record carrying only a valid local image.
+ * Invalid/oversized/external image fields are removed (blocked) while every
+ * other field is preserved, so one bad image never breaks the catalogue.
+ */
+export function sanitizeProductImage(product = {}) {
+  const clean = { ...(product || {}) };
+  let blocked = false;
+  let error = null;
+  for (const field of EXTERNAL_IMAGE_FIELDS) {
+    if (clean[field] !== undefined && clean[field] !== null && clean[field] !== '') { blocked = true; error = 'invalid-product-image'; }
+    delete clean[field];
+  }
+  const result = validateProductImageDataUrl(clean.imageDataUrl);
+  if (result.ok && !result.empty) {
+    clean.imageMeta = { mime: result.mime, width: result.width, height: result.height, bytes: result.bytes };
+  } else {
+    if (!result.ok) { blocked = true; error = result.error; }
+    delete clean.imageDataUrl;
+    delete clean.imageMeta;
+  }
+  return { product: clean, imageBlocked: blocked, error };
+}
+
+/** The displayable local image of a product, or null for a text fallback. */
+export function productImageOf(product) {
+  const value = product?.imageDataUrl;
+  return validateProductImageDataUrl(value).ok && value ? value : null;
+}
+
 const num = (v) => Number(v) || 0;
 export const approvedPriceOf = (p) => num(p?.approvedPrice ?? p?.referencePrice);
 export const purchasePriceOf = (p) => num(p?.purchasePrice ?? p?.lastPrice);
 export function normalizeProduct(product = {}) {
+  const { product: imageClean } = sanitizeProductImage(product);
   return {
-    ...product,
+    ...imageClean,
     nameAr: product.nameAr || product.name || '',
     nameFr: product.nameFr || product.name || '',
     name: product.name || product.nameFr || product.nameAr || '',
@@ -41,6 +246,9 @@ export function validateAdminProduct({ form, products = [], editingId = null }) 
   if (barcode && products.some((p) => String(p.barcode || '').trim() === barcode && String(p.id) !== String(editingId))) errors.push('duplicate-barcode');
   if (!(num(form?.approvedPrice ?? form?.referencePrice) > 0)) errors.push('missing-approved-price');
   if (num(form?.purchasePrice ?? form?.lastPrice) < 0 || num(form?.minStock) < 0) errors.push('invalid-number');
+  const image = validateProductImageDataUrl(form?.imageDataUrl);
+  if (!image.ok) errors.push(image.error);
+  if (EXTERNAL_IMAGE_FIELDS.some((field) => form?.[field])) errors.push('invalid-product-image');
   return [...new Set(errors)];
 }
 export function applyApprovedPrice({ products = [], history = [], productId, price, actor, reason = '', now, makeId }) {

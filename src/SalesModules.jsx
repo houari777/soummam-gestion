@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import { Printer, Wallet } from 'lucide-react';
+import { Printer, Search, Wallet } from 'lucide-react';
+import { productImageOf } from './lib/admin.js';
 import { readData as read, writeData, writeMany } from './lib/data.js';
 import { can } from './lib/access.js';
 import { EmptyState } from './components/ui.jsx';
@@ -28,6 +29,7 @@ export function SalesOperations({ language = 'ar', actor }) {
   const ar = language === 'ar'; const tx = (fr, a) => (ar ? a : fr);
   const [data, setData] = useState(load);
   const [notice, setNotice] = useState(tx('Le stock affiché est une image de l’administration, pas une réservation.', 'المخزون المعروض صورة من الإدارة، وليس حجزًا.'));
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [voucherForm, setVoucherForm] = useState({ invoiceId: '', receivedBy: '', amount: '', date: todayAlgiers(), method: 'Espèces' });
   const [cashForm, setCashForm] = useState({ opening: '0', counted: '', expenseAmount: '', expenseLabel: '' });
   const [vehicleForm, setVehicleForm] = useState({ routeId: '', oldVehicleId: '', newVehicleId: '', driverId: '', reason: '' });
@@ -65,8 +67,22 @@ export function SalesOperations({ language = 'ar', actor }) {
     const routes = route ? data.routes.map((r) => r.id === route.id ? { ...r, vehicleId: result.change.newVehicleId, vehicleChangeIds: [...(r.vehicleChangeIds || []), result.change.id] } : r) : data.routes;
     if (writeMany([[VEHICLE_CHANGES_KEY, [result.change, ...data.vehicleChanges]], ['soummam-delivery-routes-v1', routes], [ACTIVITY_LOG_KEY, withActivity('vehicle.changed', 'vehicle', result.change.newVehicleId, { oldVehicleId: result.change.oldVehicleId })]], undefined, { audit: { action: 'vehicle.changed', entity: 'vehicle-change', entityId: result.change.id, reason: result.change.reason } })) { refresh(); setNotice(tx('Changement de véhicule documenté.', 'تم توثيق تغيير المركبة.')); }
   };
+  const catalogQuery = catalogSearch.trim().toLowerCase();
+  const filteredCatalog = (data.catalog || []).filter((p) => !catalogQuery
+    || [p.code, p.barcode, p.name, p.nameAr, p.nameFr, p.category].join(' ').toLowerCase().includes(catalogQuery));
   return <LanguageBoundary language={language}><div className="admin-wrap">
     <div className="purchase-notice">{notice}</div>
+    <section className="purchase-panel"><h3>{tx('Catalogue approuvé (lecture seule)', 'الكتالوج المعتمد (للقراءة فقط)')}</h3>
+      <p>{tx('Articles, prix approuvés et images locales viennent de l’administration par l’échange ; ils ne peuvent pas être modifiés sur ce poste.', 'المنتجات والأسعار المعتمدة والصور المحلية تأتي من الإدارة عبر التبادل؛ لا يمكن تعديلها على هذا الجهاز.')}</p>
+      <div className="nom-search sales-catalog-search"><Search size={17}/><input value={catalogSearch} onChange={(e) => setCatalogSearch(e.target.value)} placeholder={tx('Code, désignation, code-barres…', 'الرمز أو التسمية أو الرمز الشريطي…')}/></div>
+      {!filteredCatalog.length ? <EmptyState>{data.catalog?.length ? tx('Aucun article correspondant.', 'لا توجد منتجات مطابقة.') : tx('Catalogue pas encore reçu de l’administration.', 'لم يصل الكتالوج من الإدارة بعد.')}</EmptyState>
+        : <div className="sales-catalog-grid">{filteredCatalog.slice(0, 60).map((p) => { const src = productImageOf(p); const price = p.approvedPrice ?? p.referencePrice; return <article className="sales-catalog-card" key={p.id || p.code}>
+          {src ? <img className="product-thumb large" src={src} alt={p.nameAr || p.nameFr || p.name || p.code} loading="lazy"/> : <span className="product-thumb-placeholder large">{tx('Sans image', 'بدون صورة')}</span>}
+          <div><b data-no-translate>{ar ? (p.nameAr || p.name) : (p.nameFr || p.name)}</b><small>{p.code}{p.barcode ? ` · ${p.barcode}` : ''}</small>
+          <small>{price ? money(price) : tx('Prix non approuvé', 'سعر غير معتمد')}{p.status === 'inactive' ? ` · ${tx('Inactif', 'غير نشط')}` : ''}</small></div>
+        </article>; })}</div>}
+      {filteredCatalog.length > 60 && <p>{tx(`${filteredCatalog.length} articles : affinez la recherche (60 affichés).`, `${filteredCatalog.length} منتجًا: ضيّق البحث (تُعرض 60).`)}</p>}
+    </section>
     <section className="purchase-panel"><h3>{tx('Bon de réception', 'وصل الاستلام')}</h3><div className="purchase-fields">
       <label>{tx('Facture', 'الفاتورة')}<select value={voucherForm.invoiceId} onChange={(e) => setVoucherForm({ ...voucherForm, invoiceId: e.target.value })}><option value="">{tx('Choisir', 'اختر')}</option>{data.invoices.map((i) => <option key={i.id} value={i.id}>{i.number} · {money(i.total)}</option>)}</select></label>
       <label>{tx('Reçu par', 'المستلم')}<input value={voucherForm.receivedBy} onChange={(e) => setVoucherForm({ ...voucherForm, receivedBy: e.target.value })}/></label>

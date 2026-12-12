@@ -62,14 +62,22 @@
           ]
         }
       ],
-      "artifactName": "Soummam-Gestion-Setup-${version}.${ext}"
+      "artifactName": "Soummam-Gestion-Setup-${version}.${ext}",
+      "icon": "build/icons/admin.ico",
+      "signAndEditExecutable": true
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Soummam Gestion"
+      "shortcutName": "Soummam Gestion",
+      "installerIcon": "build/icons/admin.ico",
+      "uninstallerIcon": "build/icons/admin.ico",
+      "installerHeaderIcon": "build/icons/admin.ico",
+      "deleteAppDataOnUninstall": false,
+      "menuCategory": "SOUMMAM GESTION",
+      "runAfterFinish": true
     },
     "asarUnpack": [
       "node_modules/better-sqlite3/**/*"

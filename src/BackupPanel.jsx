@@ -14,7 +14,7 @@ import { translateKey } from './lib/i18n.js';
 import {
   AUDIT_ACTIVE_LIMIT, AUDIT_ARCHIVE_KEY, BACKUP_EXTENSION,
   MIN_BACKUP_PASSWORD_LENGTH, appendAuditWithArchive, applyRestoreToStorage,
-  buildBackupPayload, decryptBackupEnvelope, encryptBackupPayload,
+  buildBackupPayload, decryptBackupEnvelope, encryptBackupPayload, filterBackupData,
   inspectBackupText, snapshotStorage, validateBackupData,
 } from './lib/phase4.js';
 
@@ -47,7 +47,10 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
   const restorePasswordRef = useRef(null);
   const archiveCount = read(AUDIT_ARCHIVE_KEY, []).length;
   const [backupLog, setBackupLog] = useState(() => read(BACKUP_LOG_KEY, []));
-  const appendBackupLog = (entry) => { const next=[{id:newId('backup-log-'),at:new Date().toISOString(),actorUsername:actor?.username,...entry},...read(BACKUP_LOG_KEY,[])].slice(0,500); if(writeData(BACKUP_LOG_KEY,next)) setBackupLog(next); };
+  // Journal entries carry metadata only (operation, file name, time,
+  // actor, result/verification, program) — never a password, never any
+  // backup content. Callers pass whitelisted fields only.
+  const appendBackupLog = (entry) => { const next=[{id:newId('backup-log-'),at:new Date().toISOString(),actorUsername:actor?.username,program:getPostConfig().productName,...entry},...read(BACKUP_LOG_KEY,[])].slice(0,500); if(writeData(BACKUP_LOG_KEY,next)) setBackupLog(next); };
   const auditCount = read(AUDIT_KEY, []).length;
 
   const refreshStatus = useCallback(async () => {
@@ -92,7 +95,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       });
       if (result?.canceled) return;
       if (!result?.ok) throw new Error(result?.error || 'save-failed');
-      appendBackupLog({action:'exported',fileName:result.fileName,encrypted:true});
+      appendBackupLog({action:'exported',fileName:result.fileName,encrypted:true,result:'success',verification:'encrypted-envelope',formatVersion:envelope.version});
       recordAudit({
         action: 'backup.exported', entity: 'backup',
         details: {
@@ -103,6 +106,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       setExportForm({ password: '', confirm: '' });
       done(translateKey('backup.exported', language, { file: result.fileName }));
     } catch (caught) {
+      appendBackupLog({action:'export-failed',result:'failed',errorCode:caught.code||'export-failed'});
       fail(translateKey('backup.exportFailed', language, { error: caught.message }));
     } finally {
       setBusy(false);
@@ -123,6 +127,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       setError('');
       setNotice(translateKey(inspected.kind === 'plain' ? 'backup.legacyPlainWarning' : 'backup.recognized', language));
     } catch (caught) {
+      appendBackupLog({action:'restore-rejected',result:'failed',verification:'structure-check',errorCode:caught.code||'unreadable-file'});
       fail(caught.code === 'invalid-backup-data'
         ? translateKey('backup.invalidStructure', language)
         : translateKey('backup.unreadable', language, { error: caught.message }));
@@ -195,7 +200,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
         Array.isArray(restoredArchive) ? restoredArchive : [],
       );
       let restoredBackupLog=[]; try{restoredBackupLog=JSON.parse(restoredData[BACKUP_LOG_KEY]||'[]')}catch{restoredBackupLog=[]}
-      restoredData[BACKUP_LOG_KEY]=JSON.stringify([{id:newId('backup-log-'),at:new Date().toISOString(),action:'restored',fileName:pendingRestore.fileName,actorUsername:actor?.username},...(Array.isArray(restoredBackupLog)?restoredBackupLog:[])].slice(0,500));
+      restoredData[BACKUP_LOG_KEY]=JSON.stringify([{id:newId('backup-log-'),at:new Date().toISOString(),action:'restored',fileName:pendingRestore.fileName,actorUsername:actor?.username,program:getPostConfig().productName,result:'success',encrypted:pendingRestore.kind==='encrypted',legacyPlain:pendingRestore.kind==='plain'&&!pendingRestore.deviceUnwrapped,deviceBackup:Boolean(pendingRestore.deviceUnwrapped),safetyFileName:safety.fileName,verification:'validated-before-restore',warningsCount:validation.warnings.length},...(Array.isArray(restoredBackupLog)?restoredBackupLog:[])].slice(0,500));
       restoredData[AUDIT_KEY] = JSON.stringify(archived.entries);
       if (archived.archived > 0) restoredData[AUDIT_ARCHIVE_KEY] = JSON.stringify(archived.archive);
 
@@ -208,6 +213,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       ));
       window.setTimeout(() => window.location.reload(), 1200);
     } catch (caught) {
+      appendBackupLog({action:'restore-failed',fileName:pendingRestore.fileName,result:'failed',encrypted:pendingRestore.kind==='encrypted',errorCode:caught.code||'restore-refused'});
       fail(caught.code === 'wrong-password-or-tampered'
         ? tx(
           'Mot de passe incorrect ou fichier modifié. Les données actuelles sont intactes.',
@@ -223,6 +229,38 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
   };
 
   const autoProtection = status?.automaticProtection;
+
+  if (actor?.role !== 'owner') {
+    return (
+      <div className="billing-wrap backup-wrap">
+        <p>{tx('Sauvegardes réservées au propriétaire.', 'النسخ الاحتياطية مخصصة للمالك فقط.')}</p>
+      </div>
+    );
+  }
+
+  // Whitelisted metadata only: unknown fields of a journal entry (old or
+  // foreign) are never rendered, so no password or backup content can
+  // leak through this table.
+  const operationLabel = (action) => ({
+    exported: translateKey('backup.op.exported', language),
+    restored: translateKey('backup.op.restored', language),
+    'export-failed': translateKey('backup.op.exportFailed', language),
+    'restore-failed': translateKey('backup.op.restoreFailed', language),
+    'restore-rejected': translateKey('backup.op.restoreRejected', language),
+  }[action] || action || '—');
+  const resultLabel = (entry) => {
+    if (entry.result === 'failed' || String(entry.action || '').endsWith('failed') || entry.action === 'restore-rejected') {
+      return translateKey('backup.result.failed', language)
+        + (entry.errorCode ? ` · ${entry.errorCode}` : '');
+    }
+    if (entry.encrypted) return translateKey('backup.result.successEncrypted', language);
+    if (entry.deviceBackup) return translateKey('backup.result.successDevice', language);
+    if (entry.legacyPlain) return translateKey('backup.result.successLegacyPlain', language);
+    if (entry.result === 'success' || entry.action === 'exported' || entry.action === 'restored') {
+      return translateKey('backup.result.success', language);
+    }
+    return translateKey('backup.result.unknown', language);
+  };
   return (
     <div className="billing-wrap backup-wrap">
       <div className="billing-notice">
@@ -363,8 +401,39 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
             `سجل التدقيق: ${auditCount} قيدًا نشطًا (الحد ${AUDIT_ACTIVE_LIMIT}) و${archiveCount} مؤرشفًا. الأرشيف مشمول في كل نسخة احتياطية؛ صدّره أو امسحه صراحة من سجل التدقيق.`,
           )}
         </p>
-        <h4>{tx('Journal sauvegarde / restauration','سجل النسخ والاستعادة')}</h4>
-        {!backupLog.length?<p>{tx('Aucune opération enregistrée.','لا عمليات مسجلة بعد.')}</p>:backupLog.map((entry)=><p key={entry.id}>{String(entry.at).slice(0,16).replace('T',' ')} · {entry.action} · {entry.fileName||''} · {entry.actorUsername||'—'}</p>)}
+        <h4>{translateKey('backup.logTitle', language)}</h4>
+        {!backupLog.length
+          ? <p>{translateKey('backup.logEmpty', language)}</p>
+          : (
+            <div className="purchase-table-scroll">
+              <table className="purchase-table">
+                <thead><tr>
+                  <th>{translateKey('backup.logOperation', language)}</th>
+                  <th>{translateKey('backup.logFile', language)}</th>
+                  <th>{translateKey('backup.logTime', language)}</th>
+                  <th>{translateKey('backup.logActor', language)}</th>
+                  <th>{translateKey('backup.logResult', language)}</th>
+                  <th>{translateKey('backup.logProgram', language)}</th>
+                </tr></thead>
+                <tbody>
+                  {backupLog.slice(0, 100).map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{operationLabel(entry.action)}</td>
+                      <td><b dir="ltr">{entry.fileName || '—'}</b>
+                        {entry.safetyFileName && <small dir="ltr">{entry.safetyFileName}</small>}</td>
+                      <td>{entry.at ? new Date(entry.at).toLocaleString(ar ? 'ar-DZ' : 'fr-FR') : '—'}</td>
+                      <td>{entry.actorUsername || '—'}</td>
+                      <td>{resultLabel(entry)}
+                        {entry.warningsCount > 0 && (
+                          <small>{tx(`${entry.warningsCount} avertissement(s) de validation`, `${entry.warningsCount} تحذير تحقق`)}</small>
+                        )}</td>
+                      <td>{entry.program || translateKey('backup.result.unknown', language)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
       </section>
     </div>
   );

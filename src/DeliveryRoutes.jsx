@@ -8,6 +8,7 @@ import {can} from './lib/access.js';
 import {cancelRoute,isCancelled} from './lib/phase3.js';
 import { CancelDialog, EmptyState } from './components/ui.jsx';
 import { formatMoney, todayAlgiers, newId } from './lib/phase5.js';
+import { buildRouteSheetHtml } from './lib/print-documents.js';
 const today = todayAlgiers;
 const money = formatMoney;
 export default function DeliveryRoutes({language='ar',actor}){
@@ -71,7 +72,7 @@ export default function DeliveryRoutes({language='ar',actor}){
   if(value!==''&&(!Number.isFinite(delivered)||delivered<0)){setNotice('الكمية المسلّمة لا يمكن أن تكون سالبة.');return}
   let overDeliveryConfirmed=Boolean(stopData.overDeliveryConfirmed);
   if(Number.isFinite(delivered)&&delivered>Number(line.ordered)){
-   if(!window.confirm('الكمية المسلّمة ('+delivered+') أكبر من المطلوبة ('+line.ordered+') لطلبية '+stopData.orderNumber+'. تأكيد التسليم الزائد وتوثيقه في الجولة؟')){setNotice('لم يُسجَّل التسليم الزائد دون تأكيد.');return}
+   if(!window.confirm(language==='fr'?('Quantité livrée ('+delivered+') supérieure à la quantité commandée ('+line.ordered+') pour la commande '+stopData.orderNumber+'. Confirmer et documenter la sur-livraison ?'):('الكمية المسلّمة ('+delivered+') أكبر من المطلوبة ('+line.ordered+') لطلبية '+stopData.orderNumber+'. تأكيد التسليم الزائد وتوثيقه في الجولة؟'))){setNotice('لم يُسجَّل التسليم الزائد دون تأكيد.');return}
    overDeliveryConfirmed=true;
   }
   const actualLines=stopData.actualLines.map((l,i)=>i===lineIndex?{...l,delivered:value}:l);
@@ -103,7 +104,7 @@ export default function DeliveryRoutes({language='ar',actor}){
   const payload={route:route.number,date:route.date,driver:driver(route.driverId)?.name||'',vehicle:vehicle(route.vehicleId)?.registration||'',stops:route.stops.map(s=>({sequence:s.sequence,order:s.orderNumber,customer:customer(s.customerId)?.name||'',address:customer(s.customerId)?.address||'',status:s.status,quantities:s.actualLines,collected:Number(s.collected||0),paymentMethod:s.paymentMethod,notes:s.notes}))};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='tournee-'+route.number+'.json';a.click();URL.revokeObjectURL(url);setNotice('تم تصدير تقرير الجولة بصيغة JSON.');
  };
- const printRoute=route=>{const rows=route.stops.map(s=>'<tr><td>'+escapeHtml(s.sequence)+'</td><td>'+escapeHtml(s.orderNumber)+'</td><td>'+escapeHtml(customer(s.customerId)?.name||'')+'</td><td>'+escapeHtml(customer(s.customerId)?.address||'')+'</td><td>'+escapeHtml(s.status)+'</td></tr>').join('');const w=window.open('','_blank');if(!w){setNotice('اسمح بالنوافذ المنبثقة لطباعة الجولة.');return}w.document.write('<html><head><meta charset="utf-8"><title>'+escapeHtml(route.number)+'</title><style>body{font-family:Arial;padding:24px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #dce8f0;padding:8px;text-align:left}h1{color:#0a2a44}</style></head><body><h1>SOUMMAM GESTION — Feuille de tournée</h1><p>'+escapeHtml(route.number)+' · '+escapeHtml(route.date)+' · '+escapeHtml(driver(route.driverId)?.name||'')+' · '+escapeHtml(vehicle(route.vehicleId)?.registration||'')+'</p><table><thead><tr><th>Ordre</th><th>Commande</th><th>Client</th><th>Adresse</th><th>Statut</th></tr></thead><tbody>'+rows+'</tbody></table><script>window.onload=()=>window.print()</script></body></html>');w.document.close()};
+ const printRoute=route=>{const w=window.open('','_blank');if(!w){setNotice(language==='fr'?'Autorisez les fenêtres surgissantes pour imprimer la tournée.':'اسمح بالنوافذ المنبثقة لطباعة الجولة.');return}w.document.write(buildRouteSheetHtml({route,customer,driver:driver(route.driverId),vehicle:vehicle(route.vehicleId),language}));w.document.close()};
  const doCancelRoute=reason=>{
   if(!pendingCancel)return;
   const result=cancelRoute(routes,pendingCancel.id,{reason,actor});

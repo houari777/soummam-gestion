@@ -5,9 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
-  adminDashboard, adminReportRows, applyApprovedPrice, confirmPendingImport,
-  markDamaged, purchaseInvoiceTotals, stockSummary, supplierStatement,
-  transferStock, validateAdminProduct, validateSupplierPayment,
+  MAX_PRODUCT_IMAGE_BYTES, MAX_PRODUCT_IMAGE_SOURCE_BYTES, adminDashboard,
+  adminReportRows, applyApprovedPrice, confirmPendingImport,
+  inspectProductImageBytes, markDamaged, normalizeProduct, productImageOf,
+  purchaseInvoiceTotals, sanitizeProductImage, stockSummary, supplierStatement,
+  transferStock, validateAdminProduct, validateProductImageDataUrl,
+  validateProductImageFile, validateSupplierPayment,
 } from '../src/lib/admin.js';
 import {
   buildReceiptVoucher, buildVehicleChange, cashSummary, closeCashSession,
@@ -212,4 +215,87 @@ test('joint: two independent SQLite files, wrong-post database rejected', () => 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// 1x1 local test images (not official product photos).
+const PNG_1X1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+const JPEG_1X1 = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==';
+const WEBP_1X1 = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+
+test('product image: valid PNG/JPEG/WebP data URLs accepted with metadata', () => {
+  for (const [url, mime] of [[PNG_1X1, 'image/png'], [JPEG_1X1, 'image/jpeg'], [WEBP_1X1, 'image/webp']]) {
+    const result = validateProductImageDataUrl(url);
+    assert.equal(result.ok, true, mime);
+    assert.equal(result.mime, mime);
+    assert.equal(result.width, 1);
+    assert.equal(result.height, 1);
+    assert.ok(result.bytes <= MAX_PRODUCT_IMAGE_BYTES);
+  }
+  assert.deepEqual(validateProductImageDataUrl(''), { ok: true, empty: true });
+  assert.equal(productImageOf({ imageDataUrl: PNG_1X1 }), PNG_1X1);
+  assert.equal(productImageOf({}), null);
+});
+
+test('product image: SVG/HTML/external/GIF/mismatched/oversized rejected', () => {
+  assert.equal(validateProductImageDataUrl('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=').ok, false);
+  assert.equal(validateProductImageDataUrl('data:text/html;base64,PGh0bWw+').ok, false);
+  assert.equal(validateProductImageDataUrl('https://example.com/product.png').ok, false);
+  assert.equal(validateProductImageDataUrl('//example.com/product.png').ok, false);
+  assert.equal(validateProductImageDataUrl('data:image/gif;base64,R0lGODlhAQABAAAAACw=').ok, false);
+  // Declared PNG but JPEG magic bytes.
+  assert.equal(validateProductImageDataUrl(PNG_1X1.replace('image/png', 'image/jpeg')).error, 'product-image-type-mismatch');
+  assert.equal(validateProductImageDataUrl(JPEG_1X1.replace('image/jpeg', 'image/png')).error, 'product-image-type-mismatch');
+  // Oversized stored image.
+  assert.equal(validateProductImageDataUrl(`data:image/png;base64,${'A'.repeat(400000)}`).error, 'product-image-too-large');
+  // Non-canonical / whitespace / truncated payloads.
+  assert.equal(validateProductImageDataUrl('data:image/png;base64,AAA').ok, false);
+  assert.equal(validateProductImageDataUrl(`${PNG_1X1.slice(0, 30)} ${PNG_1X1.slice(30)}`).ok, false);
+  assert.equal(productImageOf({ imageDataUrl: 'https://example.com/x.png' }), null);
+});
+
+test('product image: dimension limit enforced from container headers', () => {
+  // Synthetic WebP VP8X header claiming 513x10 (stored limit is 512).
+  const webp = Buffer.alloc(30);
+  webp.write('RIFF', 0, 'ascii'); webp.writeUInt32LE(22, 4); webp.write('WEBP', 8, 'ascii');
+  webp.write('VP8X', 12, 'ascii'); webp.writeUInt32LE(10, 16);
+  webp.writeUIntLE(512, 24, 3); webp.writeUIntLE(9, 27, 3); // width-1, height-1
+  const url = `data:image/webp;base64,${webp.toString('base64')}`;
+  assert.equal(validateProductImageDataUrl(url).error, 'product-image-dimensions-too-large');
+  // The same header is acceptable as a source file before compression.
+  assert.equal(inspectProductImageBytes(webp, { expectedMime: 'image/webp', maxBytes: MAX_PRODUCT_IMAGE_SOURCE_BYTES, maxDimension: 4096, maxPixels: 16 * 1024 * 1024 }).ok, true);
+});
+
+test('product image: source file meta and raw-byte inspection are strict', () => {
+  assert.equal(validateProductImageFile({ name: 'lait.png', type: 'image/png', size: 1000 }).ok, true);
+  assert.equal(validateProductImageFile({ name: 'lait.JPG', type: 'image/jpeg', size: 1000 }).ok, true);
+  assert.equal(validateProductImageFile({ name: 'lait.webp', type: 'image/webp', size: 1000 }).ok, true);
+  assert.equal(validateProductImageFile({ name: 'lait.svg', type: 'image/svg+xml', size: 1000 }).error, 'unsupported-product-image-type');
+  assert.equal(validateProductImageFile({ name: 'lait.html', type: 'text/html', size: 1000 }).error, 'unsupported-product-image-type');
+  assert.equal(validateProductImageFile({ name: 'lait.png', type: 'image/jpeg', size: 1000 }).error, 'product-image-type-mismatch');
+  assert.equal(validateProductImageFile({ name: 'lait.png', type: 'image/png', size: MAX_PRODUCT_IMAGE_SOURCE_BYTES + 1 }).error, 'product-image-too-large');
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+  assert.equal(inspectProductImageBytes(svg, { expectedMime: 'image/png' }).error, 'unsupported-product-image-type');
+  const html = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+  assert.equal(inspectProductImageBytes(html).error, 'unsupported-product-image-type');
+  const pngBytes = Buffer.from(PNG_1X1.split(',')[1], 'base64');
+  assert.equal(inspectProductImageBytes(pngBytes, { expectedMime: 'image/png' }).ok, true);
+  // Appended script tail after IEND, and a truncated PNG, are both refused.
+  assert.equal(inspectProductImageBytes(Buffer.concat([pngBytes, Buffer.from('<script>')])).ok, false);
+  assert.equal(inspectProductImageBytes(pngBytes.subarray(0, 20)).ok, false);
+});
+
+test('product image: normalize/sanitize keep valid image, strip invalid/external only', () => {
+  const kept = normalizeProduct({ ...catalog[0], imageDataUrl: PNG_1X1 });
+  assert.equal(kept.imageDataUrl, PNG_1X1);
+  assert.deepEqual(kept.imageMeta, { mime: 'image/png', width: 1, height: 1, bytes: 68 });
+  const stripped = normalizeProduct({ ...catalog[0], imageDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=', imageUrl: 'https://example.com/x.png' });
+  assert.equal(stripped.imageDataUrl, undefined);
+  assert.equal(stripped.imageUrl, undefined);
+  assert.equal(stripped.approvedPrice, 130); // rest of the product untouched
+  const sanitized = sanitizeProductImage({ id: 'p1', approvedPrice: 130, imageDataUrl: `data:image/png;base64,${'A'.repeat(400000)}` });
+  assert.equal(sanitized.imageBlocked, true);
+  assert.equal(sanitized.error, 'product-image-too-large');
+  assert.equal(sanitized.product.approvedPrice, 130);
+  assert.ok(validateAdminProduct({ form: { ...catalog[0], imageDataUrl: 'https://example.com/x.png' }, products: [] }).includes('invalid-product-image'));
+  assert.deepEqual(validateAdminProduct({ form: { ...catalog[0], imageDataUrl: PNG_1X1 }, products: [] }), []);
 });

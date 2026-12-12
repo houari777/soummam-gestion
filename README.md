@@ -138,7 +138,7 @@ Le propriétaire crée ensuite les autres comptes dans **Utilisateurs &
 rôles**. Rôles disponibles :
 
 - **Propriétaire** : tout, y compris utilisateurs, journal d'audit,
-  sauvegarde/restauration, exports CSV sensibles et paramètres fiscaux.
+  sauvegarde/restauration, exports PDF/XLSX/CSV sensibles et paramètres fiscaux.
 - **Achats & stock** : poste Achats uniquement (articles, fournisseurs,
   réceptions, lots, mouvements, inventaires, retours fournisseurs) et leurs
   annulations documentées.
@@ -210,3 +210,17 @@ postes.
 - `npm run build:sales` / `npm run dist:sales` — **SOUMMAM GESTION — SALES & DISTRIBUTION**, installer `Soummam-Ventes-Setup.exe`.
 - Exchange protocol v2: administration sends only catalogue, approved prices and a display stock snapshot. Sales documents arrive in administration as pending imports; stock is deducted only after explicit administration confirmation. The displayed stock is not a reservation.
 - Gap matrices and joint verification: `docs/ADMIN_STOCK_PROMPT_REVIEW_AR.md`, `docs/SALES_DISTRIBUTION_PROMPT_REVIEW_AR.md`, `docs/SOUMMAM_JOINT_VERIFICATION_AR.md`.
+
+
+## Complete remaining (feature/complete-remaining)
+
+Local product photos imported by Administration (PNG/JPG/WebP, strictly
+validated and re-encoded) reach Sales read-only; invalid or oversized
+images are blocked without breaking the catalogue. Reports export as real
+PDF (Electron printToPDF) and real XLSX workbooks in addition to hardened
+CSV. Exchange and backup journals, complete Arabic/French legacy copy,
+bilingual print documents, distinct generic non-official icons, shortcuts
+and data preservation on uninstall are included. Verification here:
+114/114 tests, build/build:admin/build:sales, and Linux dir packaging of
+both programs. Windows NSIS installers and two-device acceptance remain
+outstanding; no commercial-readiness claim.

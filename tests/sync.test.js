@@ -316,3 +316,82 @@ test('LAN server: auth required, push/pull round-trip, wrong code 401', async ()
     await handle.close();
   }
 });
+
+const PNG_1X1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+
+test('catalogue image: valid local image reaches sales with approved price', () => {
+  const data = purchasingData();
+  data['soummam-nomenclature-v1'][0] = { ...data['soummam-nomenclature-v1'][0], approvedPrice: 130, imageDataUrl: PNG_1X1 };
+  const collected = collectChanges({ post: 'purchasing', data, state: emptySyncState('dev-p'), outbox: [], conflicts: [], makeId });
+  const event = collected.created.find((e) => e.collection === 'soummam-nomenclature-v1');
+  assert.equal(event.record.imageDataUrl, PNG_1X1);
+  assert.equal(event.record.imageMeta.mime, 'image/png');
+  const applied = applyEvents({ post: 'sales', data: {}, state: emptySyncState('dev-s'), conflicts: [], events: collected.created });
+  const product = applied.data['soummam-nomenclature-v1'][0];
+  assert.equal(product.imageDataUrl, PNG_1X1);
+  assert.equal(product.approvedPrice, 130);
+  assert.equal(applied.conflicts.some((c) => c.type === 'product-image-blocked'), false);
+  // Removing the image in administration propagates as a plain catalogue update.
+  const removed = purchasingData();
+  removed['soummam-nomenclature-v1'][0] = { ...removed['soummam-nomenclature-v1'][0], approvedPrice: 130 };
+  const recollected = collectChanges({ post: 'purchasing', data: removed, state: collected.state, outbox: collected.outbox, conflicts: [], makeId });
+  const reapplied = applyEvents({ post: 'sales', data: applied.data, state: applied.state, conflicts: [], events: recollected.created });
+  assert.equal(reapplied.data['soummam-nomenclature-v1'][0].imageDataUrl, undefined);
+});
+
+test('catalogue image: invalid/external image stripped at collect, catalogue intact', () => {
+  for (const bad of ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', 'https://example.com/official.png', 'data:text/html;base64,PGh0bWw+']) {
+    const data = purchasingData();
+    data['soummam-nomenclature-v1'][0] = { ...data['soummam-nomenclature-v1'][0], approvedPrice: 130, imageDataUrl: bad, imageUrl: 'https://example.com/x.png' };
+    const collected = collectChanges({ post: 'purchasing', data, state: emptySyncState('dev-p'), outbox: [], conflicts: [], makeId });
+    const event = collected.created.find((e) => e.collection === 'soummam-nomenclature-v1');
+    assert.ok(event, 'product event still emitted');
+    assert.equal(event.record.imageDataUrl, undefined);
+    assert.equal(event.record.imageUrl, undefined);
+    assert.equal(event.record.approvedPrice, 130);
+    assert.ok(!JSON.stringify(collected.created).includes('example.com'));
+    assert.ok(collected.conflicts.some((c) => c.type === 'product-image-blocked'));
+    const applied = applyEvents({ post: 'sales', data: {}, state: emptySyncState('dev-s'), conflicts: [], events: collected.created });
+    assert.equal(applied.data['soummam-nomenclature-v1'][0].name, 'Lait 1L');
+    assert.equal(applied.data['soummam-nomenclature-v1'][0].imageDataUrl, undefined);
+  }
+});
+
+test('catalogue image: oversized image blocked on receipt without breaking catalogue', () => {
+  const huge = `data:image/png;base64,${'A'.repeat(2000000)}`;
+  const events = [
+    { id: 'evt-img-huge', protocol: 2, originPost: 'purchasing', seq: 1, at: '2026-12-12T00:00:00Z', type: 'record.upsert', collection: 'soummam-nomenclature-v1', recordId: 'p1', record: { id: 'p1', code: 'MILK1', name: 'Lait 1L', approvedPrice: 130, imageDataUrl: huge }, hash: 'sender-hash' },
+    { id: 'evt-img-good', protocol: 2, originPost: 'purchasing', seq: 2, at: '2026-12-12T00:00:00Z', type: 'record.upsert', collection: 'soummam-nomenclature-v1', recordId: 'p2', record: { id: 'p2', code: 'YOG1', name: 'Yaourt', approvedPrice: 60, imageDataUrl: PNG_1X1 }, hash: 'sender-hash-2' },
+  ];
+  const applied = applyEvents({ post: 'sales', data: {}, state: emptySyncState('dev-s'), conflicts: [], events });
+  assert.equal(applied.applied, 2);
+  assert.deepEqual(applied.rejectedIds, []);
+  const [yogurt, milk] = applied.data['soummam-nomenclature-v1'];
+  assert.equal(milk.code, 'MILK1');
+  assert.equal(milk.imageDataUrl, undefined);
+  assert.equal(milk.approvedPrice, 130);
+  assert.equal(yogurt.imageDataUrl, PNG_1X1);
+  assert.ok(applied.conflicts.some((c) => c.type === 'product-image-blocked' && c.recordId === 'p1'));
+  // A following legitimate price update applies cleanly (no false conflict).
+  const update = [{ id: 'evt-img-price', protocol: 2, originPost: 'purchasing', seq: 3, at: '2026-12-12T01:00:00Z', type: 'record.upsert', collection: 'soummam-nomenclature-v1', recordId: 'p1', record: { id: 'p1', code: 'MILK1', name: 'Lait 1L', approvedPrice: 140 }, hash: 'sender-hash-3' }];
+  const updated = applyEvents({ post: 'sales', data: applied.data, state: applied.state, conflicts: applied.conflicts, events: update });
+  assert.equal(updated.data['soummam-nomenclature-v1'].find((p) => p.id === 'p1').approvedPrice, 140);
+  assert.equal(updated.conflicts.some((c) => c.type === 'concurrent-edit'), false);
+});
+
+test('catalogue image: sales cannot modify the mirrored image', () => {
+  const data = purchasingData();
+  data['soummam-nomenclature-v1'][0] = { ...data['soummam-nomenclature-v1'][0], approvedPrice: 130, imageDataUrl: PNG_1X1 };
+  const collected = collectChanges({ post: 'purchasing', data, state: emptySyncState('dev-p'), outbox: [], conflicts: [], makeId });
+  const applied = applyEvents({ post: 'sales', data: {}, state: emptySyncState('dev-s'), conflicts: [], events: collected.created });
+  // Sales locally swaps the image: nothing is enqueued, a conflict is raised.
+  const tampered = { 'soummam-nomenclature-v1': applied.data['soummam-nomenclature-v1'].map((p) => ({ ...p, imageDataUrl: 'https://example.com/fake.png' })) };
+  const salesCollected = collectChanges({ post: 'sales', data: tampered, state: applied.state, outbox: [], conflicts: [], makeId });
+  assert.equal(salesCollected.created.length, 0);
+  assert.ok(salesCollected.conflicts.some((c) => c.type === 'mirror-edited'));
+  // A forged sales-origin catalogue upsert is rejected by ownership.
+  const forged = { id: 'evt-img-forged', protocol: 2, originPost: 'sales', seq: 9, at: '2026-12-12T00:00:00Z', type: 'record.upsert', collection: 'soummam-nomenclature-v1', recordId: 'p1', record: { id: 'p1', code: 'MILK1', name: 'Forged', imageDataUrl: PNG_1X1 }, hash: 'x' };
+  const adminApplied = applyEvents({ post: 'purchasing', data, state: emptySyncState('dev-p'), conflicts: [], events: [forged] });
+  assert.equal(adminApplied.data['soummam-nomenclature-v1'][0].name, 'Lait 1L');
+  assert.deepEqual(adminApplied.rejectedIds, ['evt-img-forged']);
+});

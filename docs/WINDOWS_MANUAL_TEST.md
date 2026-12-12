@@ -137,24 +137,28 @@ uniquement des données d'essai, jamais les données réelles du dépôt.
 - [ ] PC ventes : saisir IP + port + même code, **Tester la connexion**
       (succès), puis **Synchroniser maintenant**. Répéter avec un code
       faux : refus 401, aucune donnée échangée.
-- [ ] Créer un article + réceptionner deux lots (péremptions différentes)
-      côté achats, synchroniser : article et lots visibles côté ventes.
-- [ ] Émettre une facture de vente côté ventes, synchroniser : le lot qui
-      périme le premier (FEFO) diminue côté achats, mouvement de sync
-      présent, aucun lot périmé déduit.
-- [ ] Annuler la facture côté ventes, synchroniser : quantités revenues
-      exactement dans les lots d'origine.
-- [ ] Retour client côté ventes, synchroniser : lot de retour **en
-      quarantaine** côté achats, non vendable avant contrôle.
+- [ ] Créer un article avec photo locale + réceptionner deux lots
+      (péremptions différentes) côté achats, synchroniser : catalogue,
+      prix approuvé, photo et image de stock visibles côté ventes, sans
+      réservation.
+- [ ] Émettre une facture de vente côté ventes, synchroniser : import en
+      attente côté administration, aucun stock déduit avant confirmation
+      du responsable ; confirmer : politique FEFO/FIFO appliquée une fois,
+      aucun lot périmé déduit, reconfirmer sans double déduction.
+- [ ] Annuler/rejeter selon le flux documenté : aucun stock déduit pour un
+      import rejeté, historique conservé.
+- [ ] Retour client côté ventes, synchroniser puis confirmer côté
+      administration : lot de retour **en quarantaine**, non vendable
+      avant contrôle.
 - [ ] Couper le réseau/éteindre le PC achats, vendre côté ventes : les
       opérations restent « en attente » ; rétablir : synchronisation
       automatique, aucun doublon de facture ni double déduction.
 - [ ] Modifier le même article des deux côtés avant sync : conflit visible
       par le propriétaire dans le module Synchronisation, version du poste
       propriétaire conservée par défaut.
-- [ ] Vendre plus que le stock disponible : déduction partielle + conflit
-      « stock-shortage » chiffré ; réceptionner du stock, resynchroniser :
-      le solde se complète.
+- [ ] Vendre plus que le stock disponible puis confirmer : refus sans
+      déduction partielle, import toujours en attente ; réceptionner du
+      stock puis confirmer : déduction unique complète.
 - [ ] Sauvegarde chiffrée de chaque programme restaurée dans le même
       programme (OK) et tentée dans l'autre (refus explicite).
 - [ ] Redémarrer les deux PC : appairage conservé, sync automatique
@@ -190,3 +194,20 @@ Réserves et anomalies constatées :
 - [ ] Installer contains the native module unpacked
       (`resources/app.asar.unpacked/node_modules/better-sqlite3`) and the
       app starts without a native-module error on clean Windows x64.
+
+
+## Complete-remaining checks
+
+- [ ] Importer une vraie photo produit PNG/JPG/WebP grande et transparente
+      côté administration : aperçu, remplacement, suppression, arrivée en
+      lecture seule côté ventes ; SVG/HTML/lien externe refusés.
+- [ ] Exporter rapports administration et ventes en PDF et XLSX réels,
+      ouvrir dans Excel/LibreOffice, vérifier arabe RTL, montants et
+      absence de formules injectées.
+- [ ] Imprimer feuille de tournée, facture/BL et avoir en arabe puis en
+      français : aucune langue mélangée hors noms/codes/données.
+- [ ] Vérifier icônes distinctes, raccourcis bureau/menu Démarrer,
+      désinstallation sans suppression des données, puis réinstallation et
+      retrouvaille de la base SQLite de chaque programme.
+- [ ] Vérifier journaux d’échange et de sauvegarde : métadonnées seulement,
+      aucun code d’appairage, mot de passe ou contenu de sauvegarde.

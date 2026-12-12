@@ -333,6 +333,95 @@ function registerBackupIpc() {
   });
 }
 
+// ------------------------------------------------------- PDF reports ---
+// Real PDF export: the renderer builds a script-free, fully escaped
+// report document (src/lib/export.js buildReportHtml) and sends the
+// HTML here. This process re-checks the sender and the signed-in
+// session — report export is the 'export.sensitive' capability, which
+// only the owner role holds (src/lib/access.js) — validates the HTML
+// (size cap, no scripts/frames/forms/external resources), asks where
+// to save, then renders it in a hidden window with JavaScript disabled
+// and writes printToPDF output atomically. Success is audited here;
+// the renderer audits its browser print fallback itself.
+const MAX_PDF_HTML_CHARS = 2000000;
+let pdfExportInFlight = false;
+
+function registerExportIpc() {
+  ipcMain.handle('soummam:export-pdf', async (event, payload) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) {
+      return { ok: false, error: 'unknown-sender' };
+    }
+    if (sessionRole !== 'owner') return { ok: false, error: 'export-not-allowed' };
+    const html = payload?.html;
+    if (typeof html !== 'string' || !html.trimStart().toLowerCase().startsWith('<!doctype html')) {
+      return { ok: false, error: 'invalid-html' };
+    }
+    if (html.length > MAX_PDF_HTML_CHARS) return { ok: false, error: 'report-too-large' };
+    if (/<\s*(script|iframe|object|embed|form|base|link)\b/i.test(html)
+      || /javascript\s*:/i.test(html)
+      || /\son\w+\s*=/i.test(html)
+      || /(?:src|href)\s*=\s*["']\s*(?:https?:|file:|\/\/)/i.test(html)
+      || /http-equiv\s*=\s*["']?\s*refresh/i.test(html)) {
+      return { ok: false, error: 'unsafe-html' };
+    }
+    if (pdfExportInFlight) return { ok: false, error: 'export-in-progress' };
+
+    const reportKind = /^[a-z][a-z-]{0,39}$/.test(String(payload?.reportKind || ''))
+      ? String(payload.reportKind)
+      : 'report';
+    let defaultName = path.basename(String(payload?.fileName || 'soummam-rapport.pdf'))
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+      .slice(0, 120) || 'soummam-rapport.pdf';
+    if (!defaultName.toLowerCase().endsWith('.pdf')) defaultName += '.pdf';
+
+    const choice = await dialog.showSaveDialog(mainWindow, {
+      title: `Exporter le rapport PDF — ${POST_CONFIG.productName}`,
+      defaultPath: defaultName,
+      filters: [{ name: 'Document PDF', extensions: ['pdf'] }],
+    });
+    if (choice.canceled || !choice.filePath) return { ok: false, canceled: true };
+    const filePath = choice.filePath.toLowerCase().endsWith('.pdf')
+      ? choice.filePath
+      : `${choice.filePath}.pdf`;
+
+    pdfExportInFlight = true;
+    const printWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        javascript: false,
+        webSecurity: true,
+      },
+    });
+    try {
+      const dataUrl = `data:text/html;charset=utf-8;base64,${Buffer.from(html, 'utf8').toString('base64')}`;
+      await printWindow.loadURL(dataUrl);
+      const pdf = await printWindow.webContents.printToPDF({
+        landscape: payload?.orientation === 'landscape',
+        printBackground: true,
+        pageSize: 'A4',
+        preferCSSPageSize: true,
+        margins: { marginType: 'none' },
+      });
+      if (!pdf?.length) return { ok: false, error: 'pdf-generation-failed' };
+      await writeFileAtomic(filePath, pdf);
+      const fileName = path.basename(filePath);
+      await appendAuditInRenderer('export.sensitive', {
+        format: 'pdf', reportKind, fileName, bytes: pdf.length,
+      }, 'report');
+      return { ok: true, fileName, bytes: pdf.length };
+    } catch (error) {
+      console.error('[Soummam] PDF export failed:', error);
+      return { ok: false, error: 'pdf-generation-failed' };
+    } finally {
+      pdfExportInFlight = false;
+      if (!printWindow.isDestroyed()) printWindow.destroy();
+    }
+  });
+}
+
 // --------------------------------------------------------- LAN sync -----
 // Purchasing hosts the sync server, sales connects as client. Pairing code:
 // server stores only a scrypt hash; client stores it encrypted with
@@ -719,6 +808,7 @@ app.whenReady().then(() => {
     installMenu();
   });
   registerBackupIpc();
+  registerExportIpc();
   registerSyncIpc();
   startSyncServerIfNeeded();
   // Guard every window, including print windows opened by the renderer.

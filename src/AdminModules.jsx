@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import { BarChart3, CheckCircle2, Download, Printer, ShieldCheck, XCircle } from 'lucide-react';
-import { readData as read, readObject, writeData, writeMany } from './lib/data.js';
+import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FileText, Printer, ShieldCheck, XCircle } from 'lucide-react';
+import { readData as read, readObject, recordAudit, writeData, writeMany } from './lib/data.js';
+import { XLSX_MIME, buildCsv, buildReportHtml, buildXlsx, downloadBytes, downloadText, savePdfReport } from './lib/export.js';
 import { can } from './lib/access.js';
 import { EmptyState } from './components/ui.jsx';
 import { formatMoney, newId, todayAlgiers } from './lib/phase5.js';
 import {
   ADMIN_SETTINGS_KEY, DEFAULT_ADMIN_SETTINGS, EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY,
   PRICE_HISTORY_KEY, SUPPLIER_PAYMENTS_KEY, adminDashboard, adminReportRows,
-  confirmPendingImport, markDamaged, rejectPendingImport, rowsToCsv,
+  confirmPendingImport, markDamaged, rejectPendingImport,
   supplierStatement, transferStock, validateSupplierPayment,
 } from './lib/admin.js';
 
@@ -150,8 +151,11 @@ export function AdminOperations({ language = 'ar', actor }) {
 export function AdminReports({ language = 'ar', actor }) {
   const ar = language === 'ar'; const tx = (fr, a) => (ar ? a : fr);
   const [kind, setKind] = useState('purchases');
+  const [notice, setNotice] = useState('');
+  const [exporting, setExporting] = useState(false);
   const data = useMemo(loadAdminData, []);
   const rows = adminReportRows(kind, data);
+  const canExport = can(actor?.role, 'export.sensitive');
   const headers = {
     purchases: ['Facture', 'Date', 'Fournisseur', 'État', 'Total'],
     stock: ['Code', 'Produit', 'Disponible', 'Réservé en attente', 'Quarantaine', 'Avarié', 'Valeur'],
@@ -159,11 +163,62 @@ export function AdminReports({ language = 'ar', actor }) {
     suppliers: ['Fournisseur', 'Téléphone', 'Facturé', 'Payé', 'Retours', 'Solde'],
     'estimated-profit': ['Code', 'Produit', 'Quantité', 'Prix achat', 'Prix approuvé', 'Profit estimé'],
   }[kind];
+  const kindLabel = {
+    purchases: tx('Achats', 'المشتريات'), stock: 'Stock',
+    expiry: tx('Péremption', 'الصلاحية'), suppliers: tx('Fournisseurs', 'الموردون'),
+    'estimated-profit': tx('Profit estimé', 'الأرباح التقديرية'),
+  }[kind];
+  const title = `${tx('Rapport Administration & Stock', 'تقرير الإدارة والمخزون')} — ${kindLabel}`;
+  const auditExport = (format) => recordAudit({
+    action: 'export.sensitive', entity: 'admin-report',
+    details: { kind, format, rows: rows.length },
+  });
   const exportCsv = () => {
-    if (!can(actor?.role, 'export.sensitive')) return;
-    const blob = new Blob([rowsToCsv([headers, ...rows])], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob); const a = document.createElement('a');
-    a.href = url; a.download = `soummam-admin-${kind}-${todayAlgiers()}.csv`; a.click(); URL.revokeObjectURL(url);
+    if (!canExport) return;
+    auditExport('csv');
+    downloadText(`soummam-admin-${kind}-${todayAlgiers()}.csv`, buildCsv([headers, ...rows]), 'text/csv;charset=utf-8');
+  };
+  const exportXlsx = () => {
+    if (!canExport) return;
+    try {
+      const bytes = buildXlsx({ sheetName: kindLabel, title, headers, rows, rtl: ar });
+      auditExport('xlsx');
+      downloadBytes(`soummam-admin-${kind}-${todayAlgiers()}.xlsx`, bytes, XLSX_MIME);
+      setNotice(tx('Fichier Excel (.xlsx) exporté.', 'تم تصدير ملف Excel ‏(.xlsx).'));
+    } catch {
+      setNotice(tx('Échec de l’export Excel.', 'تعذر تصدير ملف Excel.'));
+    }
+  };
+  const exportPdf = async () => {
+    if (!canExport || exporting) return;
+    setExporting(true);
+    try {
+      const html = buildReportHtml({
+        title, language, generatedAt: todayAlgiers(), headers, rows,
+        subtitle: tx('Administration & Stock — données de ce poste uniquement.', 'الإدارة والمخزون — بيانات هذا الجهاز فقط.'),
+      });
+      const result = await savePdfReport({
+        html, reportKind: `admin-${kind}`,
+        fileName: `soummam-admin-${kind}-${todayAlgiers()}.pdf`,
+        orientation: headers.length > 6 ? 'landscape' : 'portrait',
+      });
+      if (result.ok) {
+        // Desktop PDF is audited in the main process; the browser
+        // print fallback is audited here.
+        if (result.method === 'print-fallback') auditExport('pdf-print');
+        setNotice(result.method === 'desktop-pdf'
+          ? tx(`PDF enregistré : ${result.fileName}`, `تم حفظ PDF: ${result.fileName}`)
+          : tx('Fenêtre d’impression ouverte : choisissez « Enregistrer au format PDF ».', 'فُتحت نافذة الطباعة: اختر «حفظ بتنسيق PDF».'));
+      } else if (!result.canceled) {
+        setNotice(result.error === 'export-not-allowed'
+          ? tx('Export réservé au propriétaire.', 'التصدير مخصص للمالك فقط.')
+          : tx('Échec de l’export PDF.', 'تعذر تصدير PDF.'));
+      }
+    } catch {
+      setNotice(tx('Échec de l’export PDF : rapport trop volumineux.', 'تعذر تصدير PDF: التقرير كبير جدًا.'));
+    } finally {
+      setExporting(false);
+    }
   };
   return <LanguageBoundary language={language}><div className="admin-wrap"><section className="purchase-panel">
     <div className="purchase-list-head"><h3>{tx('Rapports Administration & Stock', 'تقارير الإدارة والمخزون')}</h3><div>
@@ -172,9 +227,12 @@ export function AdminReports({ language = 'ar', actor }) {
         <option value="expiry">{tx('Péremption', 'الصلاحية')}</option><option value="suppliers">{tx('Fournisseurs', 'الموردون')}</option>
         <option value="estimated-profit">{tx('Profit estimé', 'الأرباح التقديرية')}</option>
       </select>
-      <button className="purchase-secondary" onClick={() => window.print()}><Printer size={14}/>PDF / {tx('Imprimer', 'طباعة')}</button>
-      {can(actor?.role, 'export.sensitive') && <button className="purchase-secondary" onClick={exportCsv}><Download size={14}/>Excel CSV</button>}
+      <button className="purchase-secondary" onClick={() => window.print()}><Printer size={14}/>{tx('Imprimer', 'طباعة')}</button>
+      {canExport && <button className="purchase-secondary" onClick={exportPdf} disabled={exporting}><FileText size={14}/>PDF</button>}
+      {canExport && <button className="purchase-secondary" onClick={exportXlsx}><FileSpreadsheet size={14}/>Excel XLSX</button>}
+      {canExport && <button className="purchase-secondary" onClick={exportCsv}><Download size={14}/>CSV</button>}
     </div></div>
+    {notice && <div className="purchase-notice">{notice}</div>}
     {!rows.length ? <EmptyState>{tx('Aucune donnée.', 'لا بيانات.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr>{headers.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>}
   </section></div></LanguageBoundary>;
 }

@@ -45,8 +45,8 @@ await builder.build({
       'node_modules/file-uri-to-path/**/*',
     ],
     asarUnpack: ['node_modules/better-sqlite3/**/*'],
-    win: { ...pkg.build.win, artifactName: config.artifactName },
-    nsis: { ...pkg.build.nsis, shortcutName: config.productName },
+    win: { ...pkg.build.win, artifactName: config.artifactName, icon: config.icon },
+    nsis: { ...pkg.build.nsis, shortcutName: config.productName, installerIcon: config.icon, uninstallerIcon: config.icon, installerHeaderIcon: config.icon, deleteAppDataOnUninstall: false },
   },
 });
 console.log(`Installer built for ${config.productName} in release/`);
