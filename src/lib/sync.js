@@ -1,58 +1,33 @@
 // LAN sync engine for the split Soummam programs.
 //
-// Ownership model (single writer per collection, mirror on the other post):
-// - purchasing owns products, suppliers, purchase invoices, stock lots,
-//   stock movements, stock counts and supplier returns; it sends them to
-//   sales so the sales poste sees current catalogue and availability.
-// - sales owns customers, orders, sales invoices, payments, credit notes,
-//   customer returns, drivers, vehicles, delivery routes and fiscal
-//   settings; it sends them to purchasing, plus explicit stock events for
-//   sold and returned quantities, which purchasing applies to its lots
-//   (FEFO allocation for sales; returned goods land in a quarantined lot
-//   pending inspection, never silently back into sellable stock).
-//
-// Every change becomes an outbox event with a unique id, origin post,
-// monotonic sequence and timestamp. Applying is idempotent: an event id is
-// applied at most once, replays after a disconnect are acknowledged without
-// duplicating records or stock deductions. A local edit to a collection
-// owned by the other post, or a record changed on both sides since the last
-// sync, is recorded as a conflict for the owner; the owning post's version
-// wins by default and nothing is resolved silently.
+// Exchange model (Administration & Stock <-> Sales & Distribution):
+// - administration owns the catalogue, approved prices and the stock
+//   snapshot; only those reach the sales device, for display and selling
+//   at approved prices. The snapshot is NOT a reservation.
+// - sales never mirrors its collections into the administration database.
+//   Sold/returned quantities and order/invoice reports arrive as pending
+//   imports; administration stock is deducted only when an administration
+//   manager explicitly confirms the pending import (lib/admin.js).
 //
 // This module is pure (data map in, data map out) so node:test covers the
 // whole engine; src/lib/sync-client.js binds it to localStorage and IPC.
-import { allocateLots } from './phase1.js';
+import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY } from './admin.js';
 import { todayAlgiers } from './phase5.js';
 
 export const SYNC_STATE_KEY = 'soummam-sync-state-v1';
 export const SYNC_OUTBOX_KEY = 'soummam-sync-outbox-v1';
 export const SYNC_CONFLICTS_KEY = 'soummam-sync-conflicts-v1';
-export const SYNC_PROTOCOL_VERSION = 1;
+export const SYNC_PROTOCOL_VERSION = 2;
 export const MAX_SYNC_EVENTS_PER_BATCH = 1000;
 export const MAX_SYNC_EVENT_BYTES = 1024 * 1024;
 
 export const COLLECTION_OWNER = {
   'soummam-nomenclature-v1': 'purchasing',
-  'soummam-suppliers-v1': 'purchasing',
-  'soummam-purchase-invoices-v1': 'purchasing',
   'soummam-stock-lots-v1': 'purchasing',
-  'soummam-stock-movements-v1': 'purchasing',
-  'soummam-stock-counts-v1': 'purchasing',
-  'soummam-supplier-returns-v1': 'purchasing',
-  'soummam-sales-customers-v1': 'sales',
-  'soummam-sales-orders-v1': 'sales',
-  'soummam-sales-invoices-v1': 'sales',
-  'soummam-sales-payments-v1': 'sales',
-  'soummam-sales-credit-notes-v1': 'sales',
-  'soummam-sales-returns-v1': 'sales',
-  'soummam-sales-drivers-v1': 'sales',
-  'soummam-sales-vehicles-v1': 'sales',
-  'soummam-delivery-routes-v1': 'sales',
-  'soummam-invoice-settings-v1': 'sales',
 };
 
-const OBJECT_COLLECTIONS = new Set(['soummam-invoice-settings-v1']);
-const EVENT_TYPES = new Set(['record.upsert', 'record.delete', 'stock.sale', 'stock.return']);
+const OBJECT_COLLECTIONS = new Set([]);
+const EVENT_TYPES = new Set(['record.upsert', 'record.delete', 'stock.sale', 'stock.return', 'exchange.report']);
 
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -227,18 +202,25 @@ export function collectChanges({ post, data, state, outbox = [], conflicts = [],
     const sources = [
       ['stock.sale', 'soummam-sales-invoices-v1'],
       ['stock.return', 'soummam-sales-returns-v1'],
+      ['exchange.report', 'soummam-sales-orders-v1'],
+      ['exchange.report', 'soummam-sales-invoices-v1'],
     ];
     for (const [type, key] of sources) {
       const records = recordMap(data, key);
-      const shadow = isPlainObject(nextState.stockShadow[type]) ? { ...nextState.stockShadow[type] } : {};
+      const shadowKey = `${type}:${key}`;
+      const shadow = isPlainObject(nextState.stockShadow[shadowKey]) ? { ...nextState.stockShadow[shadowKey] } : {};
       for (const [id, record] of records) {
         const desired = stockDesiredFrom(record);
-        const hash = hashRecord(desired);
+        const report = type === 'exchange.report'
+          ? { kind: key.includes('orders') ? 'order' : 'invoice', number: record.number || null, date: record.date || null, customerId: record.customerId || null, status: record.status || null, total: Number(record.total) || 0, lines: (record.lines || []).map((l) => ({ code: String(l.code || ''), quantity: Number(l.quantity) || 0, price: Number(l.price) || 0 })) }
+          : null;
+        const hash = hashRecord(report || desired);
         if (shadow[id] !== hash) {
           pushEvent({
             type, collection: key, recordId: id,
             sourceNumber: record.number || null,
             lines: Object.entries(desired).map(([code, quantity]) => ({ code, quantity })),
+            ...(report ? { report, total: report.total } : {}),
             baseHash: shadow[id] || null, hash,
           });
           shadow[id] = hash;
@@ -253,7 +235,7 @@ export function collectChanges({ post, data, state, outbox = [], conflicts = [],
           shadow[id] = hashRecord({});
         }
       }
-      nextState.stockShadow[type] = shadow;
+      nextState.stockShadow[shadowKey] = shadow;
     }
   }
 
@@ -274,10 +256,12 @@ export function validateSyncEvent(event) {
   if (typeof event.id !== 'string' || !event.id || event.id.length > 200) return 'bad-id';
   if (!Number.isInteger(event.seq) || event.seq < 1) return 'bad-seq';
   if (!EVENT_TYPES.has(event.type)) return 'bad-type';
-  if (!Object.prototype.hasOwnProperty.call(COLLECTION_OWNER, event.collection)) return 'bad-collection';
+  const allowedCollections = new Set([...Object.keys(COLLECTION_OWNER), 'soummam-sales-invoices-v1', 'soummam-sales-returns-v1', 'soummam-sales-orders-v1']);
+  if (!allowedCollections.has(event.collection)) return 'bad-collection';
   if (typeof event.recordId !== 'string' || !event.recordId || event.recordId.length > 200) return 'bad-record-id';
   if (event.type === 'record.upsert' && !isPlainObject(event.record)) return 'bad-record';
-  if (event.type.startsWith('stock.')) {
+  if (event.type === 'exchange.report' && !isPlainObject(event.report)) return 'bad-report';
+  if (event.type.startsWith('stock.') || event.type === 'exchange.report') {
     if (!Array.isArray(event.lines) || event.lines.length > 1000) return 'bad-lines';
     for (const line of event.lines) {
       if (!isPlainObject(line) || typeof line.code !== 'string' || !line.code
@@ -297,152 +281,49 @@ function round2(value) {
 }
 
 /**
- * Reconcile one stock source (sale or return) to its desired quantities.
- * Sales allocate FEFO and release allocations when quantities shrink or the
- * document is cancelled; shortages are recorded, never invented. Returns
- * land in a quarantined lot pending inspection.
+ * Record a sales document as a pending import in administration.
+ * No stock is deducted here: confirmation is an explicit administration
+ * action (confirmPendingImport in lib/admin.js). Replays and revisions
+ * deduplicate by source; a changed revision of a confirmed import becomes
+ * a new pending revision instead of silently changing confirmed stock.
  */
-function reconcileStockSource({ data, state, conflicts, event, today }) {
-  const lotsKey = 'soummam-stock-lots-v1';
-  const movementsKey = 'soummam-stock-movements-v1';
-  let lots = Array.isArray(data[lotsKey]) ? data[lotsKey].map((l) => ({ ...l })) : [];
-  let movements = Array.isArray(data[movementsKey]) ? [...data[movementsKey]] : [];
-  const ledgerKey = `${event.type}:${event.recordId}`;
-  const ledger = isPlainObject(state.stockLedger[ledgerKey])
-    ? state.stockLedger[ledgerKey]
-    : { allocations: {}, shortage: {} };
-  const desired = {};
-  for (const line of event.lines || []) {
-    desired[line.code] = round2((desired[line.code] || 0) + Number(line.quantity || 0));
+function recordPendingImport({ data, conflicts, event }) {
+  const pending = Array.isArray(data[PENDING_IMPORTS_KEY]) ? [...data[PENDING_IMPORTS_KEY]] : [];
+  const log = Array.isArray(data[EXCHANGE_LOG_KEY]) ? [...data[EXCHANGE_LOG_KEY]] : [];
+  const sourceKey = `${event.type}:${event.collection}:${event.recordId}`;
+  const existingIndex = pending.findIndex((i) => i.sourceKey === sourceKey && i.status === 'pending');
+  const confirmedSame = pending.some((i) => i.sourceKey === sourceKey && i.status === 'confirmed' && i.sourceHash === event.hash);
+  if (!confirmedSame) {
+    const item = {
+      id: existingIndex >= 0 ? pending[existingIndex].id : `pending-${event.id}`,
+      kind: event.type,
+      sourceKey,
+      sourceCollection: event.collection,
+      sourceRecordId: event.recordId,
+      sourceNumber: event.sourceNumber || event.report?.number || null,
+      sourceHash: event.hash,
+      lines: event.lines || [],
+      report: event.report || null,
+      total: Number(event.total ?? event.report?.total) || 0,
+      status: 'pending',
+      receivedAt: event.at,
+      sourceEventId: event.id,
+      protocol: event.protocol,
+    };
+    if (existingIndex >= 0) pending[existingIndex] = { ...pending[existingIndex], ...item, id: pending[existingIndex].id };
+    else pending.unshift(item);
   }
-  const codes = new Set([...Object.keys(desired), ...Object.keys(ledger.allocations || {})]);
-  for (const code of codes) {
-    const want = desired[code] || 0;
-    const allocations = Array.isArray(ledger.allocations?.[code]) ? [...ledger.allocations[code]] : [];
-    const allocated = round2(allocations.reduce((s, a) => s + Number(a.quantity || 0), 0));
-    if (event.type === 'stock.return') {
-      const lotId = `sync-return-${event.recordId}-${code}`;
-      const existing = lots.find((l) => String(l.id) === lotId);
-      if (want > 0) {
-        const returnLot = {
-          ...(existing || {}),
-          id: lotId, code, lot: `RETOUR ${event.sourceNumber || event.recordId}`,
-          expiry: existing?.expiry || '', receivedAt: existing?.receivedAt || event.at,
-          remaining: want, quarantined: true, syncReturn: true,
-          sourceReturnId: event.recordId,
-        };
-        lots = existing ? lots.map((l) => (String(l.id) === lotId ? returnLot : l)) : [returnLot, ...lots];
-      } else if (existing) {
-        lots = lots.map((l) => (String(l.id) === lotId ? { ...l, remaining: 0 } : l));
-      }
-      ledger.allocations[code] = want > 0 ? [{ lotId, quantity: want }] : [];
-      continue;
-    }
-    if (want > allocated) {
-      const need = round2(want - allocated);
-      const result = allocateLots(lots.filter((l) => !l.quarantined), {
-        code, quantity: need, policy: 'FEFO', today,
-      });
-      if (result.ok) {
-        const taken = new Map(result.allocations.map((a) => [String(a.lotId), a.quantity]));
-        lots = lots.map((lot) => (taken.has(String(lot.id))
-          ? { ...lot, remaining: round2(Number(lot.remaining || 0) - taken.get(String(lot.id))) }
-          : lot));
-        for (const allocation of result.allocations) {
-          const found = allocations.find((a) => String(a.lotId) === String(allocation.lotId));
-          if (found) found.quantity = round2(found.quantity + allocation.quantity);
-          else allocations.push({ lotId: allocation.lotId, quantity: allocation.quantity });
-        }
-        delete ledger.shortage[code];
-      } else {
-        // Allocate what exists; record the shortage for the owner and keep
-        // the desired quantity so a later receipt can complete it.
-        const available = result.available;
-        if (available > 0) {
-          const partial = allocateLots(lots.filter((l) => !l.quarantined), {
-            code, quantity: available, policy: 'FEFO', today,
-          });
-          if (partial.ok) {
-            const taken = new Map(partial.allocations.map((a) => [String(a.lotId), a.quantity]));
-            lots = lots.map((lot) => (taken.has(String(lot.id))
-              ? { ...lot, remaining: round2(Number(lot.remaining || 0) - taken.get(String(lot.id))) }
-              : lot));
-            for (const allocation of partial.allocations) {
-              const found = allocations.find((a) => String(a.lotId) === String(allocation.lotId));
-              if (found) found.quantity = round2(found.quantity + allocation.quantity);
-              else allocations.push({ lotId: allocation.lotId, quantity: allocation.quantity });
-            }
-          }
-        }
-        ledger.shortage[code] = round2(want - round2(allocations.reduce((s, a) => s + a.quantity, 0)));
-        conflicts = addConflict(conflicts, {
-          type: 'stock-shortage', collection: event.collection, recordId: event.recordId,
-          at: event.at, localHash: code, remoteHash: String(ledger.shortage[code]),
-          ownerPost: 'purchasing', resolution: 'owner-review',
-          details: { code, shortage: ledger.shortage[code], sourceNumber: event.sourceNumber },
-        });
-      }
-    } else if (want < allocated) {
-      let release = round2(allocated - want);
-      for (let i = allocations.length - 1; i >= 0 && release > 0; i -= 1) {
-        const giveBack = Math.min(allocations[i].quantity, release);
-        allocations[i].quantity = round2(allocations[i].quantity - giveBack);
-        release = round2(release - giveBack);
-        lots = lots.map((lot) => (String(lot.id) === String(allocations[i].lotId)
-          ? { ...lot, remaining: round2(Number(lot.remaining || 0) + giveBack) }
-          : lot));
-      }
-      delete ledger.shortage[code];
-    }
-    ledger.allocations[code] = allocations.filter((a) => a.quantity > 0);
+  if (!log.some((entry) => entry.eventId === event.id)) {
+    log.unshift({ id: `exchange-${event.id}`, eventId: event.id, direction: 'sales-to-admin', type: event.type, collection: event.collection, recordId: event.recordId, sourceNumber: event.sourceNumber || null, protocol: event.protocol, at: event.at, result: confirmedSame ? 'duplicate-confirmed' : 'pending-import' });
   }
-  ledger.desired = desired;
-  ledger.sourceNumber = event.sourceNumber || ledger.sourceNumber || null;
-  state.stockLedger[ledgerKey] = ledger;
-  const movementId = `sync-movement-${event.id}`;
-  if (!movements.some((m) => String(m.id) === movementId)) {
-    movements = [{
-      id: movementId,
-      type: event.type === 'stock.sale' ? 'SORTIE_VENTE_SYNC' : 'RETOUR_CLIENT_SYNC',
-      code: 'MULTI',
-      name: event.type === 'stock.sale'
-        ? `Sortie vente synchronisée ${event.sourceNumber || event.recordId}`
-        : `Retour client synchronisé (à contrôler) ${event.sourceNumber || event.recordId}`,
-      quantity: round2(Object.values(desired).reduce((s, q) => s + q, 0)),
-      document: event.sourceNumber || event.recordId,
-      date: String(event.at || '').slice(0, 10),
-      createdAt: event.at,
-      createdBy: 'sync',
-      syncEventId: event.id,
-    }, ...movements];
-  }
-  data[lotsKey] = lots;
-  data[movementsKey] = movements;
+  data[PENDING_IMPORTS_KEY] = pending;
+  data[EXCHANGE_LOG_KEY] = log.slice(0, 2000);
   return conflicts;
 }
 
-/** Retry recorded shortages after new stock arrives. */
-export function retryStockShortages({ data, state, conflicts = [], now, today }) {
-  const nextData = { ...data };
-  const nextState = normalizeState(state);
-  let nextConflicts = [...conflicts];
-  for (const [ledgerKey, ledger] of Object.entries(nextState.stockLedger)) {
-    if (!ledgerKey.startsWith('stock.sale:')) continue;
-    if (!ledger?.shortage || !Object.values(ledger.shortage).some((q) => q > 0)) continue;
-    const recordId = ledgerKey.slice('stock.sale:'.length);
-    nextConflicts = reconcileStockSource({
-      data: nextData, state: nextState, conflicts: nextConflicts,
-      event: {
-        id: `retry-${recordId}-${hashRecord(ledger.desired || {})}`,
-        type: 'stock.sale', collection: 'soummam-sales-invoices-v1', recordId,
-        sourceNumber: ledger.sourceNumber || null,
-        lines: Object.entries(ledger.desired || {}).map(([code, quantity]) => ({ code, quantity })),
-        at: now || new Date().toISOString(),
-      },
-      today: today || todayAlgiers(),
-    });
-  }
-  return { data: nextData, state: nextState, conflicts: nextConflicts };
+/** Kept for compatibility: shortages no longer auto-deduct; confirmation does. */
+export function retryStockShortages({ data, state, conflicts = [] }) {
+  return { data: { ...data }, state: normalizeState(state), conflicts: [...conflicts] };
 }
 
 /**
@@ -471,7 +352,7 @@ export function applyEvents({ post, data, state, conflicts = [], events = [], no
       continue;
     }
     const owner = COLLECTION_OWNER[event.collection];
-    const ownershipOk = event.type.startsWith('stock.')
+    const ownershipOk = (event.type.startsWith('stock.') || event.type === 'exchange.report')
       ? event.originPost === 'sales' && post === 'purchasing'
       : event.originPost === owner && event.originPost !== post;
     if (!ownershipOk) {
@@ -487,11 +368,8 @@ export function applyEvents({ post, data, state, conflicts = [], events = [], no
       continue;
     }
 
-    if (event.type.startsWith('stock.')) {
-      nextConflicts = reconcileStockSource({
-        data: nextData, state: nextState, conflicts: nextConflicts,
-        event, today: today || todayAlgiers(),
-      });
+    if (event.type.startsWith('stock.') || event.type === 'exchange.report') {
+      nextConflicts = recordPendingImport({ data: nextData, conflicts: nextConflicts, event });
     } else {
       const key = event.collection;
       const shadow = isPlainObject(nextState.shadow[key]) ? { ...nextState.shadow[key] } : {};

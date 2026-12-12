@@ -9,14 +9,15 @@ import {
   pendingEvents, retryStockShortages,
 } from './sync.js';
 import { newId } from './phase5.js';
+import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY } from './admin.js';
 
-const DATA_KEYS = Object.keys(COLLECTION_OWNER);
+const DATA_KEYS = [...Object.keys(COLLECTION_OWNER), 'soummam-sales-invoices-v1', 'soummam-sales-returns-v1', 'soummam-sales-orders-v1', PENDING_IMPORTS_KEY, EXCHANGE_LOG_KEY];
 let running = null;
 
 function loadBundle() {
   const data = {};
   for (const key of DATA_KEYS) {
-    data[key] = readData(key, key === 'soummam-invoice-settings-v1' ? {} : []);
+    data[key] = readData(key, []);
   }
   const state = readData(SYNC_STATE_KEY, emptySyncState());
   if (!state.deviceId) state.deviceId = newId('device-');

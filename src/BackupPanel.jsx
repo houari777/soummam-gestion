@@ -3,7 +3,9 @@ import {
   AlertTriangle, Archive, Download, HardDriveDownload, KeyRound,
   ShieldCheck, Upload,
 } from 'lucide-react';
-import { getScopedStorage, readData as read, recordAudit } from './lib/data.js';
+import { getScopedStorage, readData as read, recordAudit, writeData } from './lib/data.js';
+import { BACKUP_LOG_KEY } from './lib/admin.js';
+import { newId } from './lib/phase5.js';
 import { getPostConfig } from './lib/post.js';
 import { AUDIT_KEY } from './lib/access.js';
 import { buildAuditEntry } from './lib/phase3.js';
@@ -44,6 +46,8 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
   const exportPasswordRef = useRef(null);
   const restorePasswordRef = useRef(null);
   const archiveCount = read(AUDIT_ARCHIVE_KEY, []).length;
+  const [backupLog, setBackupLog] = useState(() => read(BACKUP_LOG_KEY, []));
+  const appendBackupLog = (entry) => { const next=[{id:newId('backup-log-'),at:new Date().toISOString(),actorUsername:actor?.username,...entry},...read(BACKUP_LOG_KEY,[])].slice(0,500); if(writeData(BACKUP_LOG_KEY,next)) setBackupLog(next); };
   const auditCount = read(AUDIT_KEY, []).length;
 
   const refreshStatus = useCallback(async () => {
@@ -88,6 +92,7 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       });
       if (result?.canceled) return;
       if (!result?.ok) throw new Error(result?.error || 'save-failed');
+      appendBackupLog({action:'exported',fileName:result.fileName,encrypted:true});
       recordAudit({
         action: 'backup.exported', entity: 'backup',
         details: {
@@ -143,8 +148,10 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
       // Legacy unified backups ('Soummam Gestion') stay restorable: their
       // keys migrate into this post's namespace.
       const backupApp = payload.application || pendingRestore.envelope?.application;
-      const knownApps = ['Soummam Achats & Stock', 'Soummam Ventes & Distribution'];
-      if (knownApps.includes(backupApp) && backupApp !== getPostConfig().productName) {
+      const knownApps = ['Soummam Achats & Stock', 'Soummam Ventes & Distribution', 'SOUMMAM GESTION — ADMINISTRATION & STOCK', 'SOUMMAM GESTION — SALES & DISTRIBUTION'];
+      const legacyNames = {'Soummam Achats & Stock':'SOUMMAM GESTION — ADMINISTRATION & STOCK','Soummam Ventes & Distribution':'SOUMMAM GESTION — SALES & DISTRIBUTION'};
+      const normalizedBackupApp = legacyNames[backupApp] || backupApp;
+      if (knownApps.includes(backupApp) && normalizedBackupApp !== getPostConfig().productName) {
         throw new Error(tx(
           `Sauvegarde de ${backupApp} : restaurez-la dans ce programme-là, pas ici.`,
           `نسخة من ${backupApp}: استعدها في ذلك البرنامج، لا هنا.`,
@@ -187,6 +194,8 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
         entry,
         Array.isArray(restoredArchive) ? restoredArchive : [],
       );
+      let restoredBackupLog=[]; try{restoredBackupLog=JSON.parse(restoredData[BACKUP_LOG_KEY]||'[]')}catch{restoredBackupLog=[]}
+      restoredData[BACKUP_LOG_KEY]=JSON.stringify([{id:newId('backup-log-'),at:new Date().toISOString(),action:'restored',fileName:pendingRestore.fileName,actorUsername:actor?.username},...(Array.isArray(restoredBackupLog)?restoredBackupLog:[])].slice(0,500));
       restoredData[AUDIT_KEY] = JSON.stringify(archived.entries);
       if (archived.archived > 0) restoredData[AUDIT_ARCHIVE_KEY] = JSON.stringify(archived.archive);
 
@@ -354,6 +363,8 @@ export default function BackupPanel({ language = 'ar', actor, requestedAction })
             `سجل التدقيق: ${auditCount} قيدًا نشطًا (الحد ${AUDIT_ACTIVE_LIMIT}) و${archiveCount} مؤرشفًا. الأرشيف مشمول في كل نسخة احتياطية؛ صدّره أو امسحه صراحة من سجل التدقيق.`,
           )}
         </p>
+        <h4>{tx('Journal sauvegarde / restauration','سجل النسخ والاستعادة')}</h4>
+        {!backupLog.length?<p>{tx('Aucune opération enregistrée.','لا عمليات مسجلة بعد.')}</p>:backupLog.map((entry)=><p key={entry.id}>{String(entry.at).slice(0,16).replace('T',' ')} · {entry.action} · {entry.fileName||''} · {entry.actorUsername||'—'}</p>)}
       </section>
     </div>
   );

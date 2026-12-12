@@ -124,7 +124,7 @@ uniquement des données d'essai, jamais les données réelles du dépôt.
 
 ## 11. Deux programmes séparés + synchronisation LAN (deux PC)
 
-- [ ] Installer **Soummam Achats & Stock** sur le PC achats et **Soummam
+- [ ] Installer **SOUMMAM GESTION — ADMINISTRATION & STOCK** sur le PC achats et **Soummam
       Ventes & Distribution** sur le PC ventes, même réseau local privé.
       Vérifier raccourcis, noms et dossiers `%APPDATA%` distincts, et
       qu'aucun programme ne montre les modules de l'autre poste.

@@ -1,8 +1,8 @@
 // Split-application identity (feature/split-lan-sync).
 //
 // One codebase builds two separate Windows programs:
-//   purchasing -> "Soummam Achats & Stock"
-//   sales      -> "Soummam Ventes & Distribution"
+//   purchasing -> "SOUMMAM GESTION — ADMINISTRATION & STOCK"
+//   sales      -> "SOUMMAM GESTION — SALES & DISTRIBUTION"
 // Each build has its own appId/product name (electron-builder, see
 // scripts/dist-post.mjs), its own Electron userData directory, and its own
 // SQLite database file (electron/sqlite-store.js). The scoped localStorage
@@ -15,24 +15,24 @@ export const POSTS = {
     workspace: 'achats',
     role: 'purchases',
     appId: 'dz.houari.soummam.achats-stock',
-    productName: 'Soummam Achats & Stock',
-    artifactName: 'Soummam-Achats-Stock-Setup-${version}.${ext}',
+    productName: 'SOUMMAM GESTION — ADMINISTRATION & STOCK',
+    artifactName: 'Soummam-Administration-Setup.${ext}',
     userDataDir: 'Soummam Achats & Stock',
     storagePrefix: 'soummam-purchasing-',
     syncRole: 'server',
-    label: { fr: 'Achats & Stock', ar: 'المشتريات والمخزون' },
+    label: { fr: 'Administration & Stock', ar: 'الإدارة والمخزون' },
   },
   sales: {
     id: 'sales',
     workspace: 'ventes',
     role: 'sales',
     appId: 'dz.houari.soummam.ventes-distribution',
-    productName: 'Soummam Ventes & Distribution',
-    artifactName: 'Soummam-Ventes-Distribution-Setup-${version}.${ext}',
+    productName: 'SOUMMAM GESTION — SALES & DISTRIBUTION',
+    artifactName: 'Soummam-Ventes-Setup.${ext}',
     userDataDir: 'Soummam Ventes & Distribution',
     storagePrefix: 'soummam-sales-',
     syncRole: 'client',
-    label: { fr: 'Ventes & Distribution', ar: 'المبيعات والتوزيع' },
+    label: { fr: 'Sales & Distribution', ar: 'المبيعات والتوزيع' },
   },
 };
 

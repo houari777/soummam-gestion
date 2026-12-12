@@ -4,9 +4,9 @@
 
 | | الشراء والمخزون | المبيعات والتوزيع |
 |---|---|---|
-| الاسم | Soummam Achats & Stock | Soummam Ventes & Distribution |
+| الاسم | SOUMMAM GESTION — ADMINISTRATION & STOCK | SOUMMAM GESTION — SALES & DISTRIBUTION |
 | معرّف التطبيق | `dz.houari.soummam.achats-stock` | `dz.houari.soummam.ventes-distribution` |
-| مجلد البيانات | `%APPDATA%/Soummam Achats & Stock` | `%APPDATA%/Soummam Ventes & Distribution` |
+| مجلد البيانات | `%APPDATA%/SOUMMAM GESTION — ADMINISTRATION & STOCK` | `%APPDATA%/SOUMMAM GESTION — SALES & DISTRIBUTION` |
 | ملف القاعدة | `soummam-purchasing.sqlite` | `soummam-sales.sqlite` |
 | دور المزامنة | خادم (افتراضيًا) | عميل |
 | الوحدات | منصب الشراء فقط + مالك/مشاهد | منصب البيع فقط + مالك/مشاهد |
@@ -55,7 +55,7 @@ Windows والنسخ المشفرة خارج الجهاز تبقى ضرورية.
 
 ## الإعداد خطوة بخطوة
 
-1. ثبّت **Soummam Achats & Stock** على جهاز الشراء و**Soummam Ventes &
+1. ثبّت **SOUMMAM GESTION — ADMINISTRATION & STOCK** على جهاز الشراء و**Soummam Ventes &
    Distribution** على جهاز البيع، على نفس الشبكة المحلية الموثوقة.
 2. الأفضل: امنح جهاز الشراء عنوان IP ثابتًا من إعدادات الراوتر
    (DHCP reservation) حتى لا يتغير عنوانه.
@@ -95,11 +95,16 @@ npm ci
 npm test
 npm run build:purchasing   # dist-purchasing/
 npm run build:sales        # dist-sales/
-npm run dist:win:purchasing  # مثبّت Soummam Achats & Stock
-npm run dist:win:sales       # مثبّت Soummam Ventes & Distribution
+npm run dist:admin  # Soummam-Administration-Setup.exe
+npm run dist:sales  # Soummam-Ventes-Setup.exe
 npm run dist:win             # المثبّتان معًا
 ```
 
 المثبّتان غير موقّعين رقميًا بعد؛ قد يحذر SmartScreen حتى تتوفر شهادة
 توقيع. اختبر سيناريو الجهازين في `docs/WINDOWS_MANUAL_TEST.md` قبل أي
 اعتماد حقيقي.
+
+
+## بروتوكول التبادل v2 (قرار موثق)
+
+الإدارة ترسل فقط الكتالوج والأسعار المعتمدة وصورة مخزون للعرض. صورة المخزون ليست حجزًا. المبيعات لا تماثل زبائنها وفواتيرها ومدفوعاتها وتحليلات WhatsApp داخل قاعدة الإدارة؛ البيع والمرتجع والتقرير/الطلبية يصلون كاستيرادات معلّقة بسجل تبادل وتحقق إصدار وتكرار. لا خصم من مخزون الإدارة إلا بتأكيد مسؤول الإدارة، وعند النقص يبقى المعلّق دون خصم. انقطاع الشبكة يبقي الأحداث في قائمة الانتظار للاستئناف.

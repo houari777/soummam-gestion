@@ -4,10 +4,10 @@ Application de gestion commerciale pour une activité de vente et distribution d
 
 ## Deux programmes séparés, synchronisés en réseau local
 
-- **Soummam Achats & Stock** (programme séparé, serveur de sync) :
+- **SOUMMAM GESTION — ADMINISTRATION & STOCK** (programme séparé, serveur de sync) :
   nomenclature, fournisseurs, factures, réceptions, lots, mouvements et
   inventaires.
-- **Soummam Ventes & Distribution** (programme séparé, client de sync) :
+- **SOUMMAM GESTION — SALES & DISTRIBUTION** (programme séparé, client de sync) :
   clients, commandes, préparation, véhicules, tournées, BL, factures,
   encaissements, retours, WhatsApp et surveillance.
 
@@ -202,3 +202,11 @@ postes.
 - Les textes critiques (connexion, sauvegardes, annulations, alertes)
   sont traduits par clés explicites (`src/lib/i18n.js`) ; les données
   saisies par l'utilisateur ne sont jamais traduites.
+
+
+## Administration & Stock / Sales & Distribution
+
+- `npm run build:admin` / `npm run dist:admin` — **SOUMMAM GESTION — ADMINISTRATION & STOCK**, installer `Soummam-Administration-Setup.exe`.
+- `npm run build:sales` / `npm run dist:sales` — **SOUMMAM GESTION — SALES & DISTRIBUTION**, installer `Soummam-Ventes-Setup.exe`.
+- Exchange protocol v2: administration sends only catalogue, approved prices and a display stock snapshot. Sales documents arrive in administration as pending imports; stock is deducted only after explicit administration confirmation. The displayed stock is not a reservation.
+- Gap matrices and joint verification: `docs/ADMIN_STOCK_PROMPT_REVIEW_AR.md`, `docs/SALES_DISTRIBUTION_PROMPT_REVIEW_AR.md`, `docs/SOUMMAM_JOINT_VERIFICATION_AR.md`.

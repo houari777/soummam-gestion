@@ -62,6 +62,17 @@ export const COLLECTION_TABLES = {
   'soummam-audit-archive-v1': 'audit_archive',
   'soummam-sync-outbox-v1': 'sync_outbox',
   'soummam-sync-conflicts-v1': 'sync_conflicts',
+  'soummam-price-history-v1': 'price_history',
+  'soummam-supplier-payments-v1': 'supplier_payments',
+  'soummam-admin-pending-imports-v1': 'admin_pending_imports',
+  'soummam-exchange-log-v1': 'exchange_log',
+  'soummam-backup-log-v1': 'backup_log',
+  'soummam-receipt-vouchers-v1': 'receipt_vouchers',
+  'soummam-cash-sessions-v1': 'cash_sessions',
+  'soummam-cash-expenses-v1': 'cash_expenses',
+  'soummam-vehicle-changes-v1': 'vehicle_changes',
+  'soummam-whatsapp-analyses-v1': 'whatsapp_analyses',
+  'soummam-activity-log-v1': 'activity_log',
 };
 
 // Object-shaped keys stored in the settings table as JSON.
@@ -70,6 +81,7 @@ export const OBJECT_SETTING_KEYS = new Set([
   'soummam-surveillance-config-v1',
   'soummam-sync-state-v1',
   'soummam-split-migration-v1',
+  'soummam-admin-settings-v1',
 ]);
 
 // Plain-string preferences, also in settings (never localStorage).

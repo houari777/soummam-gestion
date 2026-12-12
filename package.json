@@ -13,7 +13,10 @@
     "build:purchasing": "node scripts/build-post.mjs purchasing",
     "build:sales": "node scripts/build-post.mjs sales",
     "dist:win:purchasing": "node scripts/dist-post.mjs purchasing",
-    "dist:win:sales": "node scripts/dist-post.mjs sales"
+    "dist:win:sales": "node scripts/dist-post.mjs sales",
+    "build:admin": "node scripts/build-post.mjs purchasing",
+    "dist:admin": "node scripts/dist-post.mjs purchasing",
+    "dist:sales": "node scripts/dist-post.mjs sales"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",

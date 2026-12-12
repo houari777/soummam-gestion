@@ -80,6 +80,18 @@ export const KEY_CAPABILITY = {
   'soummam-sync-outbox-v1': 'sync.admin',
   'soummam-sync-conflicts-v1': 'sync.admin',
   'soummam-split-migration-v1': 'sync.admin',
+  'soummam-admin-settings-v1': 'purchases.write',
+  'soummam-price-history-v1': 'purchases.write',
+  'soummam-supplier-payments-v1': 'purchases.write',
+  'soummam-admin-pending-imports-v1': 'purchases.write',
+  'soummam-exchange-log-v1': 'purchases.write',
+  'soummam-backup-log-v1': 'backup.restore',
+  'soummam-receipt-vouchers-v1': 'sales.write',
+  'soummam-cash-sessions-v1': 'sales.write',
+  'soummam-cash-expenses-v1': 'sales.write',
+  'soummam-vehicle-changes-v1': 'sales.write',
+  'soummam-whatsapp-analyses-v1': 'sales.write',
+  'soummam-activity-log-v1': 'sales.write',
 };
 
 export const USERS_KEY = 'soummam-users-v1';

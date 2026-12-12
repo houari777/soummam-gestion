@@ -9,6 +9,7 @@ import {
   applyEvents, collectChanges, emptySyncState, eventsAfter, markAcked,
   pendingEvents, validateSyncEvent,
 } from '../src/lib/sync.js';
+import { confirmPendingImport, PENDING_IMPORTS_KEY } from '../src/lib/admin.js';
 import {
   createSyncServer, hashPairingCode, isPrivateIpv4, listenOnLan,
   syncRequest, verifyPairingCode,
@@ -101,7 +102,7 @@ test('collect emits only owned changes, then nothing when unchanged', () => {
   const first = collectChanges({
     post: 'purchasing', data, state: emptySyncState('dev-p'), outbox: [], conflicts: [], makeId,
   });
-  assert.ok(first.created.length >= 4);
+  assert.equal(first.created.length, 3); // catalogue + 2 stock-snapshot lots only
   assert.ok(first.created.every((e) => e.originPost === 'purchasing'));
   assert.ok(first.created.every((e) => !e.collection.startsWith('soummam-sales')));
   const seqs = first.created.map((e) => e.seq);
@@ -132,83 +133,54 @@ test('apply is idempotent: replayed batch duplicates nothing', () => {
   assert.equal(twice.data['soummam-stock-lots-v1'].length, 2);
 });
 
-test('sales invoice stock event deducts FEFO once, cancellation releases', () => {
-  const sales = collectChanges({
-    post: 'sales', data: salesData(), state: emptySyncState('dev-s'),
-    outbox: [], conflicts: [], makeId,
-  });
-  const stockEvent = sales.created.find((e) => e.type === 'stock.sale');
-  assert.ok(stockEvent);
-  const applied = applyEvents({
-    post: 'purchasing', data: purchasingData(), state: emptySyncState('dev-p'),
-    conflicts: [], events: sales.created, today: '2026-12-11',
-  });
-  const lots = Object.fromEntries(applied.data['soummam-stock-lots-v1'].map((l) => [l.id, l.remaining]));
-  assert.equal(lots['lot-a'], 5); // earliest expiry first: 10 - 5
-  assert.equal(lots['lot-b'], 10);
-  // Replay does not deduct again.
-  const replay = applyEvents({
-    post: 'purchasing', data: applied.data, state: applied.state,
-    conflicts: applied.conflicts, events: sales.created, today: '2026-12-11',
-  });
-  assert.equal(replay.data['soummam-stock-lots-v1'].find((l) => l.id === 'lot-a').remaining, 5);
-  // Cancelling the invoice emits a zero-quantity stock event that releases.
-  const cancelled = salesData();
-  cancelled['soummam-sales-invoices-v1'][0] = {
-    ...cancelled['soummam-sales-invoices-v1'][0], status: 'Annulée', cancelledAt: '2026-12-12T00:00:00Z',
-  };
-  const recollected = collectChanges({
-    post: 'sales', data: cancelled, state: sales.state, outbox: sales.outbox, conflicts: [], makeId,
-  });
-  const release = recollected.created.filter((e) => e.type === 'stock.sale');
-  assert.equal(release.length, 1);
-  assert.deepEqual(release[0].lines, []);
-  const released = applyEvents({
-    post: 'purchasing', data: applied.data, state: applied.state,
-    conflicts: [], events: release, today: '2026-12-12',
-  });
-  assert.equal(released.data['soummam-stock-lots-v1'].find((l) => l.id === 'lot-a').remaining, 10);
+test('sales invoice becomes pending import, deducts only after admin confirmation once', () => {
+  const sales = collectChanges({ post: 'sales', data: salesData(), state: emptySyncState('dev-s'), outbox: [], conflicts: [], makeId });
+  assert.ok(sales.created.some((e) => e.type === 'stock.sale'));
+  assert.ok(sales.created.some((e) => e.type === 'exchange.report'));
+  assert.ok(!sales.created.some((e) => e.collection === 'soummam-sales-customers-v1'));
+  const applied = applyEvents({ post: 'purchasing', data: purchasingData(), state: emptySyncState('dev-p'), conflicts: [], events: sales.created, today: '2026-12-11' });
+  assert.equal(applied.data['soummam-stock-lots-v1'].find((l) => l.id === 'lot-a').remaining, 10);
+  assert.equal(applied.data['soummam-sales-invoices-v1'], undefined);
+  const pending = applied.data[PENDING_IMPORTS_KEY].find((i) => i.kind === 'stock.sale');
+  assert.equal(pending.status, 'pending');
+  const confirmed = confirmPendingImport({ pendingImports: applied.data[PENDING_IMPORTS_KEY], lots: applied.data['soummam-stock-lots-v1'], movements: [], importId: pending.id, policy: 'FEFO', actor: { username: 'admin' }, today: '2026-12-11' });
+  assert.equal(confirmed.ok, true);
+  assert.equal(confirmed.lots.find((l) => l.id === 'lot-a').remaining, 5);
+  assert.equal(confirmed.movements[0].policy, 'FEFO');
+  const again = confirmPendingImport({ pendingImports: confirmed.pendingImports, lots: confirmed.lots, movements: confirmed.movements, importId: pending.id, today: '2026-12-11' });
+  assert.equal(again.unchanged, true);
+  assert.equal(again.lots.find((l) => l.id === 'lot-a').remaining, 5);
 });
 
-test('customer return lands in a quarantined lot, not sellable stock', () => {
+test('customer return is pending, then quarantined lot after confirmation', () => {
   const data = salesData();
-  data['soummam-sales-returns-v1'] = [{
-    id: 'ret1', number: 'RET-1', invoiceId: 'inv1',
-    lines: [{ code: 'MILK1', quantity: 2 }],
-  }];
-  const collected = collectChanges({
-    post: 'sales', data, state: emptySyncState('dev-s'), outbox: [], conflicts: [], makeId,
-  });
-  const applied = applyEvents({
-    post: 'purchasing', data: purchasingData(), state: emptySyncState('dev-p'),
-    conflicts: [], events: collected.created.filter((e) => e.type === 'stock.return'),
-    today: '2026-12-11',
-  });
-  const returnLot = applied.data['soummam-stock-lots-v1'].find((l) => l.syncReturn);
-  assert.ok(returnLot);
+  data['soummam-sales-returns-v1'] = [{ id: 'ret1', number: 'RET-1', invoiceId: 'inv1', lines: [{ code: 'MILK1', quantity: 2 }] }];
+  const collected = collectChanges({ post: 'sales', data, state: emptySyncState('dev-s'), outbox: [], conflicts: [], makeId });
+  const applied = applyEvents({ post: 'purchasing', data: purchasingData(), state: emptySyncState('dev-p'), conflicts: [], events: collected.created.filter((e) => e.type === 'stock.return'), today: '2026-12-11' });
+  assert.equal(applied.data['soummam-stock-lots-v1'].some((l) => l.syncReturn), false);
+  const pending = applied.data[PENDING_IMPORTS_KEY][0];
+  const confirmed = confirmPendingImport({ pendingImports: applied.data[PENDING_IMPORTS_KEY], lots: applied.data['soummam-stock-lots-v1'], movements: [], importId: pending.id, today: '2026-12-11' });
+  const returnLot = confirmed.lots.find((l) => l.syncReturn);
   assert.equal(returnLot.remaining, 2);
   assert.equal(returnLot.quarantined, true);
 });
 
-test('stock shortage is recorded as conflict, never invented', () => {
+test('stock shortage at confirmation deducts nothing and stays pending', () => {
   const data = salesData();
   data['soummam-sales-invoices-v1'][0].lines[0].quantity = 25;
-  const collected = collectChanges({
-    post: 'sales', data, state: emptySyncState('dev-s'), outbox: [], conflicts: [], makeId,
-  });
-  const applied = applyEvents({
-    post: 'purchasing', data: purchasingData(), state: emptySyncState('dev-p'),
-    conflicts: [], events: collected.created.filter((e) => e.type === 'stock.sale'),
-    today: '2026-12-11',
-  });
-  const total = applied.data['soummam-stock-lots-v1'].reduce((s, l) => s + l.remaining, 0);
-  assert.equal(total, 0);
-  assert.ok(applied.conflicts.some((c) => c.type === 'stock-shortage' && c.details.shortage === 5));
+  const collected = collectChanges({ post: 'sales', data, state: emptySyncState('dev-s'), outbox: [], conflicts: [], makeId });
+  const applied = applyEvents({ post: 'purchasing', data: purchasingData(), state: emptySyncState('dev-p'), conflicts: [], events: collected.created.filter((e) => e.type === 'stock.sale'), today: '2026-12-11' });
+  const pending = applied.data[PENDING_IMPORTS_KEY][0];
+  const confirmed = confirmPendingImport({ pendingImports: applied.data[PENDING_IMPORTS_KEY], lots: applied.data['soummam-stock-lots-v1'], movements: [], importId: pending.id, today: '2026-12-11' });
+  assert.equal(confirmed.ok, false);
+  assert.equal(confirmed.error, 'stock-shortage');
+  assert.equal(confirmed.lots.reduce((sum, l) => sum + l.remaining, 0), 20);
+  assert.equal(confirmed.pendingImports[0].status, 'pending');
 });
 
 test('ownership violation and mirror edit become conflicts, owner wins', () => {
   const forged = {
-    id: 'evt-forged', protocol: 1, originPost: 'sales', seq: 1,
+    id: 'evt-forged', protocol: 2, originPost: 'sales', seq: 1,
     at: '2026-12-11T00:00:00Z', type: 'record.upsert',
     collection: 'soummam-nomenclature-v1', recordId: 'p1',
     record: { id: 'p1', code: 'MILK1', name: 'Forged' }, hash: 'x',
@@ -275,10 +247,10 @@ test('outbox queue survives disconnect: pending, ack, pull cursor order', () => 
 
 test('event validation rejects malformed and oversized events', () => {
   assert.equal(validateSyncEvent(null), 'not-an-object');
-  assert.equal(validateSyncEvent({ protocol: 2 }), 'bad-protocol');
+  assert.equal(validateSyncEvent({ protocol: 1 }), 'bad-protocol');
   const base = {
-    id: 'e1', protocol: 1, originPost: 'sales', seq: 1, type: 'record.upsert',
-    collection: 'soummam-sales-customers-v1', recordId: 'c1', record: { id: 'c1' },
+    id: 'e1', protocol: 2, originPost: 'purchasing', seq: 1, type: 'record.upsert',
+    collection: 'soummam-nomenclature-v1', recordId: 'p1', record: { id: 'p1' },
   };
   assert.equal(validateSyncEvent(base), null);
   assert.equal(validateSyncEvent({ ...base, collection: 'soummam-users-v1' }), 'bad-collection');
@@ -322,9 +294,9 @@ test('LAN server: auth required, push/pull round-trip, wrong code 401', async ()
     });
     assert.equal(health.post, 'purchasing');
     const event = {
-      id: 'evt-http-1', protocol: 1, originPost: 'sales', seq: 1,
-      type: 'record.upsert', collection: 'soummam-sales-customers-v1',
-      recordId: 'c1', record: { id: 'c1', name: 'Client' },
+      id: 'evt-http-1', protocol: 2, originPost: 'sales', seq: 1,
+      type: 'exchange.report', collection: 'soummam-sales-invoices-v1',
+      recordId: 'inv1', sourceNumber: 'F-1', lines: [], report: { kind: 'invoice', total: 10 }, total: 10,
     };
     const pushed = await syncRequest({
       host: '127.0.0.1', port, path: '/sync/push', method: 'POST',

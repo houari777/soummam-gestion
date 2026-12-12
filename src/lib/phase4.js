@@ -62,6 +62,7 @@ const OBJECT_KEYS = new Set([
   'soummam-surveillance-config-v1',
   'soummam-sync-state-v1',
   'soummam-split-migration-v1',
+  'soummam-admin-settings-v1',
 ]);
 
 const encoder = new TextEncoder();

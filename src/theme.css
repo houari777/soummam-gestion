@@ -5,32 +5,32 @@
  * Logical properties only, so RTL/LTR share the same rules.
  */
 :root {
-  --bg: #f2f7fb;
+  --bg: #f4fbf3; /* milk white */
   --surface: #ffffff;
-  --surface-2: #f7fbfe;
+  --surface-2: #f7fdf6;
   --ink: #12242f;
   --ink-2: #465f6e;
   --ink-3: #5b7282;
-  --line: #dce8f0;
-  --line-strong: #c3d6e4;
-  --primary: #0b7bc0;
-  --primary-strong: #09639b;
-  --primary-soft: #e1f0fa;
-  --mint: #1fa97a;
-  --mint-strong: #147a56;
-  --mint-soft: #e0f4ec;
-  --sidebar: #0a2a44;
-  --sidebar-2: #0c3050;
-  --sidebar-ink: #d6e6f2;
-  --sidebar-muted: #9dbcd2;
+  --line: #d8ecdc;
+  --line-strong: #a9d8b5;
+  --primary: #009b4d; /* Soummam green */
+  --primary-strong: #007a3d;
+  --primary-soft: #dcf5e3;
+  --mint: #57c84b; /* light green */
+  --mint-strong: #2f9e44;
+  --mint-soft: #e5f8df;
+  --sidebar: #eaf7ec; /* bright sidebar, no dark default */
+  --sidebar-2: #ffffff;
+  --sidebar-ink: #123524;
+  --sidebar-muted: #4b6b58;
   --success: #146c43;
   --success-bg: #e2f4ea;
   --warning: #8a5a12;
   --warning-bg: #fbf0d9;
   --danger: #b3261e;
   --danger-bg: #fbe9e6;
-  --info: #1d5c99;
-  --info-bg: #e5eef8;
+  --info: #0057a8; /* logo blue */
+  --info-bg: #e0f2ff; /* sky blue */
   --neutral-bg: #e8eff4;
   --shadow-card: 0 1px 2px rgba(10, 42, 68, .05), 0 8px 24px -12px rgba(10, 42, 68, .14);
   --shadow-pop: 0 4px 12px rgba(10, 42, 68, .10), 0 24px 48px -16px rgba(10, 42, 68, .28);
@@ -69,7 +69,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -111,7 +111,7 @@ body {
   inset-inline-start: 0;
   inset-inline-end: auto;
   padding: 20px 14px 16px;
-  background: linear-gradient(180deg, var(--sidebar-2) 0%, var(--sidebar) 45%, #082238 100%);
+  background: linear-gradient(180deg, #ffffff 0%, var(--sidebar) 55%, #dff3ff 100%);
   color: var(--sidebar-ink);
   box-shadow: 12px 0 32px -24px rgba(10, 42, 68, .55);
 }
@@ -120,7 +120,7 @@ body {
   gap: 12px;
   padding: 2px 8px 16px;
   margin-bottom: 14px;
-  border-bottom: 1px solid rgba(214, 230, 242, .14);
+  border-bottom: 3px solid #ffd400; /* yellow accent */
 }
 .soummam-app .brand-mark {
   width: 42px; height: 42px; flex: none;
@@ -130,7 +130,7 @@ body {
   box-shadow: 0 6px 16px -6px rgba(11, 123, 192, .8);
 }
 .soummam-app .brand strong {
-  font-size: 16px; font-weight: 800; letter-spacing: .04em; color: #fff; line-height: 1.15;
+  font-size: 16px; font-weight: 800; letter-spacing: .04em; color: #0057a8; line-height: 1.15;
 }
 .soummam-app .brand span {
   font-size: 11.5px; font-weight: 500; letter-spacing: 0;
@@ -153,7 +153,7 @@ body {
   color: var(--sidebar-ink); font-size: 13px; font-weight: 500; text-align: start;
   transition: background .16s ease, color .16s ease;
 }
-.soummam-app .workspace-option:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.soummam-app .workspace-option:hover { background: var(--primary-soft); color: var(--primary-strong); }
 .soummam-app .workspace-option.selected {
   background: linear-gradient(120deg, var(--primary), #0d8a9e);
   color: #fff; font-weight: 700;
@@ -170,7 +170,7 @@ body {
 .soummam-app .module-search:focus-within { border-color: var(--mint); }
 .soummam-app .module-search input {
   width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
-  color: #fff; font: inherit; font-size: 13px; padding: 10px 0;
+  color: var(--ink); font: inherit; font-size: 15px; padding: 10px 0;
 }
 .soummam-app .module-search input::placeholder { color: #7fa3bc; }
 .soummam-app .nav-list { display: block; overflow-y: auto; padding-inline-end: 2px; }
@@ -185,11 +185,11 @@ body {
   position: relative; min-height: 44px; gap: 11px;
   padding: 10px 12px; margin: 2px 0;
   border-radius: var(--radius-nav);
-  color: var(--sidebar-ink); font-size: 13.5px; font-weight: 500; text-align: start;
+  color: var(--sidebar-ink); font-size: 15.5px; font-weight: 500; text-align: start;
   transition: background .16s ease, color .16s ease;
 }
-.soummam-app .nav-item:hover { background: rgba(255, 255, 255, .06); color: #fff; }
-.soummam-app .nav-item.active { background: rgba(255, 255, 255, .11); color: #fff; font-weight: 700; }
+.soummam-app .nav-item:hover { background: var(--primary-soft); color: var(--primary-strong); }
+.soummam-app .nav-item.active { background: linear-gradient(120deg,var(--primary-soft),#dff3ff); color: var(--primary-strong); font-weight: 800; box-shadow:inset 0 -3px #ffd400; }
 .soummam-app .nav-item.active::before {
   content: ""; position: absolute; inset-inline-start: -14px;
   top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--mint);
@@ -221,7 +221,7 @@ body {
   border: 0; border-radius: 9px; background: transparent;
   color: var(--sidebar-ink); font-size: 12.5px; font-weight: 600;
 }
-.soummam-app .language-switch button.selected { background: #fff; color: var(--sidebar); font-weight: 800; }
+.soummam-app .language-switch button.selected { background: var(--primary); color: #fff; font-weight: 800; }
 .soummam-app .version {
   display: flex; justify-content: space-between; gap: 8px;
   font-size: 11px; color: #7fa3bc; padding: 14px 10px 0; letter-spacing: .04em;
@@ -233,7 +233,7 @@ body {
 .soummam-app .topbar {
   position: sticky; top: 0; z-index: 4;
   min-height: 64px; height: auto; padding: 10px 32px;
-  background: rgba(242, 247, 251, .86);
+  background: rgba(244, 251, 243, .9);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -421,7 +421,7 @@ body {
   min-height: 42px; padding: 10px 18px;
   border: 1px solid var(--primary); border-radius: var(--radius-control);
   background: var(--primary); color: #fff;
-  font-size: 13.5px; font-weight: 700; white-space: nowrap;
+  font-size: 15.5px; font-weight: 700; white-space: nowrap;
   box-shadow: 0 6px 16px -8px rgba(11, 123, 192, .8);
   transition: background .16s ease, border-color .16s ease;
 }
@@ -440,7 +440,7 @@ body {
   min-height: 42px; padding: 10px 16px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-control);
   background: var(--surface); color: var(--ink);
-  font-size: 13.5px; font-weight: 600; white-space: nowrap;
+  font-size: 15.5px; font-weight: 600; white-space: nowrap;
   transition: border-color .16s ease, background .16s ease, color .16s ease;
 }
 .soummam-app .secondary-btn:hover,
@@ -494,7 +494,7 @@ body {
   min-height: 42px; padding: 10px 12px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-control);
   background: var(--surface); color: var(--ink);
-  font: inherit; font-size: 13.5px;
+  font: inherit; font-size: 15.5px;
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 .soummam-app textarea { line-height: 1.6; }
@@ -607,7 +607,7 @@ body {
   text-align: center; padding: 34px 20px !important;
   border: 1.5px dashed var(--line-strong); border-radius: var(--radius-card);
   background: var(--surface-2); color: var(--ink-2);
-  font-size: 13.5px; line-height: 1.6;
+  font-size: 15.5px; line-height: 1.6;
 }
 .soummam-app td.purchase-empty,
 .soummam-app td.nom-empty { border: 0; border-radius: 0; }
@@ -809,7 +809,7 @@ body {
 }
 .soummam-app .nom-table td,
 .soummam-app .purchase-table td {
-  font-size: 13.5px; color: var(--ink-2);
+  font-size: 15.5px; color: var(--ink-2);
   padding: 12px 14px; min-height: 48px;
   border-top: 1px solid var(--line); vertical-align: middle;
 }
@@ -886,7 +886,7 @@ body {
   border-top: 1px solid var(--line); padding: 13px 0;
 }
 .soummam-app .billing-order > div { flex: 1; min-width: 160px; }
-.soummam-app .billing-order b { display: block; font-size: 13.5px; color: var(--ink); }
+.soummam-app .billing-order b { display: block; font-size: 15.5px; color: var(--ink); }
 .soummam-app .billing-order small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
 .soummam-app .billing-order strong { font-size: 14px; color: var(--ink); }
 .soummam-app .billing-actions { display: flex; gap: 7px; flex-wrap: wrap; }
@@ -910,7 +910,7 @@ body {
 .soummam-app .sd-status-row {
   display: flex; justify-content: space-between; align-items: center;
   padding: 13px 2px; border-bottom: 1px solid var(--line);
-  font-size: 13.5px; color: var(--ink-2);
+  font-size: 15.5px; color: var(--ink-2);
 }
 .soummam-app .sd-status-row:last-child { border-bottom: 0; }
 .soummam-app .sd-status-row b { font-size: 16px; font-weight: 800; color: var(--ink); }
@@ -919,9 +919,9 @@ body {
   padding: 12px 0; border-bottom: 1px solid var(--line);
 }
 .soummam-app .sd-recent-list > div:last-child { border-bottom: 0; }
-.soummam-app .sd-recent-list span > b { display: block; font-size: 13.5px; color: var(--ink); }
+.soummam-app .sd-recent-list span > b { display: block; font-size: 15.5px; color: var(--ink); }
 .soummam-app .sd-recent-list span > small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
-.soummam-app .sd-recent-list strong { font-size: 13.5px; color: var(--primary-strong); white-space: nowrap; }
+.soummam-app .sd-recent-list strong { font-size: 15.5px; color: var(--primary-strong); white-space: nowrap; }
 
 /* ---------- Routes / WhatsApp / Surveillance ---------- */
 .soummam-app .routes-order-picks { gap: 9px; margin: 12px 0 16px; }
@@ -933,7 +933,7 @@ body {
 }
 .soummam-app .routes-order-picks > label:hover { border-color: var(--primary); background: var(--surface-2); }
 .soummam-app .routes-order-picks span { flex: 1; min-width: 0; }
-.soummam-app .routes-order-picks b { display: block; font-size: 13.5px; color: var(--ink); }
+.soummam-app .routes-order-picks b { display: block; font-size: 15.5px; color: var(--ink); }
 .soummam-app .routes-order-picks small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 3px; }
 .soummam-app .routes-order-picks em { font-style: normal; font-size: 12px; color: var(--ink-3); }
 .soummam-app .routes-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
@@ -1031,7 +1031,7 @@ body {
   background: var(--danger-bg); color: var(--danger);
 }
 .soummam-app .mizan-dialog h2 { font-size: 18px; font-weight: 800; color: var(--ink); margin: 0 0 8px; }
-.soummam-app .mizan-dialog p { font-size: 13.5px; line-height: 1.65; color: var(--ink-2); margin: 0; }
+.soummam-app .mizan-dialog p { font-size: 15.5px; line-height: 1.65; color: var(--ink-2); margin: 0; }
 .soummam-app .mizan-dialog-actions {
   display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 22px;
 }
@@ -1039,7 +1039,7 @@ body {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 42px; padding: 10px 18px;
   border: 1px solid var(--danger); border-radius: var(--radius-control);
-  background: var(--danger); color: #fff; font-size: 13.5px; font-weight: 700;
+  background: var(--danger); color: #fff; font-size: 15.5px; font-weight: 700;
 }
 .soummam-app .mizan-btn-danger:hover { background: #96201a; border-color: #96201a; }
 
@@ -1056,7 +1056,7 @@ body {
 }
 .soummam-app .module-placeholder h2 { font-size: 22px; font-weight: 800; color: var(--ink); margin: 10px 0; }
 .soummam-app .module-placeholder p {
-  max-width: 480px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); margin: 0 0 22px;
+  max-width: 480px; font-size: 15.5px; line-height: 1.7; color: var(--ink-2); margin: 0 0 22px;
 }
 
 /* ---------- Responsive ---------- */
@@ -1290,7 +1290,7 @@ html[data-theme="dark"] { color-scheme: dark; }
 .soummam-app .palette-item {
   width: 100%; display: flex; align-items: center; gap: 11px;
   border: 0; background: transparent; color: var(--ink);
-  border-radius: 10px; padding: 10px 12px; font-size: 13.5px; text-align: start;
+  border-radius: 10px; padding: 10px 12px; font-size: 15.5px; text-align: start;
 }
 .soummam-app .palette-item span { flex: 1; min-width: 0; }
 .soummam-app .palette-item small { color: var(--ink-3); }
@@ -1306,3 +1306,15 @@ html[data-theme="dark"] { color-scheme: dark; }
   .soummam-app .palette-toggle,
   .soummam-app .theme-toggle { display: none !important; }
 }
+
+/* Administration & Sales bright Soummam identity (no official logo asset:
+   clean text/colour identity with replaceable logo placeholder). */
+.admin-wrap{display:grid;gap:18px}
+.admin-hero{display:flex;justify-content:space-between;gap:18px;align-items:center;padding:24px;border-radius:22px;background:linear-gradient(120deg,#e5f8df,#ffffff 55%,#dff3ff);border:1px solid var(--line);box-shadow:var(--shadow-card);transition:transform .2s ease}
+.admin-hero:hover{transform:translateY(-1px)}
+.admin-hero h2{margin:6px 0;font-size:30px;color:#007a3d}
+.brand-placeholder{display:inline-block;padding:6px 14px;border-radius:999px;background:#0057a8;color:#fff;font-weight:900;letter-spacing:.12em;box-shadow:inset 0 -4px #ffd400}
+.admin-bar-row{display:grid;grid-template-columns:130px 1fr 60px;gap:12px;align-items:center;margin:10px 0}
+.admin-bar-row span{height:16px;background:var(--primary-soft);border-radius:999px;overflow:hidden}
+.admin-bar-row i{display:block;height:100%;background:linear-gradient(90deg,#009b4d,#57c84b,#ffd400);border-radius:999px;transition:width .35s ease}
+@media (prefers-reduced-motion: reduce){.admin-hero,.admin-bar-row i{transition:none}}
