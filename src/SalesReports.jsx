@@ -1,5 +1,6 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
+import { codeLabel, productDisplayName } from './lib/i18n.js';
 import {BarChart3,Download,Printer,FileSpreadsheet,FileText,Wallet,Receipt,RotateCcw,Truck,Package} from 'lucide-react';
 import {XLSX_MIME,buildCsv,buildReportHtml,buildXlsx,downloadBytes,downloadText,savePdfReport} from './lib/export.js';
 import {readData as read, recordAudit} from './lib/data.js';
@@ -7,6 +8,7 @@ import {can} from './lib/access.js';
 import {isCancelled} from './lib/phase3.js';
 import {invoiceBalance} from './lib/phase1.js';
 import { formatMoney, todayAlgiers } from './lib/phase5.js';
+import { EXPENSES_KEY } from './lib/insights.js';
 import { EmptyState } from './components/ui.jsx';
 const money = formatMoney;
 const day=value=>String(value||'').slice(0,10);
@@ -22,6 +24,8 @@ export default function SalesReports({language='ar',actor}){ const ar=language==
  const [orders]=useState(()=>read('soummam-sales-orders-v1',[]));
  const [customers]=useState(()=>read('soummam-sales-customers-v1',[]));
  const [routes]=useState(()=>read('soummam-delivery-routes-v1',[]));
+ const [expenses]=useState(()=>read(EXPENSES_KEY,[]));
+ const [cashExpenses]=useState(()=>read('soummam-cash-expenses-v1',[]));
  const inPeriod=value=>{
   const d=day(value);if(!d)return false;
   if(period==='all')return true;
@@ -40,18 +44,21 @@ export default function SalesReports({language='ar',actor}){ const ar=language==
   const collected=filteredPayments.reduce((s,p)=>s+Number(p.amount||0),0);
   const credit=filteredCredits.reduce((s,c)=>s+Number(c.total||0),0);
   const openDebt=invoices.filter(i=>!isCancelled(i)).reduce((sum,i)=>sum+invoiceBalance(i,payments,credits),0);
-  return {invoiced,collected,credit,openDebt};
- },[filteredInvoices,filteredPayments,filteredCredits,invoices,payments,credits]);
+  const charges=expenses.filter(e=>!isCancelled(e)&&inPeriod(e.date)).reduce((sum,e)=>sum+Number(e.amount||0),0)
+   +cashExpenses.filter(e=>!isCancelled(e)&&inPeriod(e.date)).reduce((sum,e)=>sum+Number(e.amount||0),0);
+  const net=invoiced-credit-charges;
+  return {invoiced,collected,credit,openDebt,charges,net};
+ },[filteredInvoices,filteredPayments,filteredCredits,invoices,payments,credits,expenses,cashExpenses,period]);
  const products=useMemo(()=>{
   const map=new Map();
   filteredInvoices.forEach(inv=>(inv.lines||[]).forEach(line=>{
    const key=String(line.code||line.name||'Article');
-   const row=map.get(key)||{code:line.code||'—',name:line.name||'Article',quantity:0,revenue:0};
+   const row=map.get(key)||{code:line.code||'—',name:productDisplayName(line,language)||tx('Article','منتج'),quantity:0,revenue:0};
    const qty=Number(line.quantity||0),amount=qty*Number(line.price||0);
    row.quantity+=qty;row.revenue+=amount;map.set(key,row);
   }));
   return [...map.values()].sort((a,b)=>b.quantity-a.quantity).slice(0,10);
- },[filteredInvoices]);
+ },[filteredInvoices,language]);
  const clients=useMemo(()=>{
   const map=new Map();
   filteredInvoices.forEach(inv=>{
@@ -77,13 +84,15 @@ export default function SalesReports({language='ar',actor}){ const ar=language==
    [tx('Encaissements','التحصيلات'),totals.collected],
    [tx('Avoirs','إشعارات الدائن'),totals.credit],
    [tx('Créances actuelles','الديون الحالية'),totals.openDebt],
+   [tx('Charges d’exploitation','مصاريف التشغيل'),totals.charges],
+   [tx('Résultat net d’exploitation (avant coût d’achat)','النتيجة الصافية التشغيلية (قبل تكلفة الشراء)'),totals.net],
    [tx('Factures','الفواتير'),filteredInvoices.length],
    [tx('Règlements','التسديدات'),filteredPayments.length],
    [tx('Commandes','الطلبيات'),filteredOrders.length],
    [tx('Retours','المرتجعات'),filteredReturns.length],
   ]},
   {name:tx('Factures','الفواتير'),headers:[tx('Numéro','الرقم'),tx('Date','التاريخ'),tx('Client','العميل'),tx('Montant','المبلغ')],rows:filteredInvoices.map(i=>[i.number||'',day(i.date||i.createdAt),customerName(i.customerId),Number(i.total||0)])},
-  {name:tx('Encaissements','التحصيلات'),headers:[tx('Date','التاريخ'),tx('Facture','الفاتورة'),tx('Mode','طريقة الدفع'),tx('Montant','المبلغ')],rows:filteredPayments.map(p=>[day(p.date||p.createdAt),p.invoiceNumber||'',p.method||'',Number(p.amount||0)])},
+  {name:tx('Encaissements','التحصيلات'),headers:[tx('Date','التاريخ'),tx('Facture','الفاتورة'),tx('Mode','طريقة الدفع'),tx('Montant','المبلغ')],rows:filteredPayments.map(p=>[day(p.date||p.createdAt),p.invoiceNumber||'',codeLabel(p.method,language),Number(p.amount||0)])},
   {name:tx('Produits','المنتجات'),headers:[tx('Code','الرمز'),tx('Désignation','التسمية'),tx('Quantité facturée','الكمية المفوترة'),tx('Chiffre facturé','إجمالي الفواتير')],rows:products.map(p=>[p.code,p.name,p.quantity,p.revenue])},
   {name:tx('Clients','العملاء'),headers:[tx('Client','العميل'),tx('Nombre de factures','عدد الفواتير'),tx('Total facturé','إجمالي المفوتر')],rows:clients.map(c=>[c.name,c.count,c.invoiced])},
   {name:tx('Tournées','الجولات'),headers:[tx('Indicateur','المؤشر'),tx('Valeur','القيمة')],rows:[
@@ -94,7 +103,7 @@ export default function SalesReports({language='ar',actor}){ const ar=language==
  ];
  const auditExport=format=>recordAudit({action:'export.sensitive',entity:'sales-report',details:{period,format}});
  const exportCsv=()=>{if(!canExport)return;auditExport('csv');
-  const rows=[['Rapport ventes','Période',period],[],['Factures'],['Numéro','Date','Client','Montant'],...filteredInvoices.map(i=>[i.number,i.date,customerName(i.customerId),i.total]),[],['Encaissements'],['Date','Facture','Mode','Montant'],...filteredPayments.map(p=>[p.date,p.invoiceNumber,p.method,p.amount]),[],['Produits'],['Code','Désignation','Quantité','Chiffre affaires'],...products.map(p=>[p.code,p.name,p.quantity,p.revenue])];
+  const rows=[[tx('Rapport ventes','تقرير المبيعات'),tx('Période','الفترة'),label],[],[tx('Factures','الفواتير')],[tx('Numéro','الرقم'),tx('Date','التاريخ'),tx('Client','الزبون'),tx('Montant','المبلغ')],...filteredInvoices.map(i=>[i.number,i.date,customerName(i.customerId),i.total]),[],[tx('Encaissements','التحصيلات')],[tx('Date','التاريخ'),tx('Facture','الفاتورة'),tx('Mode','طريقة الدفع'),tx('Montant','المبلغ')],...filteredPayments.map(p=>[p.date,p.invoiceNumber,codeLabel(p.method,language),p.amount]),[],[tx('Produits','المنتجات')],[tx('Code','الرمز'),tx('Désignation','التسمية'),tx('Quantité','الكمية'),tx('Chiffre affaires','إجمالي الفواتير')],...products.map(p=>[p.code,p.name,p.quantity,p.revenue])];
   downloadText('soummam-rapport-ventes-'+today()+'.csv',buildCsv(rows),'text/csv;charset=utf-8');
  };
  const exportXlsx=()=>{if(!canExport)return;
@@ -130,6 +139,8 @@ export default function SalesReports({language='ar',actor}){ const ar=language==
    <article><Wallet/><small>Encaissements · {label}</small><b>{money(totals.collected)}</b><em>{filteredPayments.length} règlement(s)</em></article>
    <article><BarChart3/><small>{tx("Créances actuelles","الديون الحالية")}</small><b>{money(totals.openDebt)}</b><em>{tx("Toutes les factures","جميع الفواتير")}</em></article>
    <article><RotateCcw/><small>Avoirs · {label}</small><b>{money(totals.credit)}</b><em>{filteredCredits.length} avoir(s)</em></article>
+   <article><Receipt/><small>{tx('Charges','المصاريف')} · {label}</small><b>{money(totals.charges)}</b><em>{tx('Exploitation + caisse','تشغيل + صندوق')}</em></article>
+   <article><BarChart3/><small>{tx('Résultat net*','النتيجة الصافية*')} · {label}</small><b>{money(totals.net)}</b><em>{tx('* avant coût d’achat','* قبل تكلفة الشراء')}</em></article>
   </div>
   <div className="reports-actions">{canExport&&<button className="purchase-secondary" onClick={exportPdf} disabled={exporting}><FileText size={14}/> {tx('Exporter PDF','تصدير PDF')}</button>}{canExport&&<button className="purchase-secondary" onClick={exportXlsx}><FileSpreadsheet size={14}/> {tx('Exporter Excel XLSX','تصدير Excel XLSX')}</button>}{canExport&&<button className="purchase-secondary" onClick={exportCsv}><Download size={14}/> {tx('Exporter CSV','تصدير CSV')}</button>}<button className="purchase-primary" onClick={print}><Printer size={14}/> {tx('Imprimer le rapport','طباعة التقرير')}</button></div>
   {notice&&<div className="purchase-notice">{notice}</div>}

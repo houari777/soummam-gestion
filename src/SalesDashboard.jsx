@@ -1,5 +1,6 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
+import { codeLabel } from './lib/i18n.js';
 import {TrendingUp,Wallet,Receipt,Truck,Users,Clock,AlertTriangle,ArrowUpRight,PackageCheck,CalendarDays} from 'lucide-react';
 import {readData as read} from './lib/data.js';
 import {invoiceBalance} from './lib/phase1.js';
@@ -40,7 +41,7 @@ export default function SalesDashboard({language='ar',actor}){
   return Object.values(map).sort((a,b)=>b.total-a.total).slice(0,5);
  },[filteredInvoices,customers,payments,creditNotes]);
  const lastDays=useMemo(()=>{
-  return Array.from({length:7},(_,idx)=>{const key=addDays(today(),-(6-idx));const value=filteredInvoices.filter(i=>dayKey(i.date||i.createdAt)===key).reduce((s,i)=>s+Number(i.total||0),0);return {key,label:d.toLocaleDateString(ar?'ar-DZ':'fr-FR',{weekday:'short'}),value}});
+  return Array.from({length:7},(_,idx)=>{const key=addDays(today(),-(6-idx));const value=filteredInvoices.filter(i=>dayKey(i.date||i.createdAt)===key).reduce((s,i)=>s+Number(i.total||0),0);return {key,label:new Date(key+'T12:00:00').toLocaleDateString(ar?'ar-DZ':'fr-FR',{weekday:'short'}),value}});
  },[filteredInvoices,period]);
  const maxDay=Math.max(1,...lastDays.map(d=>d.value));
  const recentOrders=[...orders].sort((a,b)=>new Date(b.createdAt||b.date)-new Date(a.createdAt||a.date)).slice(0,6);
@@ -73,7 +74,7 @@ export default function SalesDashboard({language='ar',actor}){
    </section>
   </div>
   <section className="purchase-panel"><div className="sd-panel-head"><div><h3>{tx('Dernières commandes','أحدث الطلبات')}</h3><small>{tx('État des commandes et clients','حالة الطلبات والعملاء')}</small></div><PackageCheck size={18}/></div>
-   {!recentOrders.length?<EmptyState>{tx('Aucune commande enregistrée.','لا توجد طلبات مسجلة.')}</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Commande','الطلب')}</th><th>{tx('Date','التاريخ')}</th><th>{tx('Client','العميل')}</th><th>{tx('Montant','المبلغ')}</th><th>{tx('Statut','الحالة')}</th></tr></thead><tbody>{recentOrders.map(o=><tr key={o.id}><td><b>{o.number}</b></td><td>{o.date}</td><td>{clientName(o.customerId)}</td><td>{money(o.total)}</td><td><span className="purchase-status checked">{o.status}</span></td></tr>)}</tbody></table></div>}
+   {!recentOrders.length?<EmptyState>{tx('Aucune commande enregistrée.','لا توجد طلبات مسجلة.')}</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Commande','الطلب')}</th><th>{tx('Date','التاريخ')}</th><th>{tx('Client','العميل')}</th><th>{tx('Montant','المبلغ')}</th><th>{tx('Statut','الحالة')}</th></tr></thead><tbody>{recentOrders.map(o=><tr key={o.id}><td><b>{o.number}</b></td><td>{o.date}</td><td>{clientName(o.customerId)}</td><td>{money(o.total)}</td><td><span className="purchase-status checked">{codeLabel(o.status, language)}</span></td></tr>)}</tbody></table></div>}
   </section>
   <p className="purchase-footnote"><Clock size={13}/> {tx('Les données sont lues depuis le stockage local du navigateur. Les chiffres de cette page ne sont pas synchronisés avec le poste Achats & Stock. Les créances affichées correspondent au solde actuel de toutes les factures, indépendamment du filtre temporel.','تُقرأ البيانات من التخزين المحلي للمتصفح. هذه الأرقام غير متزامنة مع جهاز المشتريات والمخزون. الديون المعروضة تمثل الرصيد الحالي لجميع الفواتير بغض النظر عن الفترة المحددة.') }</p>
  </div></LanguageBoundary>;

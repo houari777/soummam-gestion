@@ -19,13 +19,15 @@ export const ROLE_LABELS = {
 // Capability matrix. Everything not listed is denied.
 export const CAPABILITIES = {
   owner: [
-    'purchases.write', 'sales.write',
+    'purchases.write', 'sales.write', 'expenses.write',
     'purchases.cancel', 'sales.cancel',
     'admin.users', 'audit.view',
     'backup.restore', 'export.sensitive', 'settings.fiscal', 'sync.admin',
   ],
-  purchases: ['purchases.write', 'purchases.cancel'],
-  sales: ['sales.write', 'sales.cancel'],
+  // Operating expenses exist on both postes (each in its own database),
+  // so the capability is shared; viewer stays read-only.
+  purchases: ['purchases.write', 'purchases.cancel', 'expenses.write'],
+  sales: ['sales.write', 'sales.cancel', 'expenses.write'],
   viewer: [],
 };
 
@@ -92,6 +94,7 @@ export const KEY_CAPABILITY = {
   'soummam-vehicle-changes-v1': 'sales.write',
   'soummam-whatsapp-analyses-v1': 'sales.write',
   'soummam-activity-log-v1': 'sales.write',
+  'soummam-expenses-v1': 'expenses.write',
 };
 
 export const USERS_KEY = 'soummam-users-v1';

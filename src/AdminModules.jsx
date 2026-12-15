@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
-import { BarChart3, CheckCircle2, Download, FileSpreadsheet, FileText, Printer, ShieldCheck, XCircle } from 'lucide-react';
+import { codeLabel } from './lib/i18n.js';
+import { AlertTriangle, BarChart3, Boxes, CheckCircle2, Download, FileSpreadsheet, FileText, Hourglass, Printer, ShieldCheck, ShoppingBag, TrendingUp, Wallet, Warehouse, XCircle } from 'lucide-react';
 import { readData as read, readObject, recordAudit, writeData, writeMany } from './lib/data.js';
 import { XLSX_MIME, buildCsv, buildReportHtml, buildXlsx, downloadBytes, downloadText, savePdfReport } from './lib/export.js';
 import { can } from './lib/access.js';
@@ -12,6 +13,7 @@ import {
   confirmPendingImport, markDamaged, rejectPendingImport,
   supplierStatement, transferStock, validateSupplierPayment,
 } from './lib/admin.js';
+import { EXPENSES_KEY, expenseSummary, netOperatingResult } from './lib/insights.js';
 
 const money = formatMoney;
 function loadAdminData() {
@@ -27,6 +29,7 @@ function loadAdminData() {
     [SUPPLIER_PAYMENTS_KEY]: read(SUPPLIER_PAYMENTS_KEY, []),
     [PRICE_HISTORY_KEY]: read(PRICE_HISTORY_KEY, []),
     [ADMIN_SETTINGS_KEY]: { ...DEFAULT_ADMIN_SETTINGS, ...readObject(ADMIN_SETTINGS_KEY, {}) },
+    [EXPENSES_KEY]: read(EXPENSES_KEY, []),
   };
 }
 
@@ -45,7 +48,7 @@ export function AdminDashboard({ language = 'ar', actor }) {
       movements: data['soummam-stock-movements-v1'], importId: item.id,
       policy: stats.policy, actor,
     });
-    if (!result.ok) { setNotice(tx(`Confirmation refusée: ${result.error} ${result.code || ''}`, `رُفض التأكيد: ${result.error} ${result.code || ''}`)); return; }
+    if (!result.ok) { setNotice(tx(`Confirmation refusée : ${codeLabel(result.error, 'fr')} ${result.code || ''}`, `رُفض التأكيد: ${codeLabel(result.error, 'ar')} ${result.code || ''}`)); return; }
     const log = [{ id: newId('exchange-'), direction: 'admin-confirmation', type: item.kind, recordId: item.sourceRecordId, at: new Date().toISOString(), actorUsername: actor?.username, result: 'confirmed', policy: stats.policy }, ...data[EXCHANGE_LOG_KEY]];
     if (!writeMany([
       [PENDING_IMPORTS_KEY, result.pendingImports],
@@ -76,22 +79,22 @@ export function AdminDashboard({ language = 'ar', actor }) {
     </section>
     <section className="stats-grid">
       {[
-        [tx('Achats réceptionnés', 'المشتريات المستلمة'), money(stats.purchasesTotal)],
-        [tx('Valeur du stock', 'قيمة المخزون'), money(stats.stock.stockValue)],
-        [tx('Unités disponibles', 'الوحدات المتاحة'), stats.stock.availableUnits],
-        [tx('En attente de confirmation', 'بانتظار التأكيد'), stats.pendingImports],
-        [tx('Stock faible', 'نقص المخزون'), stats.stock.lowStock.length],
-        [tx('Péremption proche', 'قرب انتهاء الصلاحية'), stats.stock.expiringLots.length],
-        [tx('Ventes importées confirmées', 'المبيعات المستوردة المؤكدة'), money(stats.importedSalesTotal)],
-        [tx('Réservé en attente (non déduit)', 'محجوز معلّق (غير مخصوم)'), stats.stock.reservedUnits],
-      ].map(([label, value]) => <article className="stat-card" key={label}><div className="stat-label">{label}</div><div className="stat-value">{value}</div></article>)}
+        [tx('Achats réceptionnés', 'المشتريات المستلمة'), money(stats.purchasesTotal), ShoppingBag, 'tone-primary'],
+        [tx('Valeur du stock', 'قيمة المخزون'), money(stats.stock.stockValue), Wallet, 'tone-info'],
+        [tx('Unités disponibles', 'الوحدات المتاحة'), stats.stock.availableUnits, Boxes, 'tone-mint'],
+        [tx('En attente de confirmation', 'بانتظار التأكيد'), stats.pendingImports, Hourglass, 'tone-warning'],
+        [tx('Stock faible', 'نقص المخزون'), stats.stock.lowStock.length, AlertTriangle, 'tone-danger'],
+        [tx('Péremption proche', 'قرب انتهاء الصلاحية'), stats.stock.expiringLots.length, Hourglass, 'tone-warning'],
+        [tx('Ventes importées confirmées', 'المبيعات المستوردة المؤكدة'), money(stats.importedSalesTotal), TrendingUp, 'tone-primary'],
+        [tx('Réservé en attente (non déduit)', 'محجوز معلّق (غير مخصوم)'), stats.stock.reservedUnits, Warehouse, 'tone-info'],
+      ].map(([label, value, icon, tone]) => { const KpiIcon = icon; return <article className={`stat-card ${tone}`} key={label}><span className="stat-icon"><KpiIcon size={19}/></span><div className="stat-label">{label}</div><div className="stat-value">{value}</div></article>; })}
     </section>
     <section className="purchase-panel"><h3><BarChart3 size={17}/>{tx('Produits les plus mouvementés', 'المنتجات الأكثر حركة')}</h3>
       {!stats.topMoving.length ? <EmptyState>{tx('Aucun mouvement.', 'لا حركات بعد.')}</EmptyState> : stats.topMoving.map((row) => <div className="admin-bar-row" key={row.code}><b>{row.code}</b><span><i style={{ width: `${Math.max(4, row.quantity / maxTop * 100)}%` }}/></span><em>{row.quantity}</em></div>)}
     </section>
     <section className="purchase-panel"><h3>{tx('Imports ventes en attente', 'استيرادات المبيعات المعلّقة')}</h3>
       {!pending.length ? <EmptyState>{tx('Aucun import en attente.', 'لا استيرادات معلّقة.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Type', 'النوع')}</th><th>{tx('Document', 'الوثيقة')}</th><th>{tx('Lignes', 'السطور')}</th><th>{tx('Total', 'الإجمالي')}</th><th>{tx('Action', 'الإجراء')}</th></tr></thead><tbody>
-        {pending.map((item) => <tr key={item.id}><td>{item.kind}</td><td>{item.sourceNumber || item.sourceRecordId}</td><td>{(item.lines || []).map((l) => `${l.code}×${l.quantity}`).join(', ')}</td><td>{money(item.total)}</td><td>{canWrite && <><button className="purchase-primary" onClick={() => confirm(item)}><CheckCircle2 size={14}/>{tx('Confirmer', 'تأكيد')}</button> <button className="danger-action" onClick={() => reject(item)}><XCircle size={14}/>{tx('Rejeter', 'رفض')}</button></>}</td></tr>)}
+        {pending.map((item) => <tr key={item.id}><td>{codeLabel(item.kind, language)}</td><td>{item.sourceNumber || item.sourceRecordId}</td><td>{(item.lines || []).map((l) => `${l.code}×${l.quantity}`).join(', ')}</td><td>{money(item.total)}</td><td>{canWrite && <><button className="purchase-primary" onClick={() => confirm(item)}><CheckCircle2 size={14}/>{tx('Confirmer', 'تأكيد')}</button> <button className="danger-action" onClick={() => reject(item)}><XCircle size={14}/>{tx('Rejeter', 'رفض')}</button></>}</td></tr>)}
       </tbody></table></div>}
     </section>
   </div></LanguageBoundary>;
@@ -110,14 +113,14 @@ export function AdminOperations({ language = 'ar', actor }) {
   const savePayment = () => {
     const candidate = { ...payment, supplierId, amount: Number(payment.amount) };
     const errors = validateSupplierPayment({ payment: candidate, payments: data[SUPPLIER_PAYMENTS_KEY], balance: statement?.balance });
-    if (errors.length) { setNotice(errors.join(', ')); return; }
+    if (errors.length) { setNotice(errors.map((e) => codeLabel(e, language)).join('، ')); return; }
     const next = [{ ...candidate, id: newId('supplier-payment-'), createdAt: new Date().toISOString(), createdBy: actor?.username }, ...data[SUPPLIER_PAYMENTS_KEY]];
     if (writeData(SUPPLIER_PAYMENTS_KEY, next, undefined, { audit: { action: 'supplier.payment', entity: 'supplier', entityId: supplierId, details: { amount: candidate.amount, reference: candidate.reference } } })) { refresh(); setNotice(tx('Paiement enregistré.', 'تم تسجيل الدفعة.')); }
   };
   const stockAction = (kind) => {
     const args = { lots: data['soummam-stock-lots-v1'], movements: data['soummam-stock-movements-v1'], lotId: stockForm.lotId, quantity: Number(stockForm.quantity), toLocation: stockForm.toLocation, reason: stockForm.reason, document: stockForm.document, actor };
     const result = kind === 'transfer' ? transferStock(args) : markDamaged(args);
-    if (!result.ok) { setNotice(result.error); return; }
+    if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     if (writeMany([['soummam-stock-lots-v1', result.lots], ['soummam-stock-movements-v1', result.movements]], undefined, { audit: { action: kind === 'transfer' ? 'stock.transfer' : 'stock.damaged', entity: 'stock-lot', entityId: stockForm.lotId } })) { refresh(); setNotice(tx('Opération enregistrée.', 'تم تسجيل العملية.')); }
   };
   return <LanguageBoundary language={language}><div className="admin-wrap">
@@ -154,17 +157,17 @@ export function AdminReports({ language = 'ar', actor }) {
   const [notice, setNotice] = useState('');
   const [exporting, setExporting] = useState(false);
   const data = useMemo(loadAdminData, []);
-  const rows = adminReportRows(kind, data);
+  const rows = adminReportRows(kind, data, { language });
   const canExport = can(actor?.role, 'export.sensitive');
   const headers = {
-    purchases: ['Facture', 'Date', 'Fournisseur', 'État', 'Total'],
-    stock: ['Code', 'Produit', 'Disponible', 'Réservé en attente', 'Quarantaine', 'Avarié', 'Valeur'],
-    expiry: ['Code', 'Produit', 'Lot', 'Expiration', 'Reste'],
-    suppliers: ['Fournisseur', 'Téléphone', 'Facturé', 'Payé', 'Retours', 'Solde'],
-    'estimated-profit': ['Code', 'Produit', 'Quantité', 'Prix achat', 'Prix approuvé', 'Profit estimé'],
+    purchases: [tx('Facture', 'الفاتورة'), tx('Date', 'التاريخ'), tx('Fournisseur', 'المورد'), tx('État', 'الحالة'), tx('Total', 'الإجمالي')],
+    stock: [tx('Code', 'الرمز'), tx('Produit', 'المنتج'), tx('Disponible', 'المتاح'), tx('Réservé en attente', 'محجوز بانتظار التأكيد'), tx('Quarantaine', 'الحجر'), tx('Avarié', 'تالف'), tx('Valeur', 'القيمة')],
+    expiry: [tx('Code', 'الرمز'), tx('Produit', 'المنتج'), tx('Lot', 'الدفعة'), tx('Expiration', 'انتهاء الصلاحية'), tx('Reste', 'المتبقي')],
+    suppliers: [tx('Fournisseur', 'المورد'), tx('Téléphone', 'الهاتف'), tx('Facturé', 'المفوتر'), tx('Payé', 'المدفوع'), tx('Retours', 'المرتجعات'), tx('Solde', 'الرصيد')],
+    'estimated-profit': [tx('Code', 'الرمز'), tx('Produit', 'المنتج'), tx('Quantité', 'الكمية'), tx('Prix achat', 'سعر الشراء'), tx('Prix approuvé', 'السعر المعتمد'), tx('Profit estimé', 'الربح التقديري')],
   }[kind];
   const kindLabel = {
-    purchases: tx('Achats', 'المشتريات'), stock: 'Stock',
+    purchases: tx('Achats', 'المشتريات'), stock: tx('Stock', 'المخزون'),
     expiry: tx('Péremption', 'الصلاحية'), suppliers: tx('Fournisseurs', 'الموردون'),
     'estimated-profit': tx('Profit estimé', 'الأرباح التقديرية'),
   }[kind];
@@ -223,7 +226,7 @@ export function AdminReports({ language = 'ar', actor }) {
   return <LanguageBoundary language={language}><div className="admin-wrap"><section className="purchase-panel">
     <div className="purchase-list-head"><h3>{tx('Rapports Administration & Stock', 'تقارير الإدارة والمخزون')}</h3><div>
       <select value={kind} onChange={(e) => setKind(e.target.value)}>
-        <option value="purchases">{tx('Achats', 'المشتريات')}</option><option value="stock">Stock</option>
+        <option value="purchases">{tx('Achats', 'المشتريات')}</option><option value="stock">{tx('Stock', 'المخزون')}</option>
         <option value="expiry">{tx('Péremption', 'الصلاحية')}</option><option value="suppliers">{tx('Fournisseurs', 'الموردون')}</option>
         <option value="estimated-profit">{tx('Profit estimé', 'الأرباح التقديرية')}</option>
       </select>
@@ -233,6 +236,13 @@ export function AdminReports({ language = 'ar', actor }) {
       {canExport && <button className="purchase-secondary" onClick={exportCsv}><Download size={14}/>CSV</button>}
     </div></div>
     {notice && <div className="purchase-notice">{notice}</div>}
+    {(() => { const net = netOperatingResult({ post: 'purchasing', products: data['soummam-nomenclature-v1'], lots: data['soummam-stock-lots-v1'], expenses: data[EXPENSES_KEY] }, { period: 'month' });
+      const charges = expenseSummary(data[EXPENSES_KEY], { period: 'month' });
+      return <div className="stats-grid insights-kpis">
+        <article className="stat-card tone-info"><div className="stat-label">{tx('Marge estimée en stock', 'الهامش التقديري في المخزون')}</div><div className="stat-value">{money(net.estimatedMargin)}</div></article>
+        <article className="stat-card tone-warning"><div className="stat-label">{tx('Charges du mois', 'مصاريف هذا الشهر')}</div><div className="stat-value">{money(charges.total)}</div></article>
+        <article className="stat-card tone-primary"><div className="stat-label">{tx('Résultat estimé après charges', 'النتيجة التقديرية بعد المصاريف')}</div><div className="stat-value">{money(net.net)}</div></article>
+      </div>; })()}
     {!rows.length ? <EmptyState>{tx('Aucune donnée.', 'لا بيانات.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr>{headers.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>}
   </section></div></LanguageBoundary>;
 }

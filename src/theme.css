@@ -1338,3 +1338,203 @@ html[data-theme="dark"] { color-scheme: dark; }
 .soummam-app .sales-catalog-card{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .soummam-app .sales-catalog-card b{display:block;color:var(--ink);font-size:14px}
 .soummam-app .sales-catalog-card small{display:block;color:var(--ink-2);font-size:12px;margin-top:2px}
+
+/* =====================================================================
+   Design uplift (competitor-gap round): brighter Soummam identity,
+   gradient KPI cards with icon chips, softer sidebar, richer tables,
+   designed empty states, gentle motion. Logical properties only.
+   ===================================================================== */
+:root{
+  --yellow:#ffd400;
+  --radius-card:18px;
+  --shadow-card:0 1px 2px rgba(0,87,168,.05),0 12px 32px -16px rgba(0,122,61,.22);
+  --shadow-lift:0 2px 4px rgba(0,87,168,.06),0 20px 40px -18px rgba(0,122,61,.32);
+}
+body{background:
+  radial-gradient(900px 420px at 85% -120px,rgba(87,200,75,.16),transparent 60%),
+  radial-gradient(760px 380px at -120px 8%,rgba(0,87,168,.10),transparent 60%),
+  var(--bg)}
+.soummam-app{background:transparent}
+@keyframes soummam-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.soummam-app .page-content>*{animation:soummam-rise .32s ease both}
+.soummam-app .page-content>*:nth-child(2){animation-delay:.04s}
+.soummam-app .page-content>*:nth-child(3){animation-delay:.08s}
+
+/* Sidebar: icon chips + smoother active pill */
+.soummam-app .nav-item>svg{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:rgba(255,255,255,.65);color:var(--sidebar-muted);transition:background .16s ease,color .16s ease,transform .16s ease}
+.soummam-app .nav-item:hover>svg{background:#fff;color:var(--primary-strong);transform:translateY(-1px)}
+.soummam-app .nav-item.active{background:linear-gradient(120deg,#dcf5e3,#dff3ff);box-shadow:inset 0 -3px var(--yellow),0 8px 18px -12px rgba(0,122,61,.55)}
+.soummam-app .nav-item.active>svg{background:linear-gradient(135deg,var(--primary),var(--mint));color:#fff}
+.soummam-app .brand-mark{box-shadow:0 8px 18px -8px rgba(0,122,61,.8),inset 0 -4px var(--yellow)}
+
+/* KPI / stat cards: gradient wash, top accent, icon chip, hover lift */
+.soummam-app .stat-card{position:relative;overflow:hidden;min-height:132px;
+  background:linear-gradient(150deg,#ffffff 55%,var(--mint-soft));
+  transition:transform .18s ease,box-shadow .18s ease}
+.soummam-app .stat-card::before{content:"";position:absolute;inset-block-start:0;inset-inline:0;height:4px;
+  background:linear-gradient(90deg,var(--primary),var(--mint),var(--yellow))}
+.soummam-app .stat-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift)}
+.soummam-app .stat-card .stat-icon{width:42px;height:42px;border-radius:13px;margin-bottom:10px;
+  background:linear-gradient(135deg,var(--primary-soft),#dff3ff);color:var(--primary-strong)}
+.soummam-app .stat-card.tone-info{background:linear-gradient(150deg,#ffffff 55%,var(--info-bg))}
+.soummam-app .stat-card.tone-info::before{background:linear-gradient(90deg,var(--info),#57b8e8,var(--yellow))}
+.soummam-app .stat-card.tone-info .stat-icon{background:var(--info-bg);color:var(--info)}
+.soummam-app .stat-card.tone-mint{background:linear-gradient(150deg,#ffffff 55%,var(--mint-soft))}
+.soummam-app .stat-card.tone-warning{background:linear-gradient(150deg,#ffffff 55%,var(--warning-bg))}
+.soummam-app .stat-card.tone-warning::before{background:linear-gradient(90deg,#e8a13a,var(--yellow))}
+.soummam-app .stat-card.tone-warning .stat-icon{background:var(--warning-bg);color:var(--warning)}
+.soummam-app .stat-card.tone-danger{background:linear-gradient(150deg,#ffffff 55%,var(--danger-bg))}
+.soummam-app .stat-card.tone-danger::before{background:linear-gradient(90deg,var(--danger),#e86a5e)}
+.soummam-app .stat-card.tone-danger .stat-icon{background:var(--danger-bg);color:var(--danger)}
+.soummam-app .stat-value{font-size:32px;letter-spacing:-.01em}
+.soummam-app .insights-kpis{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:14px 0}
+
+/* Dashboard KPI strips (sales / reports / billing) get the same treatment */
+.soummam-app .salesdash-kpis article,.soummam-app .reports-kpis article,
+.soummam-app .billing-kpis>div,.soummam-app .surv-kpis>div{
+  position:relative;overflow:hidden;border-radius:var(--radius-card);
+  background:linear-gradient(150deg,#ffffff 55%,var(--mint-soft));
+  border:1px solid var(--line);box-shadow:var(--shadow-card);
+  transition:transform .18s ease,box-shadow .18s ease}
+.soummam-app .salesdash-kpis article:hover,.soummam-app .reports-kpis article:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift)}
+.soummam-app .salesdash-kpis article::before,.soummam-app .reports-kpis article::before{
+  content:"";position:absolute;inset-block-start:0;inset-inline:0;height:4px;
+  background:linear-gradient(90deg,var(--primary),var(--mint),var(--yellow))}
+.soummam-app .sd-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--primary-soft),#dff3ff);color:var(--primary-strong);margin-bottom:8px}
+
+/* Panels, tables, inputs, buttons */
+.soummam-app .purchase-panel{border-radius:var(--radius-card);box-shadow:var(--shadow-card);
+  background:linear-gradient(180deg,#ffffff,#fbfffa)}
+.soummam-app .purchase-panel>h3{display:flex;align-items:center;gap:9px;color:var(--primary-strong)}
+.soummam-app .purchase-panel>h3>svg{width:32px;height:32px;padding:7px;border-radius:10px;
+  background:linear-gradient(135deg,var(--primary-soft),#dff3ff);color:var(--primary-strong)}
+.soummam-app .purchase-table thead th{background:linear-gradient(180deg,var(--primary-soft),#eaf7ec);
+  color:var(--primary-strong);font-weight:800;border-bottom:2px solid var(--line-strong)}
+.soummam-app .purchase-table tbody tr{transition:background .14s ease}
+.soummam-app .purchase-table tbody tr:nth-child(even){background:rgba(220,245,227,.35)}
+.soummam-app .purchase-table tbody tr:hover{background:var(--primary-soft)}
+.soummam-app .purchase-table .row-cancelled{opacity:.55}
+.soummam-app input,.soummam-app select,.soummam-app textarea{transition:border-color .15s ease,box-shadow .15s ease}
+.soummam-app input:focus,.soummam-app select:focus,.soummam-app textarea:focus{
+  border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,155,77,.18);outline:none}
+.soummam-app .purchase-primary{background:linear-gradient(120deg,var(--primary),var(--mint-strong));
+  box-shadow:0 10px 20px -12px rgba(0,122,61,.75);transition:transform .15s ease,box-shadow .15s ease}
+.soummam-app .purchase-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 14px 24px -12px rgba(0,122,61,.8)}
+.soummam-app .purchase-secondary{transition:transform .15s ease,background .15s ease}
+.soummam-app .purchase-secondary:hover:not(:disabled){transform:translateY(-1px)}
+.soummam-app .purchase-notice{border-radius:14px;border:1px solid var(--line-strong);
+  background:linear-gradient(120deg,var(--mint-soft),#eaf6ff);box-shadow:var(--shadow-card)}
+
+/* Designed empty states */
+.soummam-app .purchase-empty{border:1.5px dashed var(--line-strong);border-radius:var(--radius-card);
+  background:linear-gradient(150deg,var(--surface-2),var(--mint-soft));
+  color:var(--ink-2);padding:30px 18px;text-align:center;font-size:15px}
+.soummam-app .purchase-empty svg{color:var(--mint-strong)}
+
+/* Topbar alert bell */
+.soummam-app .alert-bell{position:relative}
+.soummam-app .alert-count{position:absolute;inset-block-start:2px;inset-inline-end:2px;min-width:19px;height:19px;
+  padding:0 5px;border-radius:999px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;
+  display:grid;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+
+/* Assistant */
+.soummam-app .assistant-chips{display:flex;flex-wrap:wrap;gap:9px;margin:6px 0 14px}
+.soummam-app .assistant-chip{border:1px solid var(--line-strong);background:linear-gradient(120deg,#fff,var(--mint-soft));
+  color:var(--primary-strong);border-radius:999px;padding:9px 15px;font-size:14.5px;font-weight:600;
+  transition:transform .15s ease,box-shadow .15s ease}
+.soummam-app .assistant-chip:hover{transform:translateY(-1px);box-shadow:var(--shadow-card)}
+.soummam-app .assistant-ask{display:flex;gap:10px;margin-bottom:16px}
+.soummam-app .assistant-ask input{flex:1;min-height:50px;border-radius:14px;padding:0 16px;font-size:16px}
+.soummam-app .assistant-answer{border:1px solid var(--line);border-radius:var(--radius-card);
+  background:linear-gradient(150deg,#ffffff 60%,#eaf6ff);padding:16px 18px;margin-top:12px;box-shadow:var(--shadow-card)}
+.soummam-app .assistant-question{margin:0 0 6px;color:var(--ink-2);font-size:14px}
+.soummam-app .assistant-answer h4{margin:0 0 10px;color:var(--primary-strong);font-size:18px}
+.soummam-app .assistant-rows{margin:0;display:grid;gap:8px}
+.soummam-app .assistant-rows>div{display:flex;justify-content:space-between;gap:16px;
+  padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.75);border:1px solid var(--line)}
+.soummam-app .assistant-rows dt{color:var(--ink-2)}
+.soummam-app .assistant-rows dd{margin:0;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.soummam-app .assistant-note{color:var(--ink-2);font-size:13.5px;line-height:1.7;margin:10px 0 0}
+
+/* Alert centre */
+.soummam-app .alert-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.soummam-app .alert-item{display:flex;justify-content:space-between;align-items:center;gap:14px;
+  border:1px solid var(--line);border-inline-start:5px solid var(--warning);
+  border-radius:14px;padding:13px 16px;background:linear-gradient(120deg,#fff,var(--warning-bg))}
+.soummam-app .alert-item.alert-danger{border-inline-start-color:var(--danger);background:linear-gradient(120deg,#fff,var(--danger-bg))}
+.soummam-app .alert-item b{display:block;color:var(--ink)}
+.soummam-app .alert-item span{color:var(--ink-2);font-size:14px}
+
+/* Expenses / zakat */
+.soummam-app .insights-check{display:flex;align-items:center;gap:9px;font-size:14.5px;color:var(--ink)}
+.soummam-app .insights-check input{width:19px;height:19px;accent-color:var(--primary)}
+.soummam-app .zakat-rows{margin-top:16px}
+.soummam-app .zakat-result{margin-top:16px;border-radius:var(--radius-card);padding:20px;text-align:center;
+  background:linear-gradient(130deg,var(--primary),var(--mint-strong) 60%,#0d8a9e);color:#fff;box-shadow:var(--shadow-lift)}
+.soummam-app .zakat-result span{display:block;font-size:15px;opacity:.92}
+.soummam-app .zakat-result strong{display:block;font-size:40px;font-weight:900;margin:4px 0;
+  font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.soummam-app .zakat-result small{display:block;opacity:.9;line-height:1.7}
+
+/* Barcode labels */
+.soummam-app .labels-actions{display:flex;gap:12px;align-items:end}
+.soummam-app .labels-actions input{width:76px}
+.soummam-app .labels-picker{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 16px}
+.soummam-app .labels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.soummam-app .product-label{border:1.5px solid var(--line-strong);border-radius:14px;background:#fff;
+  padding:13px;display:flex;flex-direction:column;gap:3px;box-shadow:var(--shadow-card)}
+.soummam-app .product-label b{color:var(--ink);font-size:15.5px}
+.soummam-app .product-label span,.soummam-app .product-label small{color:var(--ink-2);font-size:12.5px}
+.soummam-app .product-label strong{font-size:21px;color:var(--primary-strong);font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.soummam-app .barcode-svg{width:100%;height:46px;margin:4px 0}
+
+/* Quick sale */
+.soummam-app .quick-search{display:flex;align-items:center;gap:10px;margin:12px 0 16px;
+  border:2px solid var(--line-strong);border-radius:16px;padding:6px 8px 6px 14px;background:#fff}
+.soummam-app.is-rtl .quick-search{padding:6px 14px 6px 8px}
+.soummam-app .quick-search:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,155,77,.18)}
+.soummam-app .quick-search input{flex:1;border:0;box-shadow:none!important;min-height:46px;font-size:17px;background:transparent}
+.soummam-app .quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
+.soummam-app .quick-product{text-align:start;border:1px solid var(--line);border-radius:16px;padding:15px;
+  background:linear-gradient(150deg,#ffffff 55%,var(--mint-soft));display:grid;gap:3px;
+  transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.soummam-app .quick-product:hover:not(:disabled){transform:translateY(-2px);border-color:var(--primary);box-shadow:var(--shadow-lift)}
+.soummam-app .quick-product b{font-size:16px;color:var(--ink)}
+.soummam-app .quick-product span{font-size:12.5px;color:var(--ink-2)}
+.soummam-app .quick-product strong{font-size:20px;color:var(--primary-strong);font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.soummam-app .quick-cart{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.soummam-app .quick-cart li{display:flex;justify-content:space-between;align-items:center;gap:14px;
+  border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:#fff}
+.soummam-app .quick-cart b{display:block;color:var(--ink)}
+.soummam-app .quick-cart span{color:var(--ink-2);font-size:13.5px;font-variant-numeric:tabular-nums}
+.soummam-app .quick-qty{display:flex;align-items:center;gap:7px}
+.soummam-app .quick-qty input{width:72px;text-align:center;min-height:42px;border-radius:11px}
+.soummam-app .quick-qty button{width:42px;height:42px;border-radius:11px;border:1px solid var(--line-strong);
+  background:var(--surface-2);display:grid;place-items:center;color:var(--primary-strong)}
+.soummam-app .quick-checkout{margin-top:16px;align-items:end}
+
+/* Dark theme keeps the same identity, deeper surfaces */
+[data-theme="dark"] body{background:var(--bg)}
+[data-theme="dark"] .soummam-app .stat-card,
+[data-theme="dark"] .soummam-app .salesdash-kpis article,
+[data-theme="dark"] .soummam-app .reports-kpis article,
+[data-theme="dark"] .soummam-app .purchase-panel,
+[data-theme="dark"] .soummam-app .assistant-answer,
+[data-theme="dark"] .soummam-app .quick-product,
+[data-theme="dark"] .soummam-app .quick-cart li{background:linear-gradient(150deg,var(--surface),var(--surface-2))}
+[data-theme="dark"] .soummam-app .assistant-rows>div{background:var(--surface-2)}
+[data-theme="dark"] .soummam-app .product-label{background:#fff}
+[data-theme="dark"] .soummam-app .quick-search{background:var(--surface)}
+[data-theme="dark"] .soummam-app .nav-item>svg{background:rgba(255,255,255,.08)}
+
+@media (prefers-reduced-motion:reduce){
+  .soummam-app .page-content>*,.soummam-app .stat-card,.soummam-app .quick-product,
+  .soummam-app .assistant-chip,.soummam-app .purchase-primary{animation:none;transition:none}
+}
+@media print{
+  .soummam-app .alert-bell{display:none!important}
+}
+.soummam-app .sidebar{box-sizing:border-box}
+.soummam-app .nav-item>span.active-dot{flex:none;width:7px;height:7px}
+.soummam-app .labels-actions label{display:flex;align-items:center;gap:8px}

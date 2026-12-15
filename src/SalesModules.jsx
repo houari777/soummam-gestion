@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
+import { codeLabel } from './lib/i18n.js';
 import { Printer, Search, Wallet } from 'lucide-react';
 import { productImageOf } from './lib/admin.js';
 import { readData as read, writeData, writeMany } from './lib/data.js';
@@ -42,12 +43,12 @@ export function SalesOperations({ language = 'ar', actor }) {
     const invoice = data.invoices.find((i) => String(i.id) === String(voucherForm.invoiceId));
     const order = data.orders.find((o) => String(o.id) === String(invoice?.orderId));
     const result = buildReceiptVoucher({ order, invoice, receivedBy: voucherForm.receivedBy, amount: Number(voucherForm.amount), date: voucherForm.date, method: voucherForm.method, actor, vouchers: data.vouchers });
-    if (!result.ok) { setNotice(result.error); return; }
+    if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     if (writeMany([[RECEIPT_VOUCHERS_KEY, [result.voucher, ...data.vouchers]], [ACTIVITY_LOG_KEY, withActivity('receipt.created', 'receipt-voucher', result.voucher.id, { number: result.voucher.number })]], undefined, { audit: { action: 'receipt.created', entity: 'receipt-voucher', entityId: result.voucher.id } })) { refresh(); setNotice(tx('Bon de réception créé.', 'تم إنشاء وصل الاستلام.')); }
   };
   const openCash = () => {
     const result = openCashSession({ sessions: data.sessions, date: todayAlgiers(), openingBalance: Number(cashForm.opening), actor });
-    if (!result.ok) { setNotice(result.error); return; }
+    if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     if (writeData(CASH_SESSIONS_KEY, [result.session, ...data.sessions], undefined, { audit: { action: 'cash.opened', entity: 'cash-session', entityId: result.session.id } })) refresh();
   };
   const addExpense = () => {
@@ -57,13 +58,13 @@ export function SalesOperations({ language = 'ar', actor }) {
   };
   const closeCash = () => {
     const result = closeCashSession({ session: todaySession, countedBalance: Number(cashForm.counted), payments: data.payments, expenses: data.expenses, vouchers: data.vouchers, actor });
-    if (!result.ok) { setNotice(result.error); return; }
+    if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     if (writeData(CASH_SESSIONS_KEY, data.sessions.map((s) => s.id === result.session.id ? result.session : s), undefined, { audit: { action: 'cash.closed', entity: 'cash-session', entityId: result.session.id, details: { difference: result.session.difference } } })) { refresh(); setNotice(`${tx('Écart', 'الفرق')}: ${money(result.session.difference)}`); }
   };
   const changeVehicle = () => {
     const route = data.routes.find((r) => String(r.id) === String(vehicleForm.routeId));
     const result = buildVehicleChange({ route, oldVehicle: data.vehicles.find((v) => String(v.id) === String(vehicleForm.oldVehicleId)), newVehicle: data.vehicles.find((v) => String(v.id) === String(vehicleForm.newVehicleId)), driver: data.drivers.find((d) => String(d.id) === String(vehicleForm.driverId)), reason: vehicleForm.reason, actor });
-    if (!result.ok) { setNotice(result.error); return; }
+    if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     const routes = route ? data.routes.map((r) => r.id === route.id ? { ...r, vehicleId: result.change.newVehicleId, vehicleChangeIds: [...(r.vehicleChangeIds || []), result.change.id] } : r) : data.routes;
     if (writeMany([[VEHICLE_CHANGES_KEY, [result.change, ...data.vehicleChanges]], ['soummam-delivery-routes-v1', routes], [ACTIVITY_LOG_KEY, withActivity('vehicle.changed', 'vehicle', result.change.newVehicleId, { oldVehicleId: result.change.oldVehicleId })]], undefined, { audit: { action: 'vehicle.changed', entity: 'vehicle-change', entityId: result.change.id, reason: result.change.reason } })) { refresh(); setNotice(tx('Changement de véhicule documenté.', 'تم توثيق تغيير المركبة.')); }
   };
@@ -94,7 +95,7 @@ export function SalesOperations({ language = 'ar', actor }) {
     {!data.vouchers.length ? <EmptyState>{tx('Aucun bon.', 'لا وصولات بعد.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Bon', 'الوصل')}</th><th>{tx('Commande', 'الطلبية')}</th><th>{tx('Facture', 'الفاتورة')}</th><th>{tx('Reçu par', 'المستلم')}</th><th>{tx('Montant', 'المبلغ')}</th><th>{tx('Date', 'التاريخ')}</th></tr></thead><tbody>{data.vouchers.map((v) => <tr key={v.id}><td>{v.number}</td><td>{v.orderNumber}</td><td>{v.invoiceNumber}</td><td>{v.receivedBy}</td><td>{money(v.amount)}</td><td>{v.date}</td></tr>)}</tbody></table></div>}
     </section>
     <section className="purchase-panel"><h3><Wallet size={17}/>{tx('Caisse du jour', 'صندوق اليوم')}</h3>
-      {summary && <p>{tx('Ouverture', 'الافتتاح')}: {money(summary.opening)} · {tx('Recettes', 'المقبوضات')}: {money(summary.receipts)} · {tx('Dépenses', 'المصروفات')}: {money(summary.expenses)} · {tx('Théorique', 'النظري')}: <b>{money(summary.theoretical)}</b> · {tx('État', 'الحالة')}: {todaySession.status}</p>}
+      {summary && <p>{tx('Ouverture', 'الافتتاح')}: {money(summary.opening)} · {tx('Recettes', 'المقبوضات')}: {money(summary.receipts)} · {tx('Dépenses', 'المصروفات')}: {money(summary.expenses)} · {tx('Théorique', 'النظري')}: <b>{money(summary.theoretical)}</b> · {tx('État', 'الحالة')}: {codeLabel(todaySession.status, language)}</p>}
       <div className="purchase-fields">
         <label>{tx('Fond d’ouverture', 'رصيد الفتح')}<input type="number" min="0" step="0.01" value={cashForm.opening} onChange={(e) => setCashForm({ ...cashForm, opening: e.target.value })}/></label>
         {canWrite && <button className="purchase-primary" onClick={openCash}>{tx('Ouvrir', 'فتح الصندوق')}</button>}
@@ -116,7 +117,7 @@ export function SalesOperations({ language = 'ar', actor }) {
     {data.vehicleChanges.map((c) => <p key={c.id}>{c.date} · {c.oldVehicleLabel} → {c.newVehicleLabel} · {c.driverName} · {c.reason}</p>)}
     </section>
     <section className="purchase-panel"><h3>{tx('Activité commerciale', 'سجل النشاط التجاري')}</h3>
-      {!data.activity.length ? <EmptyState>{tx('Aucune activité enregistrée ici.', 'لا نشاط مسجل هنا بعد.')}</EmptyState> : data.activity.slice(0, 100).map((a) => <p key={a.id}>{String(a.at).slice(0, 16).replace('T', ' ')} · {a.type} · {a.entity} · {a.actorUsername || '—'}</p>)}
+      {!data.activity.length ? <EmptyState>{tx('Aucune activité enregistrée ici.', 'لا نشاط مسجل هنا بعد.')}</EmptyState> : data.activity.slice(0, 100).map((a) => <p key={a.id}>{String(a.at).slice(0, 16).replace('T', ' ')} · {codeLabel(a.type, language)} · {codeLabel(a.entity, language)} · {a.actorUsername || '—'}</p>)}
     </section>
   </div></LanguageBoundary>;
 }
@@ -138,7 +139,7 @@ export function WhatsAppOrderAnalysis({ language = 'ar', actor }) {
   const toggleLine = (index) => setAnalysis({ ...analysis, lines: analysis.lines.map((l, i) => i === index ? { ...l, confirmed: !l.confirmed } : l) });
   const createOrder = () => {
     const result = orderFromWhatsAppAnalysis({ analysis, customerId, number: nextDocumentNumber(data.orders, 'CMD'), date: todayAlgiers(), actor });
-    if (!result.ok) { setNotice(result.error); return; }
+    if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     const savedAnalysis = { ...analysis, status: 'order-created', orderId: result.order.id };
     if (writeMany([
       ['soummam-sales-orders-v1', [result.order, ...data.orders]],
@@ -153,12 +154,12 @@ export function WhatsAppOrderAnalysis({ language = 'ar', actor }) {
       <textarea className="wa-message" rows="8" value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('Exemple: Lait 1L x 10', 'مثال: حليب 1 لتر × ١٠')}/>
       {canWrite && <button className="purchase-primary" onClick={analyze}>{tx('Analyser et conserver l’original', 'تحليل وحفظ الأصل')}</button>}
       {analysis && <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Ligne originale', 'السطر الأصلي')}</th><th>Code</th><th>{tx('Quantité', 'الكمية')}</th><th>{tx('Prix approuvé', 'السعر المعتمد')}</th><th>{tx('État', 'الحالة')}</th><th>{tx('Confirmée', 'مؤكدة')}</th></tr></thead><tbody>
-        {analysis.lines.map((line, i) => <tr key={i}><td>{line.raw}</td><td>{line.code || '—'}</td><td>{line.quantity}</td><td>{line.price ? money(line.price) : '—'}</td><td>{line.status}</td><td><input type="checkbox" disabled={line.status !== 'matched'} checked={Boolean(line.confirmed)} onChange={() => toggleLine(i)}/></td></tr>)}
+        {analysis.lines.map((line, i) => <tr key={i}><td>{line.raw}</td><td>{line.code || '—'}</td><td>{line.quantity}</td><td>{line.price ? money(line.price) : '—'}</td><td>{codeLabel(line.status, language)}</td><td><input type="checkbox" disabled={line.status !== 'matched'} checked={Boolean(line.confirmed)} onChange={() => toggleLine(i)}/></td></tr>)}
       </tbody></table></div>}
       {canWrite && analysis && <button className="purchase-primary" onClick={createOrder}>{tx('Créer la commande après confirmation de toutes les lignes', 'إنشاء الطلبية بعد تأكيد كل الأسطر')}</button>}
     </section>
     <section className="purchase-panel"><h3>{tx('Analyses conservées sur ce poste', 'التحليلات المحفوظة على هذا الجهاز')}</h3>
-      {data.analyses.map((a) => <p key={a.id}>{String(a.createdAt).slice(0, 16).replace('T', ' ')} · {a.status} · {(a.lines || []).length} {tx('lignes', 'سطور')}</p>)}
+      {data.analyses.map((a) => <p key={a.id}>{String(a.createdAt).slice(0, 16).replace('T', ' ')} · {codeLabel(a.status, language)} · {(a.lines || []).length} {tx('lignes', 'سطور')}</p>)}
     </section>
   </div></LanguageBoundary>;
 }

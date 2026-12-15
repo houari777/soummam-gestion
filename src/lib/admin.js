@@ -410,14 +410,16 @@ export function rejectPendingImport({ pendingImports = [], importId, reason, act
   const rejected = { ...item, status: 'rejected', rejectedAt: now || new Date().toISOString(), rejectedBy: actor?.username || null, rejectionReason: reason.trim() };
   return { ok: true, item: rejected, pendingImports: pendingImports.map((i) => String(i.id) === String(importId) ? rejected : i) };
 }
-export function adminReportRows(kind, data = {}, { today = todayAlgiers() } = {}) {
+export function adminReportRows(kind, data = {}, { today = todayAlgiers(), language = 'fr' } = {}) {
+  const productName = (p) => (language === 'ar' ? (p.nameAr || p.nameFr || p.name || '') : (p.nameFr || p.nameAr || p.name || ''));
+  const statusLabel = (st) => (language === 'ar' ? ({ 'Réceptionnée': 'مستلمة', 'Brouillon': 'مسودة', 'Contrôlée': 'مراقبة', 'À corriger': 'تحتاج تصحيحًا', 'Annulée': 'ملغاة' }[st] || st) : st);
   const products = (data['soummam-nomenclature-v1'] || []).map(normalizeProduct);
   const lots = data['soummam-stock-lots-v1'] || [];
-  if (kind === 'purchases') return (data['soummam-purchase-invoices-v1'] || []).map((i) => [i.number, i.date, i.supplierId, i.status, num(i.total)]);
-  if (kind === 'stock') return stockSummary({ products, lots, pendingImports: data[PENDING_IMPORTS_KEY] || [], today }).rows.map((r) => [r.product.code, r.product.nameFr, r.available, r.reserved, r.quarantined, r.damaged, r.value]);
+  if (kind === 'purchases') return (data['soummam-purchase-invoices-v1'] || []).map((i) => [i.number, i.date, (data['soummam-suppliers-v1'] || []).find((s) => String(s.id) === String(i.supplierId))?.name || i.supplierId, statusLabel(i.status), num(i.total)]);
+  if (kind === 'stock') return stockSummary({ products, lots, pendingImports: data[PENDING_IMPORTS_KEY] || [], today }).rows.map((r) => [r.product.code, productName(r.product), r.available, r.reserved, r.quarantined, r.damaged, r.value]);
   if (kind === 'expiry') return lots.filter((l) => num(l.remaining) > 0).sort((a, b) => String(a.expiry).localeCompare(String(b.expiry))).map((l) => [l.code, l.name, l.lot, l.expiry || '', num(l.remaining)]);
   if (kind === 'suppliers') return (data['soummam-suppliers-v1'] || []).map((s) => { const st = supplierStatement({ supplierId: s.id, invoices: data['soummam-purchase-invoices-v1'] || [], payments: data[SUPPLIER_PAYMENTS_KEY] || [], returns: data['soummam-supplier-returns-v1'] || [] }); return [s.name, s.phone || '', st.invoiced, st.paid, st.returned, st.balance]; });
-  if (kind === 'estimated-profit') return products.map((p) => { const qty = lots.filter((l) => l.code === p.code && !l.quarantined).reduce((s, l) => s + Math.max(0, num(l.remaining)), 0); return [p.code, p.nameFr, qty, p.purchasePrice, p.approvedPrice, roundMoney(qty * (p.approvedPrice - p.purchasePrice))]; });
+  if (kind === 'estimated-profit') return products.map((p) => { const qty = lots.filter((l) => l.code === p.code && !l.quarantined).reduce((s, l) => s + Math.max(0, num(l.remaining)), 0); return [p.code, productName(p), qty, p.purchasePrice, p.approvedPrice, roundMoney(qty * (p.approvedPrice - p.purchasePrice))]; });
   return [];
 }
 export function rowsToCsv(rows = []) {

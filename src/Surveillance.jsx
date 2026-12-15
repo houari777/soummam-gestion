@@ -3,13 +3,13 @@ import LanguageBoundary from './LanguageBoundary.jsx';
 import {Camera, ShieldCheck, WifiOff, Settings2, ExternalLink, Plus, Save, AlertTriangle, ClipboardList, CircleHelp} from 'lucide-react';
 import {readData as read, writeData} from './lib/data.js';
 import {can} from './lib/access.js';
-import { newId } from './lib/phase5.js';
+import { dateTimeLocalAlgiers, newId } from './lib/phase5.js';
 import { EmptyState } from './components/ui.jsx';
 
 const KEY='soummam-surveillance-config-v1';
 const EVENT_KEY='soummam-surveillance-events-v1';
 const initialCameras=()=>Array.from({length:8},(_,i)=>({id:i+1,name:'Caméra '+String(i+1).padStart(2,'0'),zone:['Entrée principale','Zone de vente','Caisse','Réserve','Réception marchandises','Dépôt','Parking','Sortie / quai'][i],enabled:true}));
-const initialConfig={dvrBrand:'Inconnue',dvrModel:'Non identifié',dvrIp:'',webPort:'',protocol:'unknown',channels:'8',notes:'8 caméras analogiques déclarées. DVR à identifier.'};
+const initialConfig={dvrBrand:'Inconnue',dvrModel:'Non identifié',dvrIp:'',webPort:'',protocol:'unknown',channels:'8',notes:''};
 const eventTypes=['Mouvement inhabituel','Ouverture / fermeture','Accès zone stock','Incident caisse','Réception / expédition','Vérification vidéo','Autre'];
 export default function Surveillance({language='ar',actor}){
  const canWrite=can(actor?.role,'sales.write');

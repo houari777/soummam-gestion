@@ -1,5 +1,6 @@
 import {useMemo,useState} from 'react';
 import LanguageBoundary from './LanguageBoundary.jsx';
+import { productDisplayName } from './lib/i18n.js';
 import {ClipboardCheck,PlusCircle,MinusCircle,Save,Download,AlertTriangle,History} from 'lucide-react';
 import {allocateLots} from './lib/phase1.js';
 import {validateDocumentDate} from './lib/phase2.js';
@@ -11,7 +12,7 @@ const today = todayAlgiers;
 const qty=n=>Number(n||0).toLocaleString('fr-FR',{maximumFractionDigits:3});
 export default function Stocktake({language='ar',actor}){
  const canWrite=can(actor?.role,'purchases.write');
- const canExport=can(actor?.role,'export.sensitive');
+ const canExport=can(actor?.role,'export.sensitive'); const tx=(fr,a)=>language==='ar'?a:fr;
  const [lots,setLots]=useState(()=>read('soummam-stock-lots-v1',[]));
  const [movements,setMovements]=useState(()=>read('soummam-stock-movements-v1',[]));
  const [counts,setCounts]=useState(()=>read('soummam-stock-counts-v1',[]));
@@ -21,7 +22,9 @@ export default function Stocktake({language='ar',actor}){
  const [reason,setReason]=useState('Écart inventaire physique');
  const [notes,setNotes]=useState('');
  const [notice,setNotice]=useState('Effectuez un comptage physique, comparez-le au stock théorique puis validez un écart documenté.');
- const products=useMemo(()=>[...new Map(lots.map(l=>[String(l.code),{code:String(l.code),name:l.name||String(l.code),unit:l.unit||'Carton'}])).values()], [lots]);
+ const [catalogue]=useState(()=>read('soummam-nomenclature-v1',[]));
+ const nameOf=(code,fallback)=>productDisplayName(catalogue.find(p=>String(p.code)===String(code))||fallback,language);
+ const products=useMemo(()=>[...new Map(lots.map(l=>[String(l.code),{code:String(l.code),name:l.name||String(l.code),nameAr:l.nameAr,nameFr:l.nameFr,unit:l.unit||'Carton'}])).values()], [lots]);
  const selected=products.find(p=>p.code===code);
  const book=lots.filter(l=>String(l.code)===code).reduce((s,l)=>s+Math.max(0,Number(l.remaining)||0),0);
  const physicalValue=Number(physical);
@@ -57,7 +60,7 @@ export default function Stocktake({language='ar',actor}){
  const exportCsv=()=>{
   if(!canExport){setNotice('تصدير CSV مقصور على المالك.');return}
   recordAudit({action:'export.sensitive',entity:'stocktake-report'});
-  const rows=[['Document','Date','Code','Produit','Stock théorique','Stock physique','Écart','Motif'],...counts.map(c=>[c.document,c.date,c.code,c.name,c.bookQuantity,c.physicalQuantity,c.difference,c.reason])];
+  const rows=[[tx('Document','المحضر'),tx('Date','التاريخ'),tx('Code','الرمز'),tx('Produit','المنتج'),tx('Stock théorique','الرصيد النظري'),tx('Stock physique','الرصيد الفعلي'),tx('Écart','الفرق'),tx('Motif','السبب')],...counts.map(c=>[c.document,c.date,c.code,c.name,c.bookQuantity,c.physicalQuantity,c.difference,c.reason])];
   const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='inventaires-soummam.csv';a.click();URL.revokeObjectURL(url);
  };
@@ -66,7 +69,7 @@ export default function Stocktake({language='ar',actor}){
   {canWrite&&<section className="purchase-panel"><h3><ClipboardCheck size={17}/> Inventaire physique & régularisation</h3>
    <p className="moves-help">اختر المنتج، أدخل الكمية التي أحصيتها فعلياً، ثم راجع الفرق قبل التسوية. لا تُعدّل الفواتير الأصلية أو بيانات الموردين.</p>
    <div className="stocktake-form">
-    <label>المنتج<select value={code} onChange={e=>{setCode(e.target.value);setPhysical('')}}><option value="">اختر منتجاً له دفعات</option>{products.map(p=><option key={p.code} value={p.code}>{p.code} — {p.name}</option>)}</select></label>
+    <label>المنتج<select value={code} onChange={e=>{setCode(e.target.value);setPhysical('')}}><option value="">اختر منتجاً له دفعات</option>{products.map(p=><option key={p.code} value={p.code}>{p.code} — {nameOf(p.code,p)}</option>)}</select></label>
     <label>تاريخ الجرد<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
     <label>الكمية الفعلية<input type="number" min="0" step="0.001" value={physical} onChange={e=>setPhysical(e.target.value)} placeholder="الكمية بعد العد"/></label>
     <label>سبب التسوية<select value={reason} onChange={e=>setReason(e.target.value)}><option>Écart inventaire physique</option><option>Casse / perte constatée</option><option>Erreur de réception</option><option>Erreur de sortie</option><option>Autre</option></select></label>
@@ -76,7 +79,7 @@ export default function Stocktake({language='ar',actor}){
    <button className="purchase-primary" disabled={!selected||physical===''||!Number.isFinite(physicalValue)||physicalValue<0||delta===0} onClick={validate}><Save size={14}/> تأكيد محضر الجرد وتسوية المخزون</button>
   </section>}
   <section className="purchase-panel"><div className="purchase-list-head"><h3><History size={17}/> سجل محاضر الجرد</h3>{canExport&&<button className="billing-action" onClick={exportCsv}><Download size={13}/> Export CSV</button>}</div>
-   {!counts.length?<EmptyState>لا توجد محاضر جرد مسجلة.</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المحضر</th><th>التاريخ</th><th>المنتج</th><th>نظري</th><th>فعلي</th><th>الفرق</th><th>السبب</th></tr></thead><tbody>{counts.map(c=><tr key={c.id}><td><b>{c.document}</b></td><td>{c.date}</td><td>{c.name}<small>{c.code}</small></td><td>{qty(c.bookQuantity)}</td><td>{qty(c.physicalQuantity)}</td><td><b>{c.difference>0?'+':''}{qty(c.difference)}</b></td><td>{c.reason}</td></tr>)}</tbody></table></div>}
+   {!counts.length?<EmptyState>لا توجد محاضر جرد مسجلة.</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>المحضر</th><th>التاريخ</th><th>المنتج</th><th>نظري</th><th>فعلي</th><th>الفرق</th><th>السبب</th></tr></thead><tbody>{counts.map(c=><tr key={c.id}><td><b>{c.document}</b></td><td>{c.date}</td><td>{nameOf(c.code,c)}<small>{c.code}</small></td><td>{qty(c.bookQuantity)}</td><td>{qty(c.physicalQuantity)}</td><td><b>{c.difference>0?'+':''}{qty(c.difference)}</b></td><td>{c.reason}</td></tr>)}</tbody></table></div>}
   </section>
   <p className="purchase-footnote">كل تسوية تنشئ حركة مخزنية مرتبطة برقم محضر. الفرق السالب يخصم من الدفعات وفق FEFO، والفرق الموجب ينشئ دفعة تعديل منفصلة دون سعر شراء (0) حتى لا يوهم النظام بوجود تكلفة مؤكدة. يلزم اعتماد المحضر وتوقيعه ورقياً وفق إجراءات المؤسسة.</p>
  </div></LanguageBoundary>;

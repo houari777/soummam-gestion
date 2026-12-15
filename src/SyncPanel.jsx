@@ -6,7 +6,7 @@ import { listConflicts, localSyncStatus, resolveConflict, runClientSync } from '
 import { readData, recordAudit } from './lib/data.js';
 import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY } from './lib/admin.js';
 import { SYNC_PROTOCOL_VERSION } from './lib/sync.js';
-import { translateKey } from './lib/i18n.js';
+import { codeLabel, translateKey } from './lib/i18n.js';
 
 // Owner-only LAN sync centre, present in both programs. Purchasing hosts the
 // server; sales connects to it. The pairing code is typed here once, sent to
@@ -152,20 +152,20 @@ export default function SyncPanel({ language = 'ar', actor }) {
   const directionLabel = (direction) => ({
     'sales-to-admin': translateKey('sync.direction.salesToAdmin', language),
     'admin-confirmation': translateKey('sync.direction.adminConfirmation', language),
-  }[direction] || direction || '—');
+  }[direction] || codeLabel(direction, language));
   const typeLabel = (type) => ({
     'stock.sale': translateKey('sync.type.stockSale', language),
     'stock.return': translateKey('sync.type.stockReturn', language),
     'exchange.report': translateKey('sync.type.exchangeReport', language),
     'record.upsert': translateKey('sync.type.recordUpsert', language),
     'record.delete': translateKey('sync.type.recordDelete', language),
-  }[type] || type || '—');
+  }[type] || codeLabel(type, language));
   const resultLabel = (result) => ({
     'pending-import': translateKey('sync.result.pendingImport', language),
     confirmed: translateKey('sync.result.confirmed', language),
     rejected: translateKey('sync.result.rejected', language),
     'duplicate-confirmed': translateKey('sync.result.duplicateConfirmed', language),
-  }[result] || result || '—');
+  }[result] || codeLabel(result, language));
 
   return (
     <LanguageBoundary language={language}>
@@ -260,8 +260,8 @@ export default function SyncPanel({ language = 'ar', actor }) {
               <div className="integrity-row" key={conflict.id}>
                 <span className="integrity-check"><AlertTriangle size={16} /></span>
                 <div>
-                  <b>{conflict.type}</b>
-                  <small dir="ltr">{conflict.collection} · {conflict.recordId}</small>
+                  <b>{codeLabel(conflict.type, language)}</b>
+                  <small>{codeLabel(conflict.collection, language)} · <span dir="ltr">{conflict.recordId}</span></small>
                   {conflict.details?.code && (
                     <small>{tx('Article', 'المنتج')} {conflict.details.code} — {tx('manquant', 'النقص')} {conflict.details.shortage}</small>
                   )}
@@ -327,7 +327,7 @@ export default function SyncPanel({ language = 'ar', actor }) {
                         <td>{formatAt(entry.at)}</td>
                         <td>{directionLabel(entry.direction)}</td>
                         <td>{typeLabel(entry.type)}
-                          {entry.collection && <small dir="ltr">{entry.collection}</small>}</td>
+                          {entry.collection && <small>{codeLabel(entry.collection, language)}</small>}</td>
                         <td><b dir="ltr">{entry.sourceNumber || entry.recordId || '—'}</b></td>
                         <td>{resultLabel(entry.result)}</td>
                         <td>{entry.actorUsername || '—'}{entry.policy ? ` · ${entry.policy}` : ''}</td>

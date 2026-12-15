@@ -31,6 +31,10 @@ import SalesReports from './SalesReports.jsx';
 import BackupPanel from './BackupPanel.jsx';
 import { AdminDashboard, AdminOperations, AdminReports } from './AdminModules.jsx';
 import { CustomerStatements, SalesOperations, WhatsAppOrderAnalysis } from './SalesModules.jsx';
+import {
+  AlertsModule, AssistantModule, ExpensesModule, LabelsModule, QuickSaleModule,
+  ZakatModule, currentAlertCount,
+} from './InsightsModules.jsx';
 import { translateKey } from './lib/i18n.js';
 import { Badge } from './components/ui.jsx';
 import { todayAlgiers, addDays } from './lib/phase5.js';
@@ -39,7 +43,8 @@ import {
   Boxes, Building2, CalendarDays, CarFront, CheckCircle2, ClipboardList,
   FileCheck2, FileText, Gauge, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingBag, ShoppingCart, Truck, Users, Wallet, LogOut, Lock, ShieldCheck, History,
-  Warehouse, X, Languages, Milk, AlertTriangle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Wifi
+  Warehouse, X, Languages, Milk, AlertTriangle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Wifi,
+  Bot, BellRing, ReceiptText, HandCoins, Barcode, Zap
 } from 'lucide-react';
 
 const labels = {
@@ -68,7 +73,7 @@ const labels = {
     trace:'تتبع العمليات', traceNote:'سجل الحركات والتعديلات حسب الوظائف المتاحة.',
     back:'العودة إلى لوحة القيادة', footer:'حل لإدارة المشتريات والمخزون والمبيعات والتوزيع',
     language:'اللغة', arabic:'العربية', french:'Français', search:'بحث في الأقسام',
-    groupDaily:'اليومية', groupCatalog:'التموين', groupStock:'المخزون', groupCommercial:'التجاري',
+    groupDaily:'اليومية', groupCatalog:'التموين', groupStock:'المخزون', groupCommercial:'التجاري', assistant:'اسأل البرنامج', alertsCenter:'مركز التنبيهات', expenses:'المصاريف والربح الصافي', zakat:'حاسبة الزكاة', labels:'ملصقات الباركود', quickSale:'طلب سريع',
     groupDistribution:'التوزيع', groupFinance:'المالية', groupTools:'أدوات وتقارير', users:'المستخدمون والصلاحيات', audit:'سجل التدقيق', backup:'النسخ الاحتياطية', sync:'مزامنة الشبكة المحلية', logout:'تسجيل الخروج', lock:'قفل الجلسة', noModule:'لا قسم مطابق للبحث',
     articlesNote:'مسجلة على هذا الجهاز', dailyOpsNote:'فواتير وحركات بتاريخ اليوم',
     stockNote:'وحدات متبقية في الدفعات', alertsNote:'دفعات منتهية أو تنتهي خلال 30 يومًا', alertsClear:'لا دفعات منتهية أو قريبة الانتهاء', darkMode:'الوضع الداكن', lightMode:'الوضع الفاتح', collapseSidebar:'طي الشريط الجانبي', expandSidebar:'توسيع الشريط الجانبي', palette:'بحث شامل في الأقسام', palettePlaceholder:'اكتب اسم القسم…', paletteHint:'Ctrl+K للفتح، الأسهم للتنقل، Enter للاختيار، Esc للإغلاق'
@@ -99,7 +104,7 @@ const labels = {
     trace:'Traçabilité des opérations', traceNote:'Historique des mouvements et modifications selon les fonctions disponibles.',
     back:'Retour au tableau de bord', footer:'Solution de gestion des achats, du stock, des ventes et de la distribution',
     language:'Langue', arabic:'العربية', french:'Français', search:'Rechercher un module',
-    groupDaily:'QUOTIDIEN', groupCatalog:'APPROVISIONNEMENT', groupStock:'STOCK', groupCommercial:'COMMERCIAL',
+    groupDaily:'QUOTIDIEN', groupCatalog:'APPROVISIONNEMENT', groupStock:'STOCK', groupCommercial:'COMMERCIAL', assistant:'Demandez au programme', alertsCenter:'Centre d’alertes', expenses:'Charges & résultat net', zakat:'Calculateur de zakat', labels:'Étiquettes codes-barres', quickSale:'Commande rapide',
     groupDistribution:'DISTRIBUTION', groupFinance:'FINANCE', groupTools:'OUTILS & RAPPORTS', users:'Utilisateurs & rôles', audit:'Journal d’audit', backup:'Sauvegardes', sync:'Synchronisation LAN', logout:'Se déconnecter', lock:'Verrouiller', noModule:'Aucun module ne correspond à la recherche',
     articlesNote:'Référencés sur ce poste', dailyOpsNote:'Factures et mouvements datés du jour',
     stockNote:'Unités restantes dans les lots', alertsNote:'Lots expirés ou expirant sous 30 jours', alertsClear:'Aucun lot expiré ou proche de l’expiration', darkMode:'Mode sombre', lightMode:'Mode clair', collapseSidebar:'Réduire le menu', expandSidebar:'Déployer le menu', palette:'Recherche de modules', palettePlaceholder:'Nom du module…', paletteHint:'Ctrl+K pour ouvrir, flèches pour naviguer, Entrée pour choisir, Échap pour fermer'
@@ -108,32 +113,33 @@ const labels = {
 
 const workspaces = {
   achats: { modules: [
-    ['overview','LayoutDashboard'],['nomenclature','ClipboardList'],['stocktake','ClipboardList'],
+    ['overview','LayoutDashboard'],['assistant','Bot'],['alertsCenter','BellRing'],['nomenclature','ClipboardList'],['labels','Barcode'],['stocktake','ClipboardList'],
     ['suppliers','Building2'],['supplierInvoices','FileText'],['receiving','ArrowDownToLine'],
     ['stockLots','Warehouse'],['movements','ArrowLeftRight'],['supplierReturns','ArrowLeftRight'],
-    ['adminOps','ArrowLeftRight'],['purchaseReports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
+    ['adminOps','ArrowLeftRight'],['expenses','ReceiptText'],['zakat','HandCoins'],['purchaseReports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]},
   ventes: { modules: [
-    ['overview','LayoutDashboard'],['customers','Users'],
+    ['overview','LayoutDashboard'],['assistant','Bot'],['alertsCenter','BellRing'],['quickSale','Zap'],['customers','Users'],
     ['orders','ClipboardList'],['loading','Package'],['drivers','CarFront'],['routes','Truck'],
     ['deliveryDocs','Truck'],['invoices','FileText'],['collections','Wallet'],
-    ['customerReturns','ArrowLeftRight'],['salesOps','Wallet'],['customerStatements','Users'],['whatsapp','Bell'],['whatsappAnalysis','Bell'],['surveillance','Activity'],['reports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
+    ['customerReturns','ArrowLeftRight'],['salesOps','Wallet'],['expenses','ReceiptText'],['zakat','HandCoins'],['customerStatements','Users'],['whatsapp','Bell'],['whatsappAnalysis','Bell'],['surveillance','Activity'],['reports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]}
 };
-const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ShieldCheck,History,Archive,Wifi};
+const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ShieldCheck,History,Archive,Wifi,Bot,BellRing,ReceiptText,HandCoins,Barcode,Zap};
 // Sidebar groups (Mizan): same modules, organised by daily work instead of one flat list.
 const navGroups = {
   achats: [
-    ['groupDaily', ['overview']],
-    ['groupCatalog', ['nomenclature','suppliers','supplierInvoices','receiving']],
+    ['groupDaily', ['overview','assistant','alertsCenter']],
+    ['groupCatalog', ['nomenclature','labels','suppliers','supplierInvoices','receiving']],
     ['groupStock', ['stockLots','movements','stocktake','supplierReturns','adminOps']],
+    ['groupFinance', ['expenses','zakat']],
     ['groupTools', ['purchaseReports','users','audit','backup','sync']]
   ],
   ventes: [
-    ['groupDaily', ['overview']],
-    ['groupCommercial', ['customers','customerStatements','orders','loading']],
+    ['groupDaily', ['overview','assistant','alertsCenter']],
+    ['groupCommercial', ['quickSale','customers','customerStatements','orders','loading']],
     ['groupDistribution', ['drivers','routes','deliveryDocs']],
-    ['groupFinance', ['invoices','collections','customerReturns','salesOps']],
+    ['groupFinance', ['invoices','collections','customerReturns','salesOps','expenses','zakat']],
     ['groupTools', ['whatsapp','whatsappAnalysis','surveillance','reports','users','audit','backup','sync']]
   ]
 };
@@ -422,6 +428,7 @@ export default function App() {
     .map(([group,keys])=>[group,keys.filter(key=>filtered.some(([moduleKey])=>moduleKey===key))])
     .filter(([,keys])=>keys.length);
   const stats=purchaseStats(t);
+  const alertCount=currentAlertCount();
   const changeWorkspace=value=>{
     if(!canAccessWorkspace(role,value)) return;
     setWorkspace(value);setActive('overview');setQuery('');setSidebarOpen(false);
@@ -456,7 +463,13 @@ export default function App() {
     users:<UsersAdmin language={language} actor={actor} onUsersChanged={handleUsersChanged}/>,
     audit:<AuditLog language={language} actor={actor}/>,
     backup:<BackupPanel language={language} actor={actor} requestedAction={backupRequest}/>,
-    sync:<SyncPanel language={language} actor={actor}/>
+    sync:<SyncPanel language={language} actor={actor}/>,
+    assistant:<AssistantModule language={language}/>,
+    alertsCenter:<AlertsModule language={language} onNavigate={setModule}/>,
+    expenses:<ExpensesModule language={language} actor={actor}/>,
+    zakat:<ZakatModule language={language}/>,
+    labels:<LabelsModule language={language}/>,
+    quickSale:<QuickSaleModule language={language} actor={actor}/>
   };
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'} ${role==='viewer'?'is-readonly':''} ${sidebarCollapsed?'sidebar-collapsed':''}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
@@ -493,7 +506,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="topbar-left"><button className="icon-btn collapse-toggle" onClick={()=>setSidebarCollapsed(v=>!v)} aria-label={sidebarCollapsed?t.expandSidebar:t.collapseSidebar} title={sidebarCollapsed?t.expandSidebar:t.collapseSidebar}>{sidebarCollapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button><button className="icon-btn mobile-menu" onClick={()=>setSidebarOpen(true)} aria-label={t.openMenu}><Menu size={20}/></button><div className="breadcrumb">Soummam <span aria-hidden="true">/</span><b>{t[active]}</b></div></div>
-        <div className="topbar-right"><div className="local-chip"><span/>{t.standalone}</div><div className="language-switch" role="group" aria-label={t.language}><button className={language==='fr'?'selected':''} aria-pressed={language==='fr'} onClick={()=>changeLanguage('fr')}>FR</button><button className={language==='ar'?'selected':''} aria-pressed={language==='ar'} onClick={()=>changeLanguage('ar')}>عربي</button></div><div className="session-chip" title={session.username}><span className="avatar" aria-hidden="true">{(session.displayName||session.username).slice(0,1).toUpperCase()}</span><span className="session-copy"><b data-no-translate>{session.displayName}</b><small>{ROLE_LABELS[role][rtl?'ar':'fr']}</small></span></div><button className="icon-btn palette-toggle" onClick={()=>{setPaletteQuery('');setPaletteIndex(0);setPaletteOpen(true);}} aria-label={t.palette} title={`${t.palette} (Ctrl+K)`}><Search size={17}/></button><button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={theme==='dark'?t.lightMode:t.darkMode} title={theme==='dark'?t.lightMode:t.darkMode}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-btn" onClick={()=>endSession('auth.lock')} aria-label={t.lock} title={t.lock}><Lock size={17}/></button><button className="icon-btn" onClick={()=>endSession('auth.logout')} aria-label={t.logout} title={t.logout}><LogOut size={17}/></button></div>
+        <div className="topbar-right"><div className="local-chip"><span/>{t.standalone}</div><div className="language-switch" role="group" aria-label={t.language}><button className={language==='fr'?'selected':''} aria-pressed={language==='fr'} onClick={()=>changeLanguage('fr')}>FR</button><button className={language==='ar'?'selected':''} aria-pressed={language==='ar'} onClick={()=>changeLanguage('ar')}>عربي</button></div><div className="session-chip" title={session.username}><span className="avatar" aria-hidden="true">{(session.displayName||session.username).slice(0,1).toUpperCase()}</span><span className="session-copy"><b data-no-translate>{session.displayName}</b><small>{ROLE_LABELS[role][rtl?'ar':'fr']}</small></span></div><button className="icon-btn alert-bell" onClick={()=>setModule('alertsCenter')} aria-label={t.alertsCenter} title={t.alertsCenter}><BellRing size={17}/>{alertCount>0&&<span className="alert-count">{alertCount>99?'99+':alertCount}</span>}</button><button className="icon-btn palette-toggle" onClick={()=>{setPaletteQuery('');setPaletteIndex(0);setPaletteOpen(true);}} aria-label={t.palette} title={`${t.palette} (Ctrl+K)`}><Search size={17}/></button><button className="icon-btn theme-toggle" onClick={toggleTheme} aria-label={theme==='dark'?t.lightMode:t.darkMode} title={theme==='dark'?t.lightMode:t.darkMode}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="icon-btn" onClick={()=>endSession('auth.lock')} aria-label={t.lock} title={t.lock}><Lock size={17}/></button><button className="icon-btn" onClick={()=>endSession('auth.logout')} aria-label={t.logout} title={t.logout}><LogOut size={17}/></button></div>
       </header>
       <div className="page-content">
         {permissionNotice&&<div className="data-corrupt-alert permission-alert" role="alert"><AlertTriangle size={18}/><div><b>{translateKey('alert.permissionDeniedTitle', language)}</b><span>{permissionNotice}</span></div><button className="icon-btn" onClick={()=>setPermissionNotice('')} aria-label={t.close}><X size={16}/></button></div>}

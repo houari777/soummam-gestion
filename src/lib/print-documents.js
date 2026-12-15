@@ -1,5 +1,7 @@
 import { escapeHtml } from './phase1.js';
 import { formatMoney } from './phase5.js';
+import { codeLabel } from './i18n.js';
+const money = (v, language) => language === 'fr' ? formatMoney(v) : formatMoney(v).replace(/ DA$/, ' دج');
 
 const L = {
   ar: { dir: 'rtl', route: 'ورقة الجولة', order: 'الترتيب', command: 'الطلبية', client: 'الزبون', address: 'العنوان', status: 'الحالة', commercial: 'وثيقة تجارية', seller: 'البائع', phone: 'الهاتف', date: 'التاريخ', code: 'الرمز', designation: 'التسمية', quantity: 'الكمية', unitPrice: 'سعر الوحدة', total: 'الإجمالي', cancelled: 'وثيقة ملغاة', clientSign: 'توقيع الزبون', stamp: 'الختم والتوقيع', credit: 'إشعار دائن', invoice: 'الفاتورة', reason: 'السبب', returnedQty: 'الكمية المرتجعة', amount: 'المبلغ', creditOnInvoice: 'إشعار على الفاتورة', refund: 'يُعاد إلى الزبون', totalCredit: 'إجمالي الإشعار', ht: 'الإجمالي دون رسوم', vat: 'الرسم على القيمة المضافة', stampDuty: 'حق الطابع', ttc: 'الإجمالي بكل الرسوم' },
@@ -14,7 +16,7 @@ const lineName = (line, language) => language === 'fr' ? (line.nameFr || line.na
 
 export function buildRouteSheetHtml({ route, customer, driver, vehicle, language = 'ar' }) {
   const t = labels(language);
-  const rows = (route.stops || []).map((s) => `<tr><td>${escapeHtml(s.sequence)}</td><td>${escapeHtml(s.orderNumber)}</td><td>${escapeHtml(customer?.(s.customerId)?.name || '')}</td><td>${escapeHtml(customer?.(s.customerId)?.address || '')}</td><td>${escapeHtml(s.status)}</td></tr>`).join('');
+  const rows = (route.stops || []).map((s) => `<tr><td>${escapeHtml(s.sequence)}</td><td>${escapeHtml(s.orderNumber)}</td><td>${escapeHtml(customer?.(s.customerId)?.name || '')}</td><td>${escapeHtml(customer?.(s.customerId)?.address || '')}</td><td>${escapeHtml(codeLabel(s.status, language))}</td></tr>`).join('');
   return page(language, route.number, `<header><div><h2>SOUMMAM GESTION</h2></div><div><h1>${t.route}</h1><b>${escapeHtml(route.number)}</b></div></header><p>${escapeHtml(route.date)} · ${escapeHtml(driver?.name || '')} · ${escapeHtml(vehicle?.registration || '')}</p><table><thead><tr><th>${t.order}</th><th>${t.command}</th><th>${t.client}</th><th>${t.address}</th><th>${t.status}</th></tr></thead><tbody>${rows}</tbody></table>`);
 }
 
@@ -22,19 +24,19 @@ export function buildSalesDocumentHtml({ kind, record, customer, language = 'ar'
   const t = labels(language);
   const title = kind === 'BL' ? (language === 'fr' ? 'BON DE LIVRAISON' : 'سند التسليم') : (language === 'fr' ? 'FACTURE' : 'فاتورة');
   const lines = record.lines || [];
-  const rows = lines.map((l) => `<tr><td>${escapeHtml(l.code)}</td><td>${escapeHtml(lineName(l, language))}</td><td>${escapeHtml(l.quantity)}</td>${kind === 'BL' ? '' : `<td>${escapeHtml(formatMoney(l.price))}</td><td>${escapeHtml(formatMoney(Number(l.quantity) * Number(l.price)))}</td>`}</tr>`).join('');
+  const rows = lines.map((l) => `<tr><td>${escapeHtml(l.code)}</td><td>${escapeHtml(lineName(l, language))}</td><td>${escapeHtml(l.quantity)}</td>${kind === 'BL' ? '' : `<td>${escapeHtml(money(l.price, language))}</td><td>${escapeHtml(money(Number(l.quantity) * Number(l.price), language))}</td>`}</tr>`).join('');
   const seller = kind !== 'BL' && record.tax?.configured ? `<p><b>${t.seller} :</b> ${escapeHtml(record.tax.seller?.name || '—')}${record.tax.seller?.address ? `<br>${escapeHtml(record.tax.seller.address)}` : ''}${record.tax.seller?.nif ? `<br>NIF : ${escapeHtml(record.tax.seller.nif)}` : ''}${record.tax.seller?.nis ? `<br>NIS : ${escapeHtml(record.tax.seller.nis)}` : ''}${record.tax.seller?.rc ? `<br>RC : ${escapeHtml(record.tax.seller.rc)}` : ''}${record.tax.seller?.ai ? `<br>AI : ${escapeHtml(record.tax.seller.ai)}` : ''}</p>` : '';
   const totals = kind === 'BL' ? '' : record.tax?.configured
-    ? `<div class="total">${t.ht} : ${escapeHtml(formatMoney(record.tax.ht))}<br>${t.vat} (${escapeHtml(record.tax.tvaRate)}%) : ${escapeHtml(formatMoney(record.tax.tva))}${record.tax.timbre > 0 ? `<br>${t.stampDuty} (${escapeHtml(record.tax.timbreRate)}%) : ${escapeHtml(formatMoney(record.tax.timbre))}` : ''}<br>${t.ttc} : ${escapeHtml(formatMoney(record.total))}</div>`
-    : `<div class="total">${t.total} : ${escapeHtml(formatMoney(record.total))}</div>`;
+    ? `<div class="total">${t.ht} : ${escapeHtml(money(record.tax.ht, language))}<br>${t.vat} (${escapeHtml(record.tax.tvaRate)}%) : ${escapeHtml(money(record.tax.tva, language))}${record.tax.timbre > 0 ? `<br>${t.stampDuty} (${escapeHtml(record.tax.timbreRate)}%) : ${escapeHtml(money(record.tax.timbre, language))}` : ''}<br>${t.ttc} : ${escapeHtml(money(record.total, language))}</div>`
+    : `<div class="total">${t.total} : ${escapeHtml(money(record.total, language))}</div>`;
   return page(language, `${title} ${record.number || record.deliveryNote || ''}`, `<header><div><h2>SOUMMAM GESTION</h2><small>${t.commercial}</small></div><div><h1>${title}</h1><b>${escapeHtml(record.number || record.deliveryNote || '')}</b></div></header>${seller}${record.cancelledAt ? `<p style="color:#b42318;font-weight:bold">${t.cancelled} — ${escapeHtml(record.cancellationReason || '')}</p>` : ''}<p><b>${t.client} :</b> ${escapeHtml(customer?.name || '—')}<br><b>${t.phone} :</b> ${escapeHtml(customer?.phone || '—')}<br><b>${t.address} :</b> ${escapeHtml(customer?.address || '—')}<br><b>${t.date} :</b> ${escapeHtml(record.date || today || '')}</p><table><thead><tr><th>${t.code}</th><th>${t.designation}</th><th>${t.quantity}</th>${kind === 'BL' ? '' : `<th>${t.unitPrice}</th><th>${t.total}</th>`}</tr></thead><tbody>${rows}</tbody></table>${totals}<div class="sign"><span>${t.clientSign}</span><span>${t.stamp}</span></div>`);
 }
 
 export function buildCreditNoteHtml({ credit, returned, customer, language = 'ar' }) {
   const t = labels(language);
-  const rows = (returned?.lines || []).map((l) => `<tr><td>${escapeHtml(l.code)}</td><td>${escapeHtml(lineName(l, language))}</td><td>${escapeHtml(l.quantity)}</td><td>${escapeHtml(formatMoney(l.unitPrice))}</td><td>${escapeHtml(formatMoney(l.quantity * l.unitPrice))}</td></tr>`).join('');
+  const rows = (returned?.lines || []).map((l) => `<tr><td>${escapeHtml(l.code)}</td><td>${escapeHtml(lineName(l, language))}</td><td>${escapeHtml(l.quantity)}</td><td>${escapeHtml(money(l.unitPrice, language))}</td><td>${escapeHtml(money(l.quantity * l.unitPrice, language))}</td></tr>`).join('');
   const totals = credit.refundDue > 0
-    ? `<div class="total">${t.creditOnInvoice} : ${escapeHtml(formatMoney(credit.total))}<br>${t.refund} : ${escapeHtml(formatMoney(credit.refundDue))}</div>`
-    : `<div class="total">${t.totalCredit} : ${escapeHtml(formatMoney(credit.total))}</div>`;
-  return page(language, credit.number, `<header><div><h2>SOUMMAM GESTION</h2><small>${t.credit}</small></div><div><h1>${language === 'fr' ? 'AVOIR' : 'إشعار دائن'}</h1><b>${escapeHtml(credit.number)}</b></div></header><p><b>${t.client} :</b> ${escapeHtml(customer?.name || '—')}<br><b>${t.invoice} :</b> ${escapeHtml(credit.invoiceNumber)}<br><b>${t.date} :</b> ${escapeHtml(credit.date)}<br><b>${t.reason} :</b> ${escapeHtml(credit.reason)}</p><table><thead><tr><th>${t.code}</th><th>${t.designation}</th><th>${t.returnedQty}</th><th>${t.unitPrice}</th><th>${t.amount}</th></tr></thead><tbody>${rows}</tbody></table>${totals}<div class="sign"><span>${t.clientSign}</span><span>${t.stamp}</span></div>`);
+    ? `<div class="total">${t.creditOnInvoice} : ${escapeHtml(money(credit.total, language))}<br>${t.refund} : ${escapeHtml(money(credit.refundDue, language))}</div>`
+    : `<div class="total">${t.totalCredit} : ${escapeHtml(money(credit.total, language))}</div>`;
+  return page(language, credit.number, `<header><div><h2>SOUMMAM GESTION</h2><small>${t.credit}</small></div><div><h1>${language === 'fr' ? 'AVOIR' : 'إشعار دائن'}</h1><b>${escapeHtml(credit.number)}</b></div></header><p><b>${t.client} :</b> ${escapeHtml(customer?.name || '—')}<br><b>${t.invoice} :</b> ${escapeHtml(credit.invoiceNumber)}<br><b>${t.date} :</b> ${escapeHtml(credit.date)}<br><b>${t.reason} :</b> ${escapeHtml(codeLabel(credit.reason, language))}</p><table><thead><tr><th>${t.code}</th><th>${t.designation}</th><th>${t.returnedQty}</th><th>${t.unitPrice}</th><th>${t.amount}</th></tr></thead><tbody>${rows}</tbody></table>${totals}<div class="sign"><span>${t.clientSign}</span><span>${t.stamp}</span></div>`);
 }

@@ -59,7 +59,7 @@ export default function WhatsAppCenter({language:uiLanguage='ar',actor}){
   return {total,paid,balance:customerInvoices.reduce((s,i)=>s+invoiceBalance(i),0),count:customerInvoices.length};
  },[customerInvoices,payments,creditNotes]);
  const values={
-  client:customer?.name||'الزبون',order:order?.number||'—',date:order?.date||new Date().toLocaleDateString('fr-FR'),
+  client:customer?.name||'الزبون',order:order?.number||'—',date:order?.date||new Date().toLocaleDateString(language==='ar'?'ar-DZ':'fr-FR'),
   total:money(kind==='confirmation'||kind==='delivery'?order?.total:invoice?.total||account.total),
   invoice:invoice?.number||'—',paid:money(kind==='debt'&&invoice?paidFor(invoice.id):account.paid),
   balance:money(kind==='debt'&&invoice?invoiceBalance(invoice):account.balance),count:String(account.count)
@@ -107,7 +107,7 @@ export default function WhatsAppCenter({language:uiLanguage='ar',actor}){
   </section>
   <section className="purchase-panel">
    <h3><Clock size={17}/> سجل الرسائل المجهزة</h3>
-   {!history.length?<EmptyState>لا يوجد سجل بعد.</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table wa-history"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الهاتف</th><th>القالب</th><th>الحالة</th></tr></thead><tbody>{history.map(h=><tr key={h.id}><td>{new Date(h.date).toLocaleString('fr-FR')}</td><td>{h.customerName}</td><td>{h.phone}</td><td>{titleFor(h)} · {h.language==='ar'?'عربي':'Français'}</td><td><span className="purchase-status checked">تم التجهيز / فتح الرابط</span></td></tr>)}</tbody></table></div>}
+   {!history.length?<EmptyState>لا يوجد سجل بعد.</EmptyState>:<div className="purchase-table-scroll"><table className="purchase-table wa-history"><thead><tr><th>التاريخ</th><th>الزبون</th><th>الهاتف</th><th>القالب</th><th>الحالة</th></tr></thead><tbody>{history.map(h=><tr key={h.id}><td>{new Date(h.date).toLocaleString(uiLanguage==='ar'?'ar-DZ':'fr-FR')}</td><td>{h.customerName}</td><td>{h.phone}</td><td>{titleFor(h)} · {h.language==='ar'?'عربي':'Français'}</td><td><span className="purchase-status checked">تم التجهيز / فتح الرابط</span></td></tr>)}</tbody></table></div>}
   </section>
   <div className="purchase-footnote">السجل محلي على حاسوب المبيعات، ويثبت تجهيز الرسالة/فتح رابط WhatsApp فقط، ولا يثبت وصولها أو قراءتها أو إرسالها.</div>
  </div></LanguageBoundary>;

@@ -12,8 +12,9 @@ import {
 } from './lib/phase3.js';
 import { invoiceBalance } from './lib/phase1.js';
 import { AUDIT_ACTIVE_LIMIT, AUDIT_ARCHIVE_KEY } from './lib/phase4.js';
-import { ConfirmDialog, EmptyState } from './components/ui.jsx';
+import { Badge, ConfirmDialog, EmptyState } from './components/ui.jsx';
 import { formatMoney, todayAlgiers, addDays } from './lib/phase5.js';
+import { codeLabel } from './lib/i18n.js';
 
 const money = formatMoney;
 const today = todayAlgiers;
@@ -297,7 +298,7 @@ export function AuditLog({ language = 'ar', actor }) {
             </select>
             <select aria-label={tx('Action', 'العملية')} value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
               <option value="">{tx('Toutes les actions', 'كل العمليات')}</option>
-              {actions.map((action) => <option key={action} value={action}>{action}</option>)}
+              {actions.map((action) => <option key={action} value={action}>{codeLabel(action, language)}</option>)}
             </select>
           </div>
         </div>
@@ -314,11 +315,11 @@ export function AuditLog({ language = 'ar', actor }) {
                 <tr key={entry.id}>
                   <td>{new Date(entry.at).toLocaleString(ar ? 'ar-DZ' : 'fr-FR')}</td>
                   <td><b>{entry.actorUsername}</b><small>{ROLE_LABELS[entry.actorRole]?.[ar ? 'ar' : 'fr'] || entry.actorRole}</small></td>
-                  <td dir="ltr">{entry.action}</td>
-                  <td>{entry.entity || '—'}{entry.entityId ? <small dir="ltr">{entry.entityId}</small> : null}</td>
+                  <td>{codeLabel(entry.action, language)}</td>
+                  <td>{codeLabel(entry.entity, language)}{entry.entityId ? <small dir="ltr">{entry.entityId}</small> : null}</td>
                   <td>{entry.reason || '—'}</td>
                   <td><small className="audit-details">{Object.entries(entry.details || {})
-                    .map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`)
+                    .map(([key, value]) => `${codeLabel(key, language)}: ${typeof value === 'boolean' ? (value ? tx('Oui', 'نعم') : tx('Non', 'لا')) : typeof value === 'object' ? JSON.stringify(value) : value}`)
                     .join(' · ') || '—'}</small></td>
                 </tr>
               ))}</tbody>
@@ -403,6 +404,7 @@ export function PurchaseReports({ language = 'ar', actor }) {
   const [lots] = useState(() => read('soummam-stock-lots-v1', []));
   const [movements] = useState(() => read('soummam-stock-movements-v1', []));
   const [returns] = useState(() => read('soummam-supplier-returns-v1', []));
+  const [suppliers] = useState(() => read('soummam-suppliers-v1', []));
   const [period, setPeriod] = useState('month');
   const inPeriod = (value) => {
     const day = String(value || '').slice(0, 10);
@@ -421,10 +423,10 @@ export function PurchaseReports({ language = 'ar', actor }) {
   const exportCsv = () => {
     if (!can(actor?.role, 'export.sensitive')) return;
     const rows = [
-      ['Rapport achats', period], [],
-      ['Facture', 'Date', 'Fournisseur (id)', 'Total', 'État'],
-      ...periodInvoices.map((i) => [i.number, i.date, i.supplierId, i.total, i.status]),
-      [], ['Retours fournisseurs', 'Date', 'Valeur estimée'],
+      [tx('Rapport achats', 'تقرير المشتريات'), tx({today:'Aujourd’hui',month:'Ce mois',all:'Tout l’historique'}[period]||period, {today:'اليوم',month:'هذا الشهر',all:'كل السجل'}[period]||period)], [],
+      [tx('Facture', 'الفاتورة'), tx('Date', 'التاريخ'), tx('Fournisseur (id)', 'المورد (المعرّف)'), tx('Total', 'الإجمالي'), tx('État', 'الحالة')],
+      ...periodInvoices.map((i) => [i.number, i.date, suppliers.find((s) => String(s.id) === String(i.supplierId))?.name || i.supplierId, i.total, codeLabel(i.status, language)]),
+      [], [tx('Retours fournisseurs', 'مرتجعات الموردين'), tx('Date', 'التاريخ'), tx('Valeur estimée', 'القيمة التقديرية')],
       ...periodReturns.map((r) => [r.number, r.date, r.total]),
     ];
     const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
@@ -485,7 +487,7 @@ export function PurchaseReports({ language = 'ar', actor }) {
                 <tr key={invoice.id}>
                   <td><b>{invoice.number}</b></td><td>{invoice.date}</td>
                   <td>{(invoice.lines || []).length}</td><td>{money(invoice.total)}</td>
-                  <td><Badge tone={invoice.status === 'Réceptionnée' ? 'success' : 'warning'}>{invoice.status}</Badge></td>
+                  <td><Badge tone={invoice.status === 'Réceptionnée' ? 'success' : 'warning'}>{codeLabel(invoice.status, language)}</Badge></td>
                 </tr>
               ))}</tbody>
             </table></div>
