@@ -74,6 +74,7 @@ export const COLLECTION_TABLES = {
   'soummam-whatsapp-analyses-v1': 'whatsapp_analyses',
   'soummam-activity-log-v1': 'activity_log',
   'soummam-expenses-v1': 'expenses',
+  'soummam-truck-loads-v1': 'truck_loads',
 };
 
 // Object-shaped keys stored in the settings table as JSON.

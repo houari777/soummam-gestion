@@ -13,6 +13,7 @@ import {
   buildVehicleChange, cashSummary, closeCashSession, customerStatement,
   nextDocumentNumber, openCashSession, orderFromWhatsAppAnalysis, parseWhatsAppOrder,
 } from './lib/sales.js';
+import { TRUCK_LOADS_KEY, tourCashOn } from './lib/truck-load.js';
 
 const money = formatMoney;
 const load = () => ({
@@ -24,6 +25,7 @@ const load = () => ({
   vouchers: read(RECEIPT_VOUCHERS_KEY, []), sessions: read(CASH_SESSIONS_KEY, []),
   expenses: read(CASH_EXPENSES_KEY, []), vehicleChanges: read(VEHICLE_CHANGES_KEY, []),
   analyses: read(WHATSAPP_ANALYSES_KEY, []), activity: read(ACTIVITY_LOG_KEY, []),
+  truckLoads: read(TRUCK_LOADS_KEY, []),
 });
 
 export function SalesOperations({ language = 'ar', actor }) {
@@ -37,7 +39,7 @@ export function SalesOperations({ language = 'ar', actor }) {
   const canWrite = can(actor?.role, 'sales.write');
   const refresh = () => setData(load());
   const todaySession = data.sessions.find((s) => s.date === todayAlgiers());
-  const summary = todaySession ? cashSummary({ session: todaySession, payments: data.payments, expenses: data.expenses, vouchers: data.vouchers }) : null;
+  const summary = todaySession ? cashSummary({ session: todaySession, payments: data.payments, expenses: data.expenses, vouchers: data.vouchers, tourCash: tourCashOn(data.truckLoads, todaySession.date) }) : null;
   const withActivity = (type, entity, entityId, details = {}) => [activityEntry({ type, entity, entityId, actor, details }), ...data.activity];
   const createVoucher = () => {
     const invoice = data.invoices.find((i) => String(i.id) === String(voucherForm.invoiceId));
@@ -57,7 +59,7 @@ export function SalesOperations({ language = 'ar', actor }) {
     if (writeData(CASH_EXPENSES_KEY, [expense, ...data.expenses], undefined, { audit: { action: 'cash.expense', entity: 'cash-expense', entityId: expense.id } })) refresh();
   };
   const closeCash = () => {
-    const result = closeCashSession({ session: todaySession, countedBalance: Number(cashForm.counted), payments: data.payments, expenses: data.expenses, vouchers: data.vouchers, actor });
+    const result = closeCashSession({ session: todaySession, countedBalance: Number(cashForm.counted), payments: data.payments, expenses: data.expenses, vouchers: data.vouchers, tourCash: tourCashOn(data.truckLoads, todaySession.date), actor });
     if (!result.ok) { setNotice(codeLabel(result.error, language)); return; }
     if (writeData(CASH_SESSIONS_KEY, data.sessions.map((s) => s.id === result.session.id ? result.session : s), undefined, { audit: { action: 'cash.closed', entity: 'cash-session', entityId: result.session.id, details: { difference: result.session.difference } } })) { refresh(); setNotice(`${tx('Écart', 'الفرق')}: ${money(result.session.difference)}`); }
   };
@@ -95,7 +97,7 @@ export function SalesOperations({ language = 'ar', actor }) {
     {!data.vouchers.length ? <EmptyState>{tx('Aucun bon.', 'لا وصولات بعد.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Bon', 'الوصل')}</th><th>{tx('Commande', 'الطلبية')}</th><th>{tx('Facture', 'الفاتورة')}</th><th>{tx('Reçu par', 'المستلم')}</th><th>{tx('Montant', 'المبلغ')}</th><th>{tx('Date', 'التاريخ')}</th></tr></thead><tbody>{data.vouchers.map((v) => <tr key={v.id}><td>{v.number}</td><td>{v.orderNumber}</td><td>{v.invoiceNumber}</td><td>{v.receivedBy}</td><td>{money(v.amount)}</td><td>{v.date}</td></tr>)}</tbody></table></div>}
     </section>
     <section className="purchase-panel"><h3><Wallet size={17}/>{tx('Caisse du jour', 'صندوق اليوم')}</h3>
-      {summary && <p>{tx('Ouverture', 'الافتتاح')}: {money(summary.opening)} · {tx('Recettes', 'المقبوضات')}: {money(summary.receipts)} · {tx('Dépenses', 'المصروفات')}: {money(summary.expenses)} · {tx('Théorique', 'النظري')}: <b>{money(summary.theoretical)}</b> · {tx('État', 'الحالة')}: {codeLabel(todaySession.status, language)}</p>}
+      {summary && <p>{tx('Ouverture', 'الافتتاح')}: {money(summary.opening)} · {tx('Recettes', 'المقبوضات')}: {money(summary.receipts)} · {tx('Espèces des tournées', 'نقد الجولات')}: {money(summary.tourCash)} · {tx('Dépenses', 'المصروفات')}: {money(summary.expenses)} · {tx('Théorique', 'النظري')}: <b>{money(summary.theoretical)}</b> · {tx('État', 'الحالة')}: {codeLabel(todaySession.status, language)}</p>}
       <div className="purchase-fields">
         <label>{tx('Fond d’ouverture', 'رصيد الفتح')}<input type="number" min="0" step="0.01" value={cashForm.opening} onChange={(e) => setCashForm({ ...cashForm, opening: e.target.value })}/></label>
         {canWrite && <button className="purchase-primary" onClick={openCash}>{tx('Ouvrir', 'فتح الصندوق')}</button>}

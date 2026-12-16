@@ -13,7 +13,7 @@ import {
 import { invoiceBalance } from './lib/phase1.js';
 import { AUDIT_ACTIVE_LIMIT, AUDIT_ARCHIVE_KEY } from './lib/phase4.js';
 import { Badge, ConfirmDialog, EmptyState } from './components/ui.jsx';
-import { formatMoney, todayAlgiers, addDays } from './lib/phase5.js';
+import { formatMoney, newId, todayAlgiers, addDays } from './lib/phase5.js';
 import { codeLabel } from './lib/i18n.js';
 
 const money = formatMoney;
@@ -497,15 +497,35 @@ export function PurchaseReports({ language = 'ar', actor }) {
   );
 }
 
-export function CustomersModule({ language = 'ar' }) {
+export function CustomersModule({ language = 'ar', actor }) {
   const ar = language === 'ar';
   const tx = (fr, arText) => (ar ? arText : fr);
-  const [customers] = useState(() => read('soummam-sales-customers-v1', []));
+  const [customers, setCustomers] = useState(() => read('soummam-sales-customers-v1', []));
   const [orders] = useState(() => read('soummam-sales-orders-v1', []));
   const [invoices] = useState(() => read('soummam-sales-invoices-v1', []));
   const [payments] = useState(() => read('soummam-sales-payments-v1', []));
   const [creditNotes] = useState(() => read('soummam-sales-credit-notes-v1', []));
   const [query, setQuery] = useState('');
+  const canWrite = can(actor?.role, 'sales.write');
+  const [customerForm, setCustomerForm] = useState({ name: '', phone: '', address: '', zone: '', tradeRegister: '' });
+  const [formNotice, setFormNotice] = useState('');
+  const addCustomer = (e) => {
+    e.preventDefault();
+    const name = customerForm.name.trim();
+    if (!name) return;
+    const duplicate = customers.some((c) => c.name.trim().toLowerCase() === name.toLowerCase()
+      && String(c.phone || '').trim() === customerForm.phone.trim() && customerForm.phone.trim());
+    if (duplicate) { setFormNotice(tx('Un client avec ce nom et ce téléphone existe déjà.', 'يوجد زبون بنفس الاسم والهاتف مسبقًا.')); return; }
+    const customer = { ...customerForm, name, id: newId() };
+    if (!writeData('soummam-sales-customers-v1', [customer, ...customers], undefined,
+      { audit: { action: 'customer.created', entity: 'sales-customer', entityId: customer.id, details: { name } } })) {
+      setFormNotice(tx('Enregistrement local impossible, rien n’a été enregistré.', 'تعذر الحفظ المحلي ولم يُسجَّل شيء.'));
+      return;
+    }
+    setCustomers([customer, ...customers]);
+    setCustomerForm({ name: '', phone: '', address: '', zone: '', tradeRegister: '' });
+    setFormNotice(tx(`Client « ${name} » ajouté. Il apparaît maintenant dans les commandes, la commande rapide et les dettes de tournée.`, `أُضيف الزبون «${name}». يظهر الآن في الطلبيات والطلب السريع وديون الجولة.`));
+  };
   const rows = customers
     .map((customer) => {
       const ownInvoices = invoices.filter((i) => String(i.customerId) === String(customer.id) && !isCancelled(i));
@@ -524,9 +544,28 @@ export function CustomersModule({ language = 'ar' }) {
   return (
     <div className="billing-wrap">
       <Notice>{tx(
-        'Soldes calculés depuis les factures, encaissements et avoirs actifs de ce poste (les annulations documentées sont exclues). La création d’un client se fait dans « Commandes & préparation ».',
-        'أرصدة محسوبة من الفواتير والتحصيلات وإشعارات الدائن النشطة على هذا الجهاز (الإلغاءات الموثقة مستبعدة). إنشاء زبون جديد يتم من قسم «الطلبيات والتحضير».',
+        'Soldes calculés depuis les factures, encaissements et avoirs actifs de ce poste (les annulations documentées sont exclues).',
+        'أرصدة محسوبة من الفواتير والتحصيلات وإشعارات الدائن النشطة على هذا الجهاز (الإلغاءات الموثقة مستبعدة).',
       )}</Notice>
+      {canWrite && (
+        <section className="purchase-panel">
+          <h3><UserPlus size={17} /> {tx('Ajouter un client', 'إضافة زبون جديد')}</h3>
+          {formNotice && <p className="billing-help">{formNotice}</p>}
+          <form className="dispatch-form dispatch-customer-form" onSubmit={addCustomer}>
+            <input required placeholder={tx('Nom du client / magasin *', 'اسم الزبون / المحل *')} value={customerForm.name}
+              onChange={(e) => setCustomerForm({ ...customerForm, name: e.target.value })} />
+            <input placeholder={tx('Téléphone', 'الهاتف')} value={customerForm.phone}
+              onChange={(e) => setCustomerForm({ ...customerForm, phone: e.target.value })} />
+            <input placeholder={tx('Adresse', 'العنوان')} value={customerForm.address}
+              onChange={(e) => setCustomerForm({ ...customerForm, address: e.target.value })} />
+            <input placeholder={tx('Zone / quartier', 'المنطقة / الحي')} value={customerForm.zone}
+              onChange={(e) => setCustomerForm({ ...customerForm, zone: e.target.value })} />
+            <input placeholder={tx('Registre de commerce', 'السجل التجاري')} value={customerForm.tradeRegister}
+              onChange={(e) => setCustomerForm({ ...customerForm, tradeRegister: e.target.value })} />
+            <button className="purchase-primary"><Save size={14} /> {tx('Enregistrer le client', 'حفظ الزبون')}</button>
+          </form>
+        </section>
+      )}
       <div className="billing-kpis">
         <div><small>{tx('Clients référencés', 'الزبائن المسجلون')}</small><b>{customers.length}</b></div>
         <div><small>{tx('Dettes ouvertes', 'الديون المفتوحة')}</small><b>{money(totalBalance)}</b></div>

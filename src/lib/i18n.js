@@ -186,6 +186,8 @@ export function criticalMessagesComplete() {
 // codeLabel(), which falls back to a readable form of the code itself.
 export const CODE_LABELS = {
   draft: { fr: 'Brouillon', ar: 'مسودة' },
+  'on-tour': { fr: 'En tournée', ar: 'في الجولة' },
+  settled: { fr: 'Tournée réglée', ar: 'جولة مسوّاة' },
   open: { fr: 'Ouverte', ar: 'مفتوحة' },
   closed: { fr: 'Fermée', ar: 'مغلقة' },
   pending: { fr: 'En attente', ar: 'معلّق' },
@@ -279,6 +281,10 @@ export const CODE_LABELS = {
   'order.created': { fr: 'Commande créée', ar: 'إنشاء طلبية' },
   'order.cancelled': { fr: 'Commande annulée', ar: 'إلغاء طلبية' },
   'invoice.created': { fr: 'Facture émise', ar: 'إصدار فاتورة' },
+  'customer.created': { fr: 'Client créé', ar: 'إضافة زبون' },
+  'truck-load.created': { fr: 'Bon de chargement vendeur', ar: 'وصل تحميل البائع' },
+  'truck-load.settled': { fr: 'Retour de tournée réglé', ar: 'تسوية نهاية الجولة' },
+  'truck-load.cancelled': { fr: 'Bon de chargement annulé', ar: 'إلغاء وصل تحميل' },
   'invoice.cancelled': { fr: 'Facture annulée', ar: 'إلغاء فاتورة' },
   'payment.created': { fr: 'Encaissement enregistré', ar: 'تسجيل تحصيل' },
   'payment.cancelled': { fr: 'Encaissement annulé', ar: 'إلغاء تحصيل' },

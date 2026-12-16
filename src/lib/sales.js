@@ -108,16 +108,17 @@ export function openCashSession({ sessions = [], date, openingBalance, actor, no
   if (num(openingBalance) < 0) return { ok: false, error: 'invalid-opening' };
   return { ok: true, session: { id: makeId ? makeId() : newId('cash-'), date, openingBalance: roundMoney(openingBalance), status: 'open', openedAt: now || new Date().toISOString(), openedBy: actor?.username || null } };
 }
-export function cashSummary({ session, payments = [], expenses = [], vouchers = [] }) {
+export function cashSummary({ session, payments = [], expenses = [], vouchers = [], tourCash = 0 }) {
   const day = session?.date;
   const receipts = roundMoney(payments.filter((p) => p.date === day && !isCancelled(p)).reduce((s, p) => s + num(p.amount), 0));
   const voucherTotal = roundMoney(vouchers.filter((v) => v.date === day).reduce((s, v) => s + num(v.amount), 0));
   const spent = roundMoney(expenses.filter((e) => e.date === day && !isCancelled(e)).reduce((s, e) => s + num(e.amount), 0));
-  return { opening: roundMoney(session?.openingBalance), receipts, voucherTotal, expenses: spent, theoretical: roundMoney(num(session?.openingBalance) + receipts - spent) };
+  const tour = roundMoney(tourCash);
+  return { opening: roundMoney(session?.openingBalance), receipts, voucherTotal, tourCash: tour, expenses: spent, theoretical: roundMoney(num(session?.openingBalance) + receipts + tour - spent) };
 }
-export function closeCashSession({ session, countedBalance, payments = [], expenses = [], vouchers = [], actor, now }) {
+export function closeCashSession({ session, countedBalance, payments = [], expenses = [], vouchers = [], tourCash = 0, actor, now }) {
   if (!session || session.status !== 'open') return { ok: false, error: 'session-not-open' };
-  const summary = cashSummary({ session, payments, expenses, vouchers });
+  const summary = cashSummary({ session, payments, expenses, vouchers, tourCash });
   const counted = roundMoney(countedBalance);
   return { ok: true, summary, session: { ...session, status: 'closed', countedBalance: counted, theoreticalBalance: summary.theoretical, difference: roundMoney(counted - summary.theoretical), closedAt: now || new Date().toISOString(), closedBy: actor?.username || null } };
 }

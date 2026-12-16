@@ -11,7 +11,7 @@ import {
 import { newId } from './phase5.js';
 import { EXCHANGE_LOG_KEY, PENDING_IMPORTS_KEY } from './admin.js';
 
-const DATA_KEYS = [...Object.keys(COLLECTION_OWNER), 'soummam-sales-invoices-v1', 'soummam-sales-returns-v1', 'soummam-sales-orders-v1', PENDING_IMPORTS_KEY, EXCHANGE_LOG_KEY];
+const DATA_KEYS = [...Object.keys(COLLECTION_OWNER), 'soummam-sales-invoices-v1', 'soummam-sales-returns-v1', 'soummam-sales-orders-v1', 'soummam-truck-loads-v1', PENDING_IMPORTS_KEY, EXCHANGE_LOG_KEY];
 let running = null;
 
 function loadBundle() {

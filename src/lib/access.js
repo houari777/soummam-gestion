@@ -95,6 +95,7 @@ export const KEY_CAPABILITY = {
   'soummam-whatsapp-analyses-v1': 'sales.write',
   'soummam-activity-log-v1': 'sales.write',
   'soummam-expenses-v1': 'expenses.write',
+  'soummam-truck-loads-v1': 'sales.write',
 };
 
 export const USERS_KEY = 'soummam-users-v1';

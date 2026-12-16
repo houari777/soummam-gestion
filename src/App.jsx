@@ -22,6 +22,7 @@ import Stocktake from './Stocktake.jsx';
 import SalesDispatch from './SalesDispatch.jsx';
 import SalesBilling from './SalesBilling.jsx';
 import SalesReturns from './SalesReturns.jsx';
+import TruckLoads from './TruckLoads.jsx';
 import SupplierReturns from './SupplierReturns.jsx';
 import WhatsAppCenter from './WhatsAppCenter.jsx';
 import Surveillance from './Surveillance.jsx';
@@ -55,7 +56,7 @@ const labels = {
     supplierInvoices:'فواتير الموردين', receiving:'استلام البضائع', stockLots:'المخزون والدفعات',
     movements:'حركات المخزون', supplierReturns:'إرجاع إلى المورد', purchaseReports:'تقارير المشتريات',
     customers:'الزبائن', orders:'الطلبيات والتحضير',
-    loading:'تحميل البضائع', drivers:'السائقون والمركبات', routes:'الجولات والتوصيل',
+    loading:'تحميل البضائع', truckLoads:'تحميل البائع وتسوية الجولة', drivers:'السائقون والمركبات', routes:'الجولات والتوصيل',
     deliveryDocs:'التسليم وسندات التسليم', invoices:'الفواتير', collections:'التحصيل والديون',
     customerReturns:'مرتجعات الزبائن', whatsapp:'مركز واتساب', surveillance:'مراقبة المخزن',
     reports:'التقارير', settings:'الإعدادات', local:'تشغيل محلي', standalone:'جهاز مستقل',
@@ -85,7 +86,7 @@ const labels = {
     suppliers:'Fournisseurs', supplierInvoices:'Factures fournisseurs', receiving:'Réceptions',
     stockLots:'Stock & lots', movements:'Mouvements de stock', supplierReturns:'Retours fournisseurs',
     purchaseReports:'Rapports achats', customers:'Clients',
-    orders:'Commandes & préparation', loading:'Chargements', drivers:'Chauffeurs & véhicules',
+    orders:'Commandes & préparation', loading:'Chargements', truckLoads:'Chargement vendeur & retour de tournée', drivers:'Chauffeurs & véhicules',
     routes:'Tournées & livraisons', deliveryDocs:'Livraisons & bons', invoices:'Factures',
     collections:'Encaissements & dettes', customerReturns:'Retours clients',
     whatsapp:'Centre WhatsApp', surveillance:'Surveillance du dépôt', reports:'Rapports',
@@ -120,7 +121,7 @@ const workspaces = {
   ]},
   ventes: { modules: [
     ['overview','LayoutDashboard'],['assistant','Bot'],['alertsCenter','BellRing'],['quickSale','Zap'],['customers','Users'],
-    ['orders','ClipboardList'],['loading','Package'],['drivers','CarFront'],['routes','Truck'],
+    ['orders','ClipboardList'],['loading','Package'],['truckLoads','Truck'],['drivers','CarFront'],['routes','Truck'],
     ['deliveryDocs','Truck'],['invoices','FileText'],['collections','Wallet'],
     ['customerReturns','ArrowLeftRight'],['salesOps','Wallet'],['expenses','ReceiptText'],['zakat','HandCoins'],['customerStatements','Users'],['whatsapp','Bell'],['whatsappAnalysis','Bell'],['surveillance','Activity'],['reports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]}
@@ -138,7 +139,7 @@ const navGroups = {
   ventes: [
     ['groupDaily', ['overview','assistant','alertsCenter']],
     ['groupCommercial', ['quickSale','customers','customerStatements','orders','loading']],
-    ['groupDistribution', ['drivers','routes','deliveryDocs']],
+    ['groupDistribution', ['truckLoads','drivers','routes','deliveryDocs']],
     ['groupFinance', ['invoices','collections','customerReturns','salesOps','expenses','zakat']],
     ['groupTools', ['whatsapp','whatsappAnalysis','surveillance','reports','users','audit','backup','sync']]
   ]
@@ -454,7 +455,7 @@ export default function App() {
     supplierReturns:<SupplierReturns language={language} actor={actor}/>, supplierInvoices:<Purchases language={language} actor={actor} mode="Factures fournisseurs"/>,
     receiving:<Purchases language={language} actor={actor} mode="Réceptions"/>,stockLots:<Purchases language={language} actor={actor} mode="Stock & lots"/>,
     suppliers:<SuppliersModule language={language}/>, adminOps:<AdminOperations language={language} actor={actor}/>, purchaseReports:<><PurchaseReports language={language} actor={actor}/><AdminReports language={language} actor={actor}/></>,
-    customers:<CustomersModule language={language}/>, customerStatements:<CustomerStatements language={language}/>, salesOps:<SalesOperations language={language} actor={actor}/>, whatsappAnalysis:<WhatsAppOrderAnalysis language={language} actor={actor}/>,
+    customers:<CustomersModule language={language} actor={actor}/>, customerStatements:<CustomerStatements language={language}/>, salesOps:<SalesOperations language={language} actor={actor}/>, whatsappAnalysis:<WhatsAppOrderAnalysis language={language} actor={actor}/>,
     orders:<SalesDispatch language={language} actor={actor} mode="Commandes & préparation"/>,loading:<SalesDispatch language={language} actor={actor} mode="Chargements"/>,
     drivers:<SalesDispatch language={language} actor={actor} mode="Vendeurs & véhicules"/>,routes:<DeliveryRoutes language={language} actor={actor}/>,
     customerReturns:<SalesReturns language={language} actor={actor}/>,whatsapp:<WhatsAppCenter language={language} actor={actor}/>,surveillance:<Surveillance language={language} actor={actor}/>,
@@ -469,7 +470,8 @@ export default function App() {
     expenses:<ExpensesModule language={language} actor={actor}/>,
     zakat:<ZakatModule language={language}/>,
     labels:<LabelsModule language={language}/>,
-    quickSale:<QuickSaleModule language={language} actor={actor}/>
+    quickSale:<QuickSaleModule language={language} actor={actor}/>,
+    truckLoads:<TruckLoads language={language} actor={actor}/>
   };
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'} ${role==='viewer'?'is-readonly':''} ${sidebarCollapsed?'sidebar-collapsed':''}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>

@@ -120,12 +120,18 @@ function isCancelled(record) {
   return Boolean(record?.cancelledAt) || record?.status === 'Annulée' || record?.status === 'Annulé';
 }
 
-function stockDesiredFrom(record) {
+function stockDesiredFrom(record, type, collection) {
   const desired = {};
   if (!record || isCancelled(record)) return desired;
+  // A truck load moves stock only once settled: sold quantities for
+  // stock.sale, returned quantities for stock.return. An unsettled or
+  // cancelled load desires nothing.
+  if (collection === 'soummam-truck-loads-v1' && !record.settlement) return desired;
   for (const line of record.lines || []) {
     const code = line?.code === undefined || line?.code === null ? '' : String(line.code);
-    const qty = Number(line?.quantity);
+    const qty = collection === 'soummam-truck-loads-v1'
+      ? Number(type === 'stock.return' ? line?.returnedQuantity : line?.soldQuantity)
+      : Number(line?.quantity);
     if (!code || !Number.isFinite(qty) || qty <= 0) continue;
     desired[code] = Math.round(((desired[code] || 0) + qty) * 100) / 100;
   }
@@ -219,6 +225,10 @@ export function collectChanges({ post, data, state, outbox = [], conflicts = [],
     const sources = [
       ['stock.sale', 'soummam-sales-invoices-v1'],
       ['stock.return', 'soummam-sales-returns-v1'],
+      // Settled truck loads: sold quantities leave stock, returned
+      // quantities come back — both only as pending imports here.
+      ['stock.sale', 'soummam-truck-loads-v1'],
+      ['stock.return', 'soummam-truck-loads-v1'],
       ['exchange.report', 'soummam-sales-orders-v1'],
       ['exchange.report', 'soummam-sales-invoices-v1'],
     ];
@@ -227,12 +237,16 @@ export function collectChanges({ post, data, state, outbox = [], conflicts = [],
       const shadowKey = `${type}:${key}`;
       const shadow = isPlainObject(nextState.stockShadow[shadowKey]) ? { ...nextState.stockShadow[shadowKey] } : {};
       for (const [id, record] of records) {
-        const desired = stockDesiredFrom(record);
+        const desired = stockDesiredFrom(record, type, key);
         const report = type === 'exchange.report'
           ? { kind: key.includes('orders') ? 'order' : 'invoice', number: record.number || null, date: record.date || null, customerId: record.customerId || null, status: record.status || null, total: Number(record.total) || 0, lines: (record.lines || []).map((l) => ({ code: String(l.code || ''), quantity: Number(l.quantity) || 0, price: Number(l.price) || 0 })) }
           : null;
         const hash = hashRecord(report || desired);
-        if (shadow[id] !== hash) {
+        // Nothing desired and nothing previously sent (e.g. an unsettled
+        // truck load): no event at all, just remember the empty state.
+        if (!report && !Object.keys(desired).length && shadow[id] === undefined) {
+          shadow[id] = hash;
+        } else if (shadow[id] !== hash) {
           pushEvent({
             type, collection: key, recordId: id,
             sourceNumber: record.number || null,
@@ -273,7 +287,7 @@ export function validateSyncEvent(event) {
   if (typeof event.id !== 'string' || !event.id || event.id.length > 200) return 'bad-id';
   if (!Number.isInteger(event.seq) || event.seq < 1) return 'bad-seq';
   if (!EVENT_TYPES.has(event.type)) return 'bad-type';
-  const allowedCollections = new Set([...Object.keys(COLLECTION_OWNER), 'soummam-sales-invoices-v1', 'soummam-sales-returns-v1', 'soummam-sales-orders-v1']);
+  const allowedCollections = new Set([...Object.keys(COLLECTION_OWNER), 'soummam-sales-invoices-v1', 'soummam-sales-returns-v1', 'soummam-sales-orders-v1', 'soummam-truck-loads-v1']);
   if (!allowedCollections.has(event.collection)) return 'bad-collection';
   if (typeof event.recordId !== 'string' || !event.recordId || event.recordId.length > 200) return 'bad-record-id';
   if (event.type === 'record.upsert' && !isPlainObject(event.record)) return 'bad-record';
