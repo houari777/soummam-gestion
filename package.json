@@ -16,13 +16,19 @@
     "dist:win:sales": "node scripts/dist-post.mjs sales",
     "build:admin": "node scripts/build-post.mjs purchasing",
     "dist:admin": "node scripts/dist-post.mjs purchasing",
-    "dist:sales": "node scripts/dist-post.mjs sales"
+    "dist:sales": "node scripts/dist-post.mjs sales",
+    "ocr:assets": "node scripts/prepare-ocr-assets.mjs public/ocr",
+    "ocr:accuracy": "node scripts/ocr-accuracy.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/ara": "1.0.0",
+    "@tesseract.js-data/fra": "1.0.0",
     "better-sqlite3": "^12.11.1",
     "lucide-react": "^0.468.0",
+    "pdfjs-dist": "4.10.38",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

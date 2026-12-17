@@ -145,8 +145,8 @@ export function AdminOperations({ language = 'ar', actor }) {
         {canWrite && <><button className="purchase-primary" onClick={() => stockAction('transfer')}>{tx('Transférer', 'تحويل')}</button><button className="danger-action" onClick={() => stockAction('damage')}>{tx('Marquer avarié', 'تسجيل تالف')}</button></>}
       </div>
     </section>
-    <section className="purchase-panel"><h3>{tx('Historique des prix approuvés', 'سجل الأسعار المعتمدة')}</h3>
-      {!data[PRICE_HISTORY_KEY].length ? <EmptyState>{tx('Aucun changement de prix.', 'لا تغييرات أسعار بعد.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Date', 'التاريخ')}</th><th>Code</th><th>{tx('Ancien', 'القديم')}</th><th>{tx('Nouveau', 'الجديد')}</th><th>{tx('Par', 'بواسطة')}</th></tr></thead><tbody>{data[PRICE_HISTORY_KEY].map((h) => <tr key={h.id}><td>{String(h.at).slice(0, 10)}</td><td>{h.code}</td><td>{money(h.previousPrice)}</td><td>{money(h.newPrice)}</td><td>{h.actorUsername || '—'}</td></tr>)}</tbody></table></div>}
+    <section className="purchase-panel"><h3>{tx('Historique des prix', 'سجل الأسعار')}</h3>
+      {!data[PRICE_HISTORY_KEY].length ? <EmptyState>{tx('Aucun changement de prix.', 'لا تغييرات أسعار بعد.')}</EmptyState> : <div className="purchase-table-scroll"><table className="purchase-table"><thead><tr><th>{tx('Date', 'التاريخ')}</th><th>Code</th><th>{tx('Ancien', 'القديم')}</th><th>{tx('Nouveau', 'الجديد')}</th><th>{tx('Type', 'النوع')}</th><th>{tx('Par', 'بواسطة')}</th></tr></thead><tbody>{data[PRICE_HISTORY_KEY].map((h) => <tr key={h.id}><td>{String(h.at).slice(0, 10)}</td><td>{h.code}</td><td>{money(h.previousPrice)}</td><td>{money(h.newPrice)}</td><td>{h.kind === 'purchase' ? tx('Achat', 'شراء') + (h.invoiceNumber ? ' · ' + h.invoiceNumber : '') : tx('Vente approuvé', 'بيع معتمد')}</td><td>{h.actorUsername || '—'}</td></tr>)}</tbody></table></div>}
     </section>
   </div></LanguageBoundary>;
 }

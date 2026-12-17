@@ -1538,3 +1538,61 @@ body{background:
 .soummam-app .sidebar{box-sizing:border-box}
 .soummam-app .nav-item>span.active-dot{flex:none;width:7px;height:7px}
 .soummam-app .labels-actions label{display:flex;align-items:center;gap:8px}
+
+/* --- Supplier invoice scan (local OCR) ---------------------------------- */
+.soummam-app .ocr-help{font-size:12.5px;color:var(--ink-2);line-height:1.8;margin:0 0 14px}
+.soummam-app .ocr-error{display:flex;gap:9px;align-items:flex-start;background:var(--danger-bg);border:1px solid var(--danger);color:var(--danger);padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.7;margin:12px 0}
+.soummam-app .ocr-warn{display:flex;gap:8px;align-items:center;background:var(--warning-bg);border:1px solid var(--warning);color:var(--warning);padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.7;margin:12px 0}
+.soummam-app .ocr-drop{display:grid;justify-items:center;gap:6px;padding:34px 18px;border:2px dashed var(--line-strong);border-radius:18px;background:var(--surface-2);cursor:pointer;text-align:center;color:var(--ink-2)}
+.soummam-app .ocr-drop:hover{border-color:var(--primary)}
+.soummam-app .ocr-drop svg{color:var(--primary)}
+.soummam-app .ocr-drop b{font-size:15px;color:var(--ink)}
+.soummam-app .ocr-drop small{font-size:12px}
+.soummam-app .ocr-drop input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.soummam-app .ocr-preview,.soummam-app .ocr-review-grid{display:grid;grid-template-columns:minmax(240px,380px) 1fr;gap:20px;margin-top:18px;align-items:start}
+.soummam-app .ocr-preview img,.soummam-app .ocr-review-image{width:100%;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:var(--shadow-card)}
+.soummam-app .ocr-preview b{display:block;font-size:14px;margin-bottom:5px;word-break:break-all}
+.soummam-app .ocr-preview small{color:var(--ink-3);font-size:12px}
+.soummam-app .ocr-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.soummam-app .ocr-progress{margin-top:16px;display:grid;gap:8px;font-size:13px}
+.soummam-app .ocr-progress>div{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.soummam-app .ocr-progress i{display:block;height:100%;background:var(--primary);transition:width .25s}
+.soummam-app .ocr-fields{grid-template-columns:1fr 1fr}
+.soummam-app .ocr-total{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:16px;padding:13px 15px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);font-size:13.5px}
+.soummam-app .ocr-total-off{border-color:var(--warning);background:var(--warning-bg)}
+.soummam-app .ocr-total em{font-style:normal;display:inline-flex;gap:5px;align-items:center;margin-inline-start:10px}
+.soummam-app .ocr-ok{color:var(--success);font-weight:700}
+.soummam-app .ocr-bad{color:var(--warning);font-weight:700}
+.soummam-app .ocr-muted{color:var(--ink-3);font-size:12px}
+.soummam-app .ocr-price-summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding:13px 15px;border:1px solid var(--line);border-radius:14px}
+.soummam-app .ocr-price-summary b{font-size:13.5px;margin-inline-end:6px}
+.soummam-app .ocr-price-summary small{flex-basis:100%;color:var(--ink-3);font-size:12px;line-height:1.7}
+.soummam-app .ocr-chip{display:inline-flex;gap:5px;align-items:center;padding:5px 11px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);font-size:12.5px;font-weight:700}
+.soummam-app .ocr-chip.up{background:var(--danger-bg);border-color:var(--danger);color:var(--danger)}
+.soummam-app .ocr-chip.down{background:var(--success-bg);border-color:var(--success);color:var(--success)}
+.soummam-app .ocr-table td{vertical-align:top}
+.soummam-app .ocr-table td small{display:block;color:var(--ink-3);font-size:11.5px;margin-top:4px;line-height:1.6}
+.soummam-app .ocr-table input,.soummam-app .ocr-table select{width:100%;min-width:92px;border:1px solid var(--line);border-radius:9px;padding:8px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
+.soummam-app .ocr-table select{min-width:170px}
+.soummam-app .ocr-row-unknown td{background:var(--danger-bg)}
+.soummam-app .ocr-row-doubt td{background:var(--warning-bg)}
+.soummam-app .ocr-link{display:inline-flex;gap:4px;align-items:center;margin-top:7px;border:0;background:none;color:var(--primary);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:0}
+.soummam-app .ocr-price{display:grid;gap:2px;font-size:13px}
+.soummam-app .ocr-price>span{display:inline-flex;gap:5px;align-items:center;font-weight:800}
+.soummam-app .ocr-price-up-strong>span{color:var(--danger)}
+.soummam-app .ocr-price-up>span{color:var(--warning)}
+.soummam-app .ocr-price-down>span{color:var(--success)}
+.soummam-app .ocr-price-same>span{color:var(--ink-3)}
+.soummam-app .ocr-margin-loss{color:var(--danger)!important;font-weight:800}
+.soummam-app .ocr-margin-weak{color:var(--warning)!important;font-weight:800}
+.soummam-app .ocr-new-product{margin-top:16px;padding:16px;border:1px dashed var(--line-strong);border-radius:14px;background:var(--surface-2)}
+.soummam-app .ocr-new-product>b{display:block;margin-bottom:12px;font-size:13.5px}
+.soummam-app .ocr-confirm{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:start;margin-top:18px}
+.soummam-app .ocr-confirm>div{display:grid;gap:7px}
+.soummam-app .ocr-confirm small{color:var(--ink-3);font-size:12px;line-height:1.7}
+.soummam-app .ocr-confirm button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:900px){
+  .soummam-app .ocr-preview,.soummam-app .ocr-review-grid{grid-template-columns:1fr}
+  .soummam-app .ocr-confirm{grid-template-columns:1fr}
+  .soummam-app .ocr-fields{grid-template-columns:1fr}
+}

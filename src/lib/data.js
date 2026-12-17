@@ -299,7 +299,7 @@ function guardedWrite(entries, storage, options = {}) {
   const mirrorKeys = new Set(['soummam-nomenclature-v1', 'soummam-stock-lots-v1']);
   const postForbidden = storage === scopedDefault ? businessEntries.find(([key]) => (
     (post === 'sales' && mirrorKeys.has(key))
-    || (post === 'sales' && ['soummam-suppliers-v1','soummam-purchase-invoices-v1','soummam-stock-movements-v1','soummam-stock-counts-v1','soummam-supplier-returns-v1','soummam-price-history-v1','soummam-supplier-payments-v1','soummam-admin-pending-imports-v1','soummam-admin-settings-v1'].includes(key))
+    || (post === 'sales' && ['soummam-suppliers-v1','soummam-purchase-invoices-v1','soummam-stock-movements-v1','soummam-stock-counts-v1','soummam-supplier-returns-v1','soummam-price-history-v1','soummam-supplier-payments-v1','soummam-admin-pending-imports-v1','soummam-admin-settings-v1','soummam-invoice-images-v1'].includes(key))
     || (post === 'purchasing' && key.startsWith('soummam-sales-'))
     || (post === 'purchasing' && ['soummam-delivery-routes-v1','soummam-receipt-vouchers-v1','soummam-cash-sessions-v1','soummam-cash-expenses-v1','soummam-vehicle-changes-v1','soummam-whatsapp-analyses-v1','soummam-activity-log-v1','soummam-truck-loads-v1'].includes(key))
   )) : null;

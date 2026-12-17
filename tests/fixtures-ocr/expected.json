@@ -1,0 +1,228 @@
+{
+  "catalog": [
+    {
+      "id": "p1",
+      "code": "LAIT-01",
+      "barcode": "6194001000011",
+      "nameAr": "حليب كامل 1 لتر",
+      "nameFr": "Lait entier 1L",
+      "name": "Lait entier 1L",
+      "unit": "Carton",
+      "referencePrice": 1400,
+      "approvedPrice": 1400,
+      "purchasePrice": 1250
+    },
+    {
+      "id": "p2",
+      "code": "YAOU-02",
+      "barcode": "6194001000028",
+      "nameAr": "زبادي طبيعي 125غ",
+      "nameFr": "Yogourt nature 125g",
+      "name": "Yogourt nature 125g",
+      "unit": "Carton",
+      "referencePrice": 980,
+      "approvedPrice": 980,
+      "purchasePrice": 864
+    },
+    {
+      "id": "p3",
+      "code": "FROM-03",
+      "barcode": "6194001000035",
+      "nameAr": "جبن طري 200غ",
+      "nameFr": "Fromage frais 200g",
+      "name": "Fromage frais 200g",
+      "unit": "Carton",
+      "referencePrice": 2700,
+      "approvedPrice": 2700,
+      "purchasePrice": 2400
+    },
+    {
+      "id": "p4",
+      "code": "BEUR-04",
+      "barcode": "6194001000042",
+      "nameAr": "زبدة 250غ",
+      "nameFr": "Beurre 250g",
+      "name": "Beurre 250g",
+      "unit": "Carton",
+      "referencePrice": 4050,
+      "approvedPrice": 4050,
+      "purchasePrice": 3600
+    },
+    {
+      "id": "p5",
+      "code": "CREM-05",
+      "barcode": "6194001000059",
+      "nameAr": "قشدة طازجة 50سل",
+      "nameFr": "Crème fraîche 50cl",
+      "name": "Crème fraîche 50cl",
+      "unit": "Carton",
+      "referencePrice": 1750,
+      "approvedPrice": 1750,
+      "purchasePrice": 1560
+    },
+    {
+      "id": "p6",
+      "code": "LBEN-06",
+      "barcode": "6194001000066",
+      "nameAr": "لبن رائب 1 لتر",
+      "nameFr": "Lben 1L",
+      "name": "Lben 1L",
+      "unit": "Carton",
+      "referencePrice": 1150,
+      "approvedPrice": 1150,
+      "purchasePrice": 1020
+    }
+  ],
+  "invoices": [
+    {
+      "file": "invoice-arabic.png",
+      "kind": "arabic",
+      "number": "FA-2026-104",
+      "date": "2026-12-12",
+      "total": 176000,
+      "lines": [
+        {
+          "code": "LAIT-01",
+          "quantity": 40,
+          "price": 1250,
+          "known": true
+        },
+        {
+          "code": "YAOU-02",
+          "quantity": 25,
+          "price": 864,
+          "known": true
+        },
+        {
+          "code": "FROM-03",
+          "quantity": 18,
+          "price": 2400,
+          "known": true
+        },
+        {
+          "code": "BEUR-04",
+          "quantity": 12,
+          "price": 3600,
+          "known": true
+        },
+        {
+          "code": "MANG-99",
+          "quantity": 10,
+          "price": 1800,
+          "known": false
+        }
+      ]
+    },
+    {
+      "file": "invoice-french.png",
+      "kind": "french",
+      "number": "FF-2026-087",
+      "date": "2026-12-10",
+      "total": 132095.0,
+      "lines": [
+        {
+          "code": "LAIT-01",
+          "quantity": 32,
+          "price": 1240,
+          "known": true
+        },
+        {
+          "code": "CREM-05",
+          "quantity": 20,
+          "price": 1560,
+          "known": true
+        },
+        {
+          "code": "YAOU-02",
+          "quantity": 30,
+          "price": 850.5,
+          "known": true
+        },
+        {
+          "code": "FROM-03",
+          "quantity": 15,
+          "price": 2380,
+          "known": true
+        }
+      ]
+    },
+    {
+      "file": "invoice-dairy-distributor.png",
+      "kind": "dairy-distributor",
+      "number": "BL-2026-3312",
+      "date": "2026-12-14",
+      "total": 455850,
+      "lines": [
+        {
+          "code": "LAIT-01",
+          "quantity": 120,
+          "price": 1235,
+          "known": true
+        },
+        {
+          "code": "LBEN-06",
+          "quantity": 60,
+          "price": 1020,
+          "known": true
+        },
+        {
+          "code": "YAOU-02",
+          "quantity": 85,
+          "price": 858,
+          "known": true
+        },
+        {
+          "code": "CREM-05",
+          "quantity": 40,
+          "price": 1545,
+          "known": true
+        },
+        {
+          "code": "BEUR-04",
+          "quantity": 24,
+          "price": 3575,
+          "known": true
+        },
+        {
+          "code": "FLAN-77",
+          "quantity": 36,
+          "price": 720,
+          "known": false
+        }
+      ]
+    },
+    {
+      "file": "invoice-tilted-noisy.jpg",
+      "kind": "tilted-noisy",
+      "number": "FG-2026-512",
+      "date": "2026-12-15",
+      "total": 170495,
+      "lines": [
+        {
+          "code": "LAIT-01",
+          "quantity": 50,
+          "price": 1245,
+          "known": true
+        },
+        {
+          "code": "YAOU-02",
+          "quantity": 40,
+          "price": 862,
+          "known": true
+        },
+        {
+          "code": "LBEN-06",
+          "quantity": 35,
+          "price": 1015,
+          "known": true
+        },
+        {
+          "code": "FROM-03",
+          "quantity": 16,
+          "price": 2390,
+          "known": true
+        }
+      ]
+    }
+  ]
+}

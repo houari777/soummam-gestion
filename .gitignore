@@ -6,3 +6,4 @@ release/
 dist-purchasing/
 dist-sales/
 electron/post-config.json
+public/ocr/

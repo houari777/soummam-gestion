@@ -17,6 +17,7 @@ import {
 } from './Phase3Modules.jsx';
 import Nomenclature from './Nomenclature.jsx';
 import Purchases from './Purchases.jsx';
+import InvoiceScan from './InvoiceScan.jsx';
 import StockMovements from './StockMovements.jsx';
 import Stocktake from './Stocktake.jsx';
 import SalesDispatch from './SalesDispatch.jsx';
@@ -45,7 +46,7 @@ import {
   FileCheck2, FileText, Gauge, LayoutDashboard, Menu, Package, Plus,
   Search, Settings, ShoppingBag, ShoppingCart, Truck, Users, Wallet, LogOut, Lock, ShieldCheck, History,
   Warehouse, X, Languages, Milk, AlertTriangle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Wifi,
-  Bot, BellRing, ReceiptText, HandCoins, Barcode, Zap
+  Bot, BellRing, ReceiptText, HandCoins, Barcode, Zap, ScanLine
 } from 'lucide-react';
 
 const labels = {
@@ -53,7 +54,7 @@ const labels = {
     brandSub:'إدارة توزيع منتجات صومام', workspace:'مساحة العمل', purchases:'الإدارة والمخزون', adminOps:'الموردون والتحويلات والتالف', salesOps:'الصندوق والوصولات والمركبات', whatsappAnalysis:'تحليل طلبيات واتساب', customerStatements:'كشوف الزبائن',
     sales:'المبيعات والتوزيع', mainMenu:'القائمة الرئيسية', overview:'لوحة القيادة',
     nomenclature:'الأصناف والأسعار', stocktake:'الجرد والفروقات', suppliers:'الموردون',
-    supplierInvoices:'فواتير الموردين', receiving:'استلام البضائع', stockLots:'المخزون والدفعات',
+    supplierInvoices:'فواتير الموردين', invoiceScan:'مسح فاتورة مورد', receiving:'استلام البضائع', stockLots:'المخزون والدفعات',
     movements:'حركات المخزون', supplierReturns:'إرجاع إلى المورد', purchaseReports:'تقارير المشتريات',
     customers:'الزبائن', orders:'الطلبيات والتحضير',
     loading:'تحميل البضائع', truckLoads:'تحميل البائع وتسوية الجولة', drivers:'السائقون والمركبات', routes:'الجولات والتوصيل',
@@ -83,7 +84,7 @@ const labels = {
     brandSub:'Gestion de distribution des produits Soummam', workspace:'ESPACE DE TRAVAIL',
     purchases:'Administration & Stock', sales:'Ventes & Distribution', adminOps:'Fournisseurs, transferts & avaries', salesOps:'Caisse, bons & véhicules', whatsappAnalysis:'Analyse commandes WhatsApp', customerStatements:'Relevés clients', mainMenu:'MENU PRINCIPAL',
     overview:'Vue générale', nomenclature:'Articles & tarifs', stocktake:'Inventaire & écarts',
-    suppliers:'Fournisseurs', supplierInvoices:'Factures fournisseurs', receiving:'Réceptions',
+    suppliers:'Fournisseurs', supplierInvoices:'Factures fournisseurs', invoiceScan:'Scanner une facture', receiving:'Réceptions',
     stockLots:'Stock & lots', movements:'Mouvements de stock', supplierReturns:'Retours fournisseurs',
     purchaseReports:'Rapports achats', customers:'Clients',
     orders:'Commandes & préparation', loading:'Chargements', truckLoads:'Chargement vendeur & retour de tournée', drivers:'Chauffeurs & véhicules',
@@ -115,7 +116,7 @@ const labels = {
 const workspaces = {
   achats: { modules: [
     ['overview','LayoutDashboard'],['assistant','Bot'],['alertsCenter','BellRing'],['nomenclature','ClipboardList'],['labels','Barcode'],['stocktake','ClipboardList'],
-    ['suppliers','Building2'],['supplierInvoices','FileText'],['receiving','ArrowDownToLine'],
+    ['suppliers','Building2'],['supplierInvoices','FileText'],['invoiceScan','ScanLine'],['receiving','ArrowDownToLine'],
     ['stockLots','Warehouse'],['movements','ArrowLeftRight'],['supplierReturns','ArrowLeftRight'],
     ['adminOps','ArrowLeftRight'],['expenses','ReceiptText'],['zakat','HandCoins'],['purchaseReports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]},
@@ -126,12 +127,12 @@ const workspaces = {
     ['customerReturns','ArrowLeftRight'],['salesOps','Wallet'],['expenses','ReceiptText'],['zakat','HandCoins'],['customerStatements','Users'],['whatsapp','Bell'],['whatsappAnalysis','Bell'],['surveillance','Activity'],['reports','BarChart3'],['users','ShieldCheck'],['audit','History'],['backup','Archive'],['sync','Wifi']
   ]}
 };
-const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ShieldCheck,History,Archive,Wifi,Bot,BellRing,ReceiptText,HandCoins,Barcode,Zap};
+const icons = {LayoutDashboard,ClipboardList,Building2,FileText,ArrowDownToLine,Warehouse,ArrowLeftRight,BarChart3,Users,ShoppingCart,Package,CarFront,Truck,Wallet,Bell,Activity,ShieldCheck,History,Archive,Wifi,Bot,BellRing,ReceiptText,HandCoins,Barcode,Zap,ScanLine};
 // Sidebar groups (Mizan): same modules, organised by daily work instead of one flat list.
 const navGroups = {
   achats: [
     ['groupDaily', ['overview','assistant','alertsCenter']],
-    ['groupCatalog', ['nomenclature','labels','suppliers','supplierInvoices','receiving']],
+    ['groupCatalog', ['nomenclature','labels','suppliers','supplierInvoices','invoiceScan','receiving']],
     ['groupStock', ['stockLots','movements','stocktake','supplierReturns','adminOps']],
     ['groupFinance', ['expenses','zakat']],
     ['groupTools', ['purchaseReports','users','audit','backup','sync']]
@@ -471,7 +472,8 @@ export default function App() {
     zakat:<ZakatModule language={language}/>,
     labels:<LabelsModule language={language}/>,
     quickSale:<QuickSaleModule language={language} actor={actor}/>,
-    truckLoads:<TruckLoads language={language} actor={actor}/>
+    truckLoads:<TruckLoads language={language} actor={actor}/>,
+    invoiceScan:<InvoiceScan language={language} actor={actor}/>
   };
   return <div className={`app-shell soummam-app ${rtl?'is-rtl':'is-ltr'} ${role==='viewer'?'is-readonly':''} ${sidebarCollapsed?'sidebar-collapsed':''}`} dir={rtl?'rtl':'ltr'} lang={language}>
     <aside className={`sidebar ${sidebarOpen?'sidebar-open':''}`}>
